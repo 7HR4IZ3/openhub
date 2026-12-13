@@ -6,8 +6,9 @@
  *
  *   (1 + reactions + 2·replies + 3·reposts + 2·quotes + bookmarks) / (ageHours + 2)^1.5
  *
- * then ×1.6 if you follow the author, ×1.4 if you follow its repository, and
- * ×0.3 if you already reacted to or saved it, so fresh things win.
+ * then ×1.6 if you follow the author, ×1.4 if you follow its repository,
+ * ×1.3 if you follow one of its topics or its language, and ×0.3 if you
+ * already reacted to or saved it, so fresh things win.
  */
 
 export type Signals = {
@@ -19,6 +20,8 @@ export type Signals = {
   ageHours: number;
   followsAuthor: boolean;
   followsRepo: boolean;
+  /** You follow one of its topics or its language. */
+  followsTag?: boolean;
   engaged: boolean;
 };
 
@@ -30,6 +33,7 @@ export function score(s: Signals): number {
   let value = engagement / Math.pow(Math.max(0, s.ageHours) + 2, 1.5);
   if (s.followsAuthor) value *= 1.6;
   if (s.followsRepo) value *= 1.4;
+  if (s.followsTag) value *= 1.3;
   if (s.engaged) value *= 0.3;
   return value;
 }

@@ -307,12 +307,19 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 - **Home** (`components/posts/home-feed.tsx`): signed-in readers get two
   tabs of equal width, For you and Following, and the last one chosen is
   remembered on the device. Signed out, Home is For you only. A Following
-  post that arrived through a followed repository (or a repost) shows a
-  context line above the author: a repository (or repost) icon in the avatar
-  column and the repository name (or the reposter's @login).
+  post that arrived through a followed repository, topic or language (or a
+  repost) shows a context line above the author: a repository, hash, `<>`
+  (or repost) icon in the avatar column and the repository name, the
+  topic or language (linking to its page), or the reposter's @login.
 - **Repository follow** (`components/repos/repo-follow-button.tsx`): an eye
   icon and the follower count in a pill beside the GitHub link. Following
-  fills the pill with `accent-soft` and turns the eye accent.
+  fills the pill with `accent-soft` and turns the eye accent. Topic and
+  language pages have the same pill on the right of their header
+  (`components/discovery/tag-follow-button.tsx`).
+- **Your topics** (`components/discovery/followed-tags.tsx`): signed in,
+  Explore lists the topics and languages you follow as tag chips under an
+  eye glyph, above "Start here": in the right rail from 1024px (wrapping),
+  and in the page below that (one sideways row on phones).
 - **Threads:** a reply's page shows its ancestors above it, joined by a 2px
   line under the avatars, then the post, the reply box and its direct
   replies. A reply with its own replies shows "Show N replies". A deleted

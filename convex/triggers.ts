@@ -301,3 +301,20 @@ triggers.register("repoFollows", async (ctx, change) => {
     });
   }
 });
+
+triggers.register("tagFollows", async (ctx, change) => {
+  const row = change.newDoc ?? change.oldDoc!;
+  const by = change.operation === "insert" ? 1 : change.operation === "delete" ? -1 : 0;
+  if (by === 0) return;
+  const stats = await ctx.db
+    .query("tagStats")
+    .withIndex("by_tag", (q) => q.eq("tag", row.tag))
+    .unique();
+  if (stats) await ctx.innerDb.patch(stats._id, { followerCount: Math.max(0, stats.followerCount + by) });
+  else if (by === 1) await ctx.innerDb.insert("tagStats", { tag: row.tag, followerCount: 1 });
+  if (by === 1) {
+    await fanoutPool.enqueueMutation(ctx, internal.fanout.backfillTag, { ownerId: row.userId, tag: row.tag });
+  } else {
+    await fanoutPool.enqueueMutation(ctx, internal.fanout.removeTag, { ownerId: row.userId, tag: row.tag });
+  }
+});

@@ -31,6 +31,8 @@ import {
   QuestionIcon,
   FolderIcon,
   PinIcon,
+  CodeIcon,
+  HashIcon,
 } from "@/components/ui/action-icons";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import { NameDialog } from "@/components/ui/name-dialog";
@@ -38,7 +40,7 @@ import { FolderChoices } from "@/components/bookmarks/folder-choices";
 import { SaveToLibrary } from "@/components/snippets/save-to-library";
 import { CopyAsImage, CopyEmbedCode } from "@/components/posts/share-items";
 import { useAddToCollection } from "@/components/collections/add-to-collection";
-import { MAX_FOLDER_NAME, readerTreeUrl } from "@/lib/source";
+import { MAX_FOLDER_NAME, parseTag, readerTreeUrl, tagHref } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
 import { ReportDialog } from "@/components/moderation/report-dialog";
@@ -62,7 +64,11 @@ import { SourceCard, SourceTabs } from "./source-card";
 export type PostVariant = "feed" | "detail" | "ancestor" | "reply";
 
 /** Why a post is in the Following feed, when it isn't from someone you follow. */
-export type FeedContext = { kind: "repo"; repo: string } | { kind: "repost"; login: string } | { kind: "pinned" };
+export type FeedContext =
+  | { kind: "repo"; repo: string }
+  | { kind: "repost"; login: string }
+  | { kind: "tag"; tag: string }
+  | { kind: "pinned" };
 
 /** A reply to the viewer's own question: it can be accepted as the answer. */
 export type AnswerFor = { questionId: Id<"posts">; accepted: boolean };
@@ -483,6 +489,12 @@ function ContextLine({ context }: { context: FeedContext }) {
           <RepoIcon className="size-4" />
         ) : context.kind === "pinned" ? (
           <PinIcon className="size-4" />
+        ) : context.kind === "tag" ? (
+          parseTag(context.tag)?.kind === "language" ? (
+            <CodeIcon className="size-4" />
+          ) : (
+            <HashIcon className="size-4" />
+          )
         ) : (
           <RepostIcon className="size-4" />
         )}
@@ -493,6 +505,10 @@ function ContextLine({ context }: { context: FeedContext }) {
         </Link>
       ) : context.kind === "pinned" ? (
         <span>Pinned</span>
+      ) : context.kind === "tag" ? (
+        <Link href={tagHref(context.tag)} className="truncate hover:underline">
+          {parseTag(context.tag)?.name ?? context.tag}
+        </Link>
       ) : (
         <Link href={`/u/${context.login}`} className="truncate hover:underline">
           <span className="sr-only">Reposted by </span>@{context.login}

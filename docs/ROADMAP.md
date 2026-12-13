@@ -66,7 +66,7 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 
 ### Phase 3: discovery
 
-- [ ] **F4 Follow topics and languages.** Mapped from repositories' GitHub topics and language.
+- [x] **F4 Follow topics and languages.** Mapped from repositories' GitHub topics and language. _(Followed topics reach Following and rank higher in For you.)_
 - [ ] **F5 Suggested people.** Maintainers of what you read, and authors you engage with.
 - [x] **F34 Trending on OpenHub.** Most-discussed repositories and posts over 24 hours and 7 days.
 - [x] **F35 Search posts and people.** Full-text search beside repository search.

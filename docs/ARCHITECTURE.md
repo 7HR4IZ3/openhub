@@ -175,11 +175,15 @@ small, pinned code excerpts that posts quote.
   `followerCount`, kept by the trigger). The first follow of a repository
   asks GitHub that it is public; later follows trust the `repoStats` row.
 - `feedItems`: each reader's Following feed, written ahead. One row per
-  reader and post, with `reason` (`author`, `repo` or `repost`), the actor
-  or repository it came through, and `at` (the post's time). Indexes:
-  `by_owner` (`ownerId`, `at`) for reading, `by_owner_post` for
-  de-duplication, `by_owner_actor` and `by_owner_repo` for unfollows,
-  `by_post_reason_actor` for deletes and for undoing a repost.
+  reader and post, with `reason` (`author`, `repo`, `repost` or `tag`), the
+  actor, repository or tag it came through, and `at` (the post's time).
+  Indexes: `by_owner` (`ownerId`, `at`) for reading, `by_owner_post` for
+  de-duplication, `by_owner_actor`, `by_owner_repo` and `by_owner_tag` for
+  unfollows, `by_post_reason_actor` for deletes and for undoing a repost.
+- `tagFollows` (`userId`, `tag`; `by_user`, `by_tag`, `by_pair`): the
+  topics (`t:`) and languages (`l:`) a person follows, at most 100.
+  `tagStats` holds each followed tag's `followerCount`, kept by the
+  trigger. Functions are in `convex/tags.ts`.
 - `reposts`: one per person per post (`by_user`, `by_post`, `by_pair`). The
   trigger keeps `posts.repostCount`. A quote post is an ordinary post with
   `quoteOfId` set; the trigger keeps the quoted post's `quoteCount`.
@@ -335,7 +339,8 @@ triggers in `convex/triggers.ts` run in the same transaction as the write:
 - a new top-level post goes into its author's own Following feed and is
   enqueued on the `fanout` workpool (`convex/fanout.ts`), which adds it to
   the feed of each follower of the author, then of each follower of its
-  repository, 200 readers per job, skipping readers who already have it;
+  repository, then of each follower of each of its tags, 200 readers per
+  job, skipping readers who already have it;
 - a repost goes into the reposter's own Following feed and is enqueued
   as `fanout.fanOutRepost`, which adds it to each of the reposter's
   followers' feeds (reason `repost`, at the time of the repost), skipping
@@ -344,8 +349,10 @@ triggers in `convex/triggers.ts` run in the same transaction as the write:
   into `author` or `repo` items for readers who follow the post's author or
   repository. Both jobs stop early if the repost was undone (or redone)
   since;
-- following a person or a repository backfills their 20 latest posts;
-  unfollowing removes what came through them, in batches;
+- following a person, a repository or a tag backfills their 20 latest
+  posts; unfollowing removes what came through them, in batches (a tag's
+  items stay, under another reason, when the reader still gets the post
+  through its author, repository or another followed tag);
 - a deleted post schedules removal of its reactions, bookmarks, reposts and
   feed items in batches;
 - a follow changes both people's counts;
@@ -392,6 +399,7 @@ the viewer's blocks and mutes apply, and drops muted repositories.
           / (ageHours + 2)^1.5
         × 1.6 if you follow the author
         × 1.4 if you follow its repository
+        × 1.3 if you follow one of its topics or its language
         × 0.3 if you wrote it or already reacted
   ```
 

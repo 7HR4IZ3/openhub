@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
 import { SearchBox } from "@/components/discovery/right-rail";
 import { RepoRow } from "@/components/discovery/repo-row";
+import { FollowedTags } from "@/components/discovery/followed-tags";
 import { StartingPoints } from "@/components/discovery/starting-points";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
 import { PeopleResults, PostResults } from "@/components/discovery/search-results";
@@ -101,6 +102,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       {!q && <Trending />}
 
       {/* From 1024px the right rail shows these instead. */}
+      {!q && <FollowedTags className="lg:hidden" />}
       {!q && <StartingPoints className="lg:hidden" />}
 
       {q && tab !== "repos" ? null : error ? (

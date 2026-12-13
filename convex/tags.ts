@@ -1,15 +1,17 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalQuery, query } from "./_generated/server";
-import { internalMutation } from "./functions";
+import { internalMutation, mutation } from "./functions";
+import { requireUser, requireWriter } from "./guards";
+import { enforceLimit } from "./limits";
 import { fetchRepoMeta } from "./github";
 import { postSources, vPostView } from "./model";
 import { addPostTags, deletePostTags } from "./tagWrite";
 import { canSee, toVisibleViews } from "./visibility";
-import { MAX_POST_TAGS, parseTag, repoKey, repoTagsFrom } from "../lib/source";
+import { MAX_POST_TAGS, MAX_TAG_FOLLOWS, parseTag, repoKey, repoTagsFrom } from "../lib/source";
 
 /**
  * Topic and language tags (`t:<topic>`, `l:<language>`). When a post quotes
@@ -86,6 +88,84 @@ export const forPost = query({
       .withIndex("by_post", (q) => q.eq("postId", postId))
       .take(MAX_POST_TAGS * 2);
     return rows.map((r) => r.tag);
+  },
+});
+
+// ------------------------------------------------------------- follows
+
+/** Follows a topic (`t:rust`) or a language (`l:go`): its new posts join your Following feed. */
+export const follow = mutation({
+  args: { tag: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { tag }) => {
+    const user = await requireWriter(ctx, "follow topics");
+    if (parseTag(tag) === null) throw new ConvexError("That isn't a topic or language.");
+    const existing = await ctx.db
+      .query("tagFollows")
+      .withIndex("by_pair", (q) => q.eq("userId", user._id).eq("tag", tag))
+      .unique();
+    if (existing) return null;
+    const mine = await ctx.db
+      .query("tagFollows")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .take(MAX_TAG_FOLLOWS);
+    if (mine.length >= MAX_TAG_FOLLOWS) {
+      throw new ConvexError(`You can follow up to ${MAX_TAG_FOLLOWS} topics and languages.`);
+    }
+    await enforceLimit(ctx, user, "follow");
+    await ctx.db.insert("tagFollows", { userId: user._id, tag });
+    return null;
+  },
+});
+
+export const unfollow = mutation({
+  args: { tag: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { tag }) => {
+    const user = await requireUser(ctx, "unfollow topics");
+    const row = await ctx.db
+      .query("tagFollows")
+      .withIndex("by_pair", (q) => q.eq("userId", user._id).eq("tag", tag))
+      .unique();
+    if (row) await ctx.db.delete(row._id);
+    return null;
+  },
+});
+
+/** A tag's follower count and whether the viewer follows it, for its page. */
+export const followStatus = query({
+  args: { tag: v.string() },
+  returns: v.object({ followerCount: v.number(), viewerFollows: v.boolean() }),
+  handler: async (ctx, { tag }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const stats = await ctx.db
+      .query("tagStats")
+      .withIndex("by_tag", (q) => q.eq("tag", tag))
+      .unique();
+    const mine =
+      viewerId === null
+        ? null
+        : await ctx.db
+            .query("tagFollows")
+            .withIndex("by_pair", (q) => q.eq("userId", viewerId).eq("tag", tag))
+            .unique();
+    return { followerCount: stats?.followerCount ?? 0, viewerFollows: mine !== null };
+  },
+});
+
+/** The topics and languages the viewer follows, newest first. Empty signed out. */
+export const followed = query({
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(v.string()),
+  handler: async (ctx, { paginationOpts }) => {
+    const viewerId = await getAuthUserId(ctx);
+    if (viewerId === null) return { page: [], isDone: true, continueCursor: "" };
+    const page = await ctx.db
+      .query("tagFollows")
+      .withIndex("by_user", (q) => q.eq("userId", viewerId))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...page, page: page.page.map((f) => f.tag) };
   },
 });
 

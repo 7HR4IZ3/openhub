@@ -6,6 +6,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PostList } from "@/components/posts/post-list";
 import { PageHeader } from "@/components/shell/page-header";
+import { TagFollowButton } from "./tag-follow-button";
 import { CodeIcon, HashIcon } from "@/components/ui/action-icons";
 import { parseTag, tagHref, type TagKind } from "@/lib/source";
 import { cn, formatCount } from "@/lib/utils";
@@ -19,6 +20,7 @@ export function TagView({ kind, name }: { kind: TagKind; name: string }) {
     <>
       <PageHeader
         back="/explore"
+        actions={<TagFollowButton tag={tag} />}
         title={
           <span className="flex min-w-0 items-center gap-1.5">
             <Icon className="size-[18px] shrink-0 text-accent" />

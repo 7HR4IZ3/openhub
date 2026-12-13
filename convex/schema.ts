@@ -360,6 +360,21 @@ export default defineSchema({
    * A top-level post's tags, from its first repository. Written by the posts
    * trigger; `at` is the post's time, so tag pages list newest first.
    */
+  /** Topics and languages people follow (`t:<topic>`, `l:<language>`): their posts join Following. */
+  tagFollows: defineTable({
+    userId: v.id("users"),
+    tag: v.string(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_tag", ["tag"])
+    .index("by_pair", ["userId", "tag"]),
+
+  /** One row per followed tag, with its follower count, kept by the tagFollows trigger. */
+  tagStats: defineTable({
+    tag: v.string(),
+    followerCount: v.number(),
+  }).index("by_tag", ["tag"]),
+
   postTags: defineTable({
     tag: v.string(),
     postId: v.id("posts"),
@@ -498,9 +513,11 @@ export default defineSchema({
   feedItems: defineTable({
     ownerId: v.id("users"),
     postId: v.id("posts"),
-    reason: v.union(v.literal("author"), v.literal("repo"), v.literal("repost")),
+    reason: v.union(v.literal("author"), v.literal("repo"), v.literal("repost"), v.literal("tag")),
     actorId: v.union(v.id("users"), v.null()),
     repoKey: v.union(v.string(), v.null()),
+    /** The followed topic or language it came through (`reason: "tag"`). */
+    tag: v.optional(v.union(v.string(), v.null())),
     /** When the post (or the repost) happened: the feed's order. */
     at: v.number(),
   })
@@ -508,6 +525,7 @@ export default defineSchema({
     .index("by_owner_post", ["ownerId", "postId"])
     .index("by_owner_actor", ["ownerId", "actorId"])
     .index("by_owner_repo", ["ownerId", "repoKey"])
+    .index("by_owner_tag", ["ownerId", "tag"])
     /** Deletes by post; with reason and actor, the items one repost added. */
     .index("by_post_reason_actor", ["postId", "reason", "actorId"]),
 

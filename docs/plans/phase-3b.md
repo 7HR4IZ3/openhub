@@ -46,6 +46,33 @@ before their slice starts; the rest stand unless you say otherwise.
 
 ### 3b.1 Follow topics and languages (F4) — M
 
+**As built** (shipped):
+
+- `tagFollows` as planned, plus `tagStats { tag, followerCount }` kept by
+  the `tagFollows` trigger, for the pill's count. `feedItems` gained
+  `reason: "tag"`, an optional `tag` and the index `by_owner_tag`.
+- `tags.follow` / `unfollow` / `followStatus` / `followed` in
+  `convex/tags.ts` (at most `MAX_TAG_FOLLOWS` = 100, the `follow` rate
+  limit).
+- Fan-out: `fanout.fanOutPost` gained a `tags` stage after people and the
+  repository, one job per 200 followers of each of the post's tags
+  (sorted, resumed by `tagIndex`). `addFeedItem` keeps one item per reader
+  and post, so a post reaches a reader once. Following backfills the tag's
+  20 latest posts (`backfillTag`); unfollowing (`removeTag`) deletes what
+  the tag added, except posts the reader still gets through its author,
+  repository or another followed tag, which are moved to that reason.
+  `ownReason` (also used by undoing a repost) now knows tags too.
+- For you: `score` takes `followsTag` (×1.3); `feeds.forYou` reads the
+  viewer's followed tags once and each candidate's `postTags`.
+- UI: the eye pill (`components/discovery/tag-follow-button.tsx`) in the
+  header of `/t/<topic>` and `/lang/<language>`; "Your topics"
+  (`components/discovery/followed-tags.tsx`, an eye glyph) above "Start
+  here" in Explore's rail and, below 1024px, in the page; a context line
+  with the hash or `<>` glyph and the tag's name on Following items.
+- Tests: `tests/tag-follows.test.ts`.
+
+The plan as written:
+
 - **Schema:**
   - `tagFollows { userId, tag }`, with indexes `by_user`, `by_tag` and
     `by_pair`.

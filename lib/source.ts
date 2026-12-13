@@ -556,6 +556,9 @@ export function repoTagsFrom(topics: readonly string[], language: string | null)
   return tags;
 }
 
+/** How many topics and languages one person can follow. */
+export const MAX_TAG_FOLLOWS = 100;
+
 /** How many languages a profile shows. */
 export const PROFILE_LANGUAGES = 3;
 

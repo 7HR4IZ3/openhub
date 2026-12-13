@@ -81,7 +81,9 @@ function usePosts(source: Source) {
             ? { kind: "repo", repo: e.repo }
             : e.reason === "repost" && e.actorLogin
               ? { kind: "repost", login: e.actorLogin }
-              : null,
+              : e.reason === "tag" && e.tag
+                ? { kind: "tag", tag: e.tag }
+                : null,
       })),
     };
   }

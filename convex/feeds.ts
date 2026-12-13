@@ -7,6 +7,7 @@ import { requireUser } from "./guards";
 import { postCounts, vPostView } from "./model";
 import { BUCKET_MS, bucketOf, score, WINDOW_HOURS } from "./ranking";
 import { toVisibleViews, ViewerRules } from "./visibility";
+import { MAX_POST_TAGS, MAX_TAG_FOLLOWS } from "../lib/source";
 
 const HOUR = 60 * 60 * 1000;
 /** Home feeds apply the viewer's mutes. */
@@ -14,14 +15,16 @@ const FEED = { tombstones: false, feed: true };
 
 const vFeedEntry = v.object({
   post: vPostView,
-  reason: v.union(v.literal("author"), v.literal("repo"), v.literal("repost")),
+  reason: v.union(v.literal("author"), v.literal("repo"), v.literal("repost"), v.literal("tag")),
   /** Who reposted it, for "↻ @login reposted". */
   actorLogin: v.union(v.string(), v.null()),
   /** The followed repository it came through, as "owner/repo". */
   repo: v.union(v.string(), v.null()),
+  /** The followed topic or language it came through (`t:rust`). */
+  tag: v.union(v.string(), v.null()),
 });
 
-/** The viewer's Following feed: people and repositories they follow, newest first. */
+/** The viewer's Following feed: people, repositories, topics and languages they follow, newest first. */
 export const following = query({
   args: { paginationOpts: paginationOptsValidator },
   returns: paginationResultValidator(vFeedEntry),
@@ -50,6 +53,7 @@ export const following = query({
         reason: item.reason,
         actorLogin: actor?.login ?? null,
         repo: item.reason === "repo" && source ? `${source.owner}/${source.repo}` : null,
+        tag: item.reason === "tag" ? (item.tag ?? null) : null,
       });
     }
     return { ...page, page: entries };
@@ -97,12 +101,25 @@ export const forYou = query({
     }
     candidates = allowed;
 
+    // The viewer's followed topics and languages, read once (at most 100).
+    const followedTags =
+      viewerId === null
+        ? new Set<string>()
+        : new Set(
+            (
+              await ctx.db
+                .query("tagFollows")
+                .withIndex("by_user", (q) => q.eq("userId", viewerId))
+                .take(MAX_TAG_FOLLOWS)
+            ).map((f) => f.tag),
+          );
     const follows = new Map<Id<"users">, boolean>();
     const repoFollows = new Map<string, boolean>();
     const scored: { post: Doc<"posts">; value: number }[] = [];
     for (const post of candidates) {
       let followsAuthor = false;
       let followsRepo = false;
+      let followsTag = false;
       let engaged = false;
       if (viewerId !== null) {
         if (!follows.has(post.authorId)) {
@@ -124,6 +141,13 @@ export const forYou = query({
           }
           followsRepo = repoFollows.get(key)!;
         }
+        if (followedTags.size > 0) {
+          const tags = await ctx.db
+            .query("postTags")
+            .withIndex("by_post", (q) => q.eq("postId", post._id))
+            .take(MAX_POST_TAGS);
+          followsTag = tags.some((t) => followedTags.has(t.tag));
+        }
         engaged =
           post.authorId === viewerId ||
           (await ctx.db
@@ -143,6 +167,7 @@ export const forYou = query({
           ageHours: (now - post._creationTime) / HOUR,
           followsAuthor,
           followsRepo,
+          followsTag,
           engaged,
         }),
       });

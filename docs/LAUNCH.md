@@ -53,6 +53,7 @@ setting, a manual step or a hand check adds a line here.
 | Phase 3 (search, reader markers)                                            | `migrations:runAll --prod` fills `searchText` on older posts and people, and `codeRefs` for older posts                                                                                                           | run once after the Phase 3 deploy |
 | Phase 3 (topics)                                                            | `npx convex run tags:backfill --prod` tags older posts with their repositories' GitHub topics and language                                                                                                        | run once, after the migrations    |
 | Phase 4 (edits, hashtags, polls, drafts, scheduling, diffs, images)         | nothing: optional fields and new `pollVotes`, `drafts`, `scheduledPosts` and `uploads` tables. Older text posts' hashtags aren't backfilled. The daily "delete unused image uploads" cron starts with the deploy. | —                                 |
+| Phase 3b.1 (topic follows)                                                  | nothing: new `tagFollows` and `tagStats` tables, an optional `feedItems.tag` and its index                                                                                                                        | —                                 |
 | Phase 3b.6 (Likes, Edit profile)                                            | nothing: a new `reactions.by_user_kind` index, built on deploy, and optional `users.likesPublic` and `showLanguages`. Everyone's likes start private.                                                             | —                                 |
 | Phase 4b (videos, poll options' code, thread parts, own GitHub tokens)      | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`, `scheduledPosts.parts[].diff` and `.poll`), and new `githubTokens` and `githubConnects` tables      | —                                 |
 
@@ -299,6 +300,13 @@ after a deploy that touches it.
       likes in Edit profile and saves: B now sees the tab and the two
       posts. Remove one as a moderator: it leaves the list. After B blocks
       A, B sees "You blocked @A" on A's profile instead of any tab.
+- [ ] As B, open `/t/<a topic>` and tap the eye pill: it turns accent and
+      the count goes up; its recent posts appear in Following with the
+      hash and the topic above them. Explore lists it under "Your topics"
+      (in the rail on a laptop, in the page on a phone). A posts with that
+      `#topic`: it reaches B's Following once, even if B also follows A.
+      Unfollow: posts that came only through the topic leave Following.
+      Do the same with a language from `/lang/<language>`.
 - [ ] Account menu → Edit profile (`/settings/profile`): change the bio and
       website and save; the profile shows them. Turn off Top languages:
       the chips go. Unpin the pinned post from here. On a phone, your

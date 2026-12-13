@@ -44,7 +44,8 @@ each working session.
   Following as well as For you; profile languages come from GitHub; Likes
   are private unless a person makes theirs public. Built so far: 3b.6 (top
   languages, Likes tab, and a full Edit profile page at
-  `/settings/profile`, asked for during the slice). The "As
+  `/settings/profile`, asked for during the slice), 3b.1 (following
+  topics and languages). The "As
   built" notes in `docs/plans/phase-3b.md` record what differs.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand

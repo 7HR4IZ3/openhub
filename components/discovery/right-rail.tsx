@@ -4,6 +4,7 @@ import { SparkleIcon } from "@/components/ui/action-icons";
 import { Suspense } from "react";
 import { trendingRepos } from "@/lib/github";
 import { HiddenOn, ShownOn } from "@/components/shell/hidden-on";
+import { FollowedTags } from "./followed-tags";
 import { StartingPoints } from "./starting-points";
 import { RepoRow } from "./repo-row";
 
@@ -85,6 +86,7 @@ export function RightRail() {
         </Suspense>
       </HiddenOn>
       <ShownOn paths={["/explore"]}>
+        <FollowedTags rail />
         <StartingPoints rail />
       </ShownOn>
       <p className="px-1 text-[12px] leading-relaxed text-ink-3">
