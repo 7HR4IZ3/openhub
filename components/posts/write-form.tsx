@@ -8,12 +8,21 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { QuotedPost as QuotedPostView } from "@/convex/model";
 import { useViewer } from "@/components/shell/account";
-import { AddCodeIcon, ClockIcon, EyeIcon, PencilIcon, PollIcon, QuestionIcon } from "@/components/ui/action-icons";
+import {
+  AddCodeIcon,
+  ClockIcon,
+  EyeIcon,
+  ImageIcon,
+  PencilIcon,
+  PollIcon,
+  QuestionIcon,
+} from "@/components/ui/action-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   composeSearch,
   MAX_COMPOSE_PARTS,
+  MAX_IMAGES,
   MAX_POST_SOURCES,
   MAX_SCHEDULE_MS,
   MIN_SCHEDULE_MS,
@@ -26,6 +35,8 @@ import { newPollDraft, PollFields, PollPreview, pollDraftValid, type PollDraft }
 import { PostBody } from "./post-body";
 import { QuotedPost } from "./quoted-post";
 import { DiffCard, type DiffView } from "./diff-card";
+import { IMAGE_ACCEPT, ImageFields, imagesReady, useImageUploads, type DraftImage } from "./image-fields";
+import { PostImages } from "./post-images";
 import { SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
 /**
@@ -79,6 +90,7 @@ export function WriteForm({
   const [schedule, setSchedule] = useState<{ value: string; min: string; max: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const uploads = useImageUploads(setError);
   const formId = useId();
 
   const searchFor = (p: SourceParam[][], keepDiff = true) =>
@@ -194,9 +206,12 @@ export function WriteForm({
     bodies.length <= MAX_COMPOSE_PARTS &&
     // A change goes on a single post.
     (!diff || bodies.length === 1) &&
+    imagesReady(uploads.images) &&
     (!poll || pollDraftValid(poll));
   // A poll goes on a single top-level post.
   const pollInput = poll && !thread && !replyToId ? { options: poll.options, duration: poll.duration } : null;
+  const images = uploads.images.map((i) => ({ storageId: i.storageId!, alt: i.alt }));
+  const hasImages = uploads.images.length > 0;
 
   /** Published or scheduled: the draft has served its purpose. */
   function finished() {
@@ -249,6 +264,7 @@ export function WriteForm({
           quoteOfId,
           question: !replyToId && question,
           poll: pollInput,
+          images,
           diff: {
             owner: diff.view.owner,
             repo: diff.view.repo,
@@ -271,11 +287,12 @@ export function WriteForm({
           quoteOfId,
           question: !replyToId && question,
           poll: pollInput,
+          images,
         });
       } else if (replyToId) {
-        postId = await reply({ postId: replyToId, body: bodies[0]! });
+        postId = await reply({ postId: replyToId, body: bodies[0]!, images });
       } else {
-        postId = await createText({ body: bodies[0]!, quoteOfId, question, poll: pollInput });
+        postId = await createText({ body: bodies[0]!, quoteOfId, question, poll: pollInput, images });
       }
       finished();
       router.push(`/posts/${postId}`);
@@ -330,8 +347,19 @@ export function WriteForm({
                   }
                 : null
             }
+            images={
+              i === 0 && !thread
+                ? {
+                    list: uploads.images,
+                    canAdd: !poll && uploads.images.length < MAX_IMAGES,
+                    add: (files) => void uploads.add(files),
+                    describe: uploads.describe,
+                    remove: uploads.remove,
+                  }
+                : null
+            }
             poll={
-              i === 0 && !replyToId && !thread
+              i === 0 && !replyToId && !thread && !hasImages
                 ? {
                     draft: poll,
                     toggle: () => {
@@ -394,7 +422,7 @@ export function WriteForm({
       )}
       <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-3">
         <div className="-ml-1.5 flex items-center gap-1">
-          {!replyToId && !diff && bodies.length < MAX_COMPOSE_PARTS && !previewing && !poll && (
+          {!replyToId && !diff && !hasImages && bodies.length < MAX_COMPOSE_PARTS && !previewing && !poll && (
             <button
               type="button"
               onClick={() => {
@@ -408,7 +436,7 @@ export function WriteForm({
               <PlusIcon className="size-[18px]" />
             </button>
           )}
-          {!replyToId && !diff && (
+          {!replyToId && !diff && !hasImages && (
             <button
               type="button"
               onClick={() => {
@@ -494,7 +522,16 @@ function Part({
   attachment,
   question,
   poll,
+  images,
 }: {
+  /** The only part of a post can carry images. */
+  images: {
+    list: DraftImage[];
+    canAdd: boolean;
+    add: (files: File[]) => void;
+    describe: (key: string, alt: string) => void;
+    remove: (key: string) => void;
+  } | null;
   /** The only part of a new post can carry a poll. */
   poll: { draft: PollDraft | null; toggle: () => void; change: (poll: PollDraft) => void } | null;
   /** The first part of a new post can be asked as a question. */
@@ -540,6 +577,9 @@ function Part({
             <SourceTabs sources={withProposals} className="mt-3" />
           ) : (
             withProposals.map((source, j) => <SourceCard key={j} source={source} className="mt-3" collapseAfter={14} />)
+          )}
+          {images && images.list.length > 0 && (
+            <PostImages images={images.list.map((i) => ({ url: i.preview, alt: i.alt }))} className="mt-3" />
           )}
           {poll?.draft && <PollPreview poll={poll.draft} />}
           {attachment && <div className="mt-3">{attachment}</div>}
@@ -632,6 +672,7 @@ function Part({
               </button>
             )}
           </div>
+          {images && <ImageFields images={images.list} onDescribe={images.describe} onRemove={images.remove} />}
           {poll?.draft && <PollFields poll={poll.draft} onChange={poll.change} />}
           {attachment && <div className="mb-3">{attachment}</div>}
           {adding && <AddCodeField onAdd={onAddLink} onCancel={onToggleAdd} />}
@@ -651,6 +692,29 @@ function Part({
                 <AddCodeIcon active={adding} className="size-[19px]" />
               </button>
             )}
+            {images?.canAdd && (
+              <label
+                title="Add images"
+                className={cn(
+                  "grid size-9 cursor-pointer place-items-center rounded-full text-ink-3 transition-colors focus-within:ring-2 focus-within:ring-accent/40 hover:bg-accent/10 hover:text-accent",
+                  !canAddCode && "-ml-1.5",
+                )}
+              >
+                <ImageIcon className="size-[19px]" />
+                <input
+                  type="file"
+                  accept={IMAGE_ACCEPT}
+                  multiple
+                  aria-label="Add images"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files ?? []);
+                    e.target.value = "";
+                    if (files.length > 0) images.add(files);
+                  }}
+                />
+              </label>
+            )}
             {question && (
               <button
                 type="button"
@@ -660,7 +724,7 @@ function Part({
                 title={question.on ? "Asking a question" : "Ask as a question"}
                 className={cn(
                   "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
-                  !canAddCode && "-ml-1.5",
+                  !canAddCode && !images?.canAdd && "-ml-1.5",
                   question.on && "text-accent",
                 )}
               >

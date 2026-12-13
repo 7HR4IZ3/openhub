@@ -92,6 +92,17 @@ small, pinned code excerpts that posts quote.
   `lib/source.ts`), and saving the code to a library keeps only the
   repository's lines. Line comments and reader markers use the original
   lines.
+- **Images:** files live in Convex storage. `uploads` records each upload's
+  owner and, once published, its post (`by_storage`, `by_post ["postId",
+  "createdAt"]`). `checkImages` (`convex/media.ts`) runs inside the post's
+  mutation: at most four, each the author's own unused upload, PNG, JPEG,
+  GIF or WebP per the `_storage` system table, at most 8 MB, with 1–1,000
+  characters of alt text. `posts.images` keeps storage ids and alt text;
+  views turn them into URLs (`ctx.storage.getUrl`), and a removed post's
+  view has none. `deleteChildren` and an author's delete remove the files;
+  the `media.cleanup` cron deletes uploads still unused after a day. A
+  storage URL works for anyone who has it, so a held post's images can be
+  opened by URL even though the post isn't listed.
 - **Diff posts:** `posts.diff` holds one file of a commit or comparison:
   owner, repo, `baseSha` (null for a commit), `headSha`, `path`, the
   `patch` and `+/−` counts. The compose page pins a pasted commit or compare

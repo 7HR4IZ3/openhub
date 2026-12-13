@@ -164,6 +164,17 @@ export function PollIcon(p: IconProps) {
   );
 }
 
+/** A framed picture: a sun over hills. */
+export function ImageIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <circle cx="9" cy="9.5" r="1.75" />
+      <path d="m3.5 16.5 4.5-4.5 4 4 3-3 5.5 5.5" />
+    </Svg>
+  );
+}
+
 export function EyeIcon(p: IconProps) {
   return (
     <Svg {...p}>

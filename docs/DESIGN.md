@@ -126,6 +126,17 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   folder or file opens in the reader, keeping the line range; a bare one
   shows as `owner/repo/…/file#L1-L9` in Geist Mono. Other links open in a
   new tab.
+- **Images** (`components/posts/post-images.tsx`): one image is shown
+  whole (up to 520px tall); two sit side by side, three as one tall and two
+  stacked, four in a 2×2 grid, all in one rounded frame with hairline gaps.
+  Each has a small "ALT" badge (the one word, since the description is what
+  it opens) that shows the description over the image. A tap opens a native
+  `<dialog>` lightbox: the image on a near-black backdrop, its description
+  below, round translucent × and arrows, arrow keys and Escape. In Write the
+  outlined picture icon sits after the code icon; each image is a 4:3
+  preview with a round × and a required "Describe this image" field, and a
+  spinner while it uploads. Polls, threads and scheduling are hidden while
+  images are attached.
 - **Diff posts** (`components/posts/diff-card.tsx`): a card like a source
   card. The header has a file icon, `owner/repo` (to the repository) and the
   path (to the reader at the new commit; on phones only the file name),

@@ -5,6 +5,8 @@ const crons = cronJobs();
 
 crons.daily("prune old feed items", { hourUTC: 4, minuteUTC: 17 }, internal.fanout.prune, {});
 
+crons.daily("delete unused image uploads", { hourUTC: 4, minuteUTC: 41 }, internal.media.cleanup, {});
+
 crons.interval("trending", { minutes: 30 }, internal.trending.refresh, {});
 
 export default crons;

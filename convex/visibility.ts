@@ -197,6 +197,11 @@ async function buildView(
           .withIndex("by_post_user", (q) => q.eq("postId", post._id).eq("userId", viewerId))
           .unique();
   const quoted = post.quoteOfId && !removed ? await quotedView(ctx, rules, post.quoteOfId) : null;
+  const images: PostView["images"] = [];
+  for (const image of removed ? [] : (post.images ?? [])) {
+    const url = await ctx.storage.getUrl(image.storageId);
+    if (url) images.push({ url, alt: image.alt });
+  }
   return {
     _id: post._id,
     createdAt: post.createdAt ?? post._creationTime,
@@ -224,6 +229,7 @@ async function buildView(
     pinned: !removed && author?.pinnedPostId === post._id,
     editedAt: removed ? null : (post.editedAt ?? null),
     diff: removed ? null : (post.diff ?? null),
+    images,
     poll: removed ? null : pollView(post, viewerId, vote?.option ?? null),
     removed,
   };

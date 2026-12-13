@@ -10,6 +10,7 @@ import { notify } from "./notify";
 import { enforceLimit, isNewAccount } from "./limits";
 import { fetchDiff, fetchSources } from "./quote";
 import { insertReport } from "./reports";
+import { checkImages, deletePostImages, markUsed } from "./media";
 import {
   cleanPoll,
   cleanText,
@@ -24,7 +25,16 @@ import {
   type PollInput,
   type SourceRef,
 } from "./model";
-import { vAnchor, vPostDiff, vPostSource, type Anchor, type PostDiff, type PostSource } from "./schema";
+import {
+  vAnchor,
+  vPostDiff,
+  vPostImage,
+  vPostSource,
+  type Anchor,
+  type PostDiff,
+  type PostImage,
+  type PostSource,
+} from "./schema";
 import { canSee, toVisibleViews } from "./visibility";
 import {
   countLinks,
@@ -225,6 +235,8 @@ type NewPost = {
   poll?: PollInput | null;
   /** A diff post's change, fetched by the server. */
   diff?: PostDiff | null;
+  /** Images, checked against the author's uploads. */
+  images?: PostImage[];
 };
 
 /** A thread's top-level post and its continuations, together. */
@@ -287,6 +299,8 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
   if (input.poll && (input.replyToId || input.question)) throw new ConvexError("Only a post can have a poll.");
   const poll = input.poll ? cleanPoll(input.poll, Date.now()) : null;
   if (input.diff && input.sources.length > 0) throw new ConvexError("A post can have code or a change, not both.");
+  if (input.images?.length && poll) throw new ConvexError("A post can have a poll or images, not both.");
+  const images = input.images?.length ? await checkImages(ctx, author, input.images) : null;
   if (input.quoteOfId) {
     if (input.replyToId) throw new ConvexError("A reply can't quote another post.");
     const quoted = await ctx.db.get(input.quoteOfId);
@@ -322,7 +336,9 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     ...(input.question ? { kind: "question" as const } : {}),
     ...(poll ? { poll } : {}),
     ...(input.diff ? { diff: input.diff } : {}),
+    ...(images ? { images: images.images } : {}),
   });
+  if (images) await markUsed(ctx, images.uploads, postId);
   if (poll) await ctx.scheduler.runAt(poll.closesAt, internal.polls.close, { postId });
   if (held) {
     await insertReport(ctx, {
@@ -341,22 +357,30 @@ const vQuestionArg = v.optional(v.boolean());
 /** Optional so pages loaded before polls existed can still post. */
 const vPollArg = v.optional(v.union(vPollInput, v.null()));
 
+/** Optional so pages loaded before images existed can still post. */
+const vImagesArg = v.optional(v.array(vPostImage));
+
 export const createText = mutation({
-  args: { body: v.string(), quoteOfId: vQuoteOfArg, question: vQuestionArg, poll: vPollArg },
+  args: { body: v.string(), quoteOfId: vQuoteOfArg, question: vQuestionArg, poll: vPollArg, images: vImagesArg },
   returns: v.id("posts"),
-  handler: async (ctx, { body, quoteOfId = null, question = false, poll = null }) => {
+  handler: async (ctx, { body, quoteOfId = null, question = false, poll = null, images = [] }) => {
     const author = await requireWriter(ctx, "post");
-    return await insertPost(ctx, author, { body, sources: [], replyToId: null, quoteOfId, question, poll });
+    return await insertPost(ctx, author, { body, sources: [], replyToId: null, quoteOfId, question, poll, images });
   },
 });
 
 /** A text reply, optionally about lines of the post's code. Replies with code go through `publish`. */
 export const reply = mutation({
-  args: { postId: v.id("posts"), body: v.string(), anchor: v.optional(v.union(vAnchor, v.null())) },
+  args: {
+    postId: v.id("posts"),
+    body: v.string(),
+    anchor: v.optional(v.union(vAnchor, v.null())),
+    images: vImagesArg,
+  },
   returns: v.id("posts"),
-  handler: async (ctx, { postId, body, anchor = null }) => {
+  handler: async (ctx, { postId, body, anchor = null, images = [] }) => {
     const author = await requireWriter(ctx, "reply");
-    return await insertPost(ctx, author, { body, sources: [], replyToId: postId, quoteOfId: null, anchor });
+    return await insertPost(ctx, author, { body, sources: [], replyToId: postId, quoteOfId: null, anchor, images });
   },
 });
 
@@ -391,14 +415,15 @@ export const insertSourcePost = internalMutation({
     question: vQuestionArg,
     poll: vPollArg,
     diff: v.optional(v.union(vPostDiff, v.null())),
+    images: vImagesArg,
   },
   returns: v.id("posts"),
   handler: async (
     ctx,
-    { authorId, body, sources, replyToId, quoteOfId, question = false, poll = null, diff = null },
+    { authorId, body, sources, replyToId, quoteOfId, question = false, poll = null, diff = null, images = [] },
   ) => {
     const author = await requireWriterById(ctx, authorId);
-    return await insertPost(ctx, author, { body, sources, replyToId, quoteOfId, question, poll, diff });
+    return await insertPost(ctx, author, { body, sources, replyToId, quoteOfId, question, poll, diff, images });
   },
 });
 
@@ -436,6 +461,7 @@ export const publish = action({
     poll: vPollArg,
     /** A diff post: one file's change, fetched by the server. */
     diff: v.optional(v.union(vDiffRef, v.null())),
+    images: vImagesArg,
   },
   returns: v.id("posts"),
   handler: async (ctx, args): Promise<Id<"posts">> => {
@@ -462,6 +488,7 @@ export async function publishAs(
     question?: boolean;
     poll?: PollInput | null;
     diff?: DiffRef | null;
+    images?: PostImage[];
   },
 ): Promise<Id<"posts">> {
   cleanText(args.body, MAX_POST_CHARS, "Post");
@@ -479,6 +506,7 @@ export async function publishAs(
     poll: args.poll ?? null,
     diff,
     sources,
+    images: args.images ?? [],
   });
 }
 
@@ -669,9 +697,12 @@ export const remove = mutation({
         body: "",
         sources: [],
         source: undefined,
+        images: undefined,
         removedAt: Date.now(),
         removedReason: "author",
       });
+      // The author took the post down: its images (at most four) go now, not when the last reply does.
+      await deletePostImages(ctx, postId);
     }
     return null;
   },
@@ -759,7 +790,8 @@ export const deleteChildren = internalMutation({
       .take(CHILD_BATCH);
     const groups = [reactions, bookmarks, reposts, feedItems, likes, comments, votes];
     for (const row of groups.flat()) await ctx.db.delete(row._id);
-    if (groups.some((rows) => rows.length === CHILD_BATCH)) {
+    const moreImages = await deletePostImages(ctx, postId);
+    if (moreImages || groups.some((rows) => rows.length === CHILD_BATCH)) {
       await ctx.scheduler.runAfter(0, internal.posts.deleteChildren, { postId });
     }
     return null;

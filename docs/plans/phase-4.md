@@ -226,6 +226,20 @@ since the clock button is hidden while one is attached.
 **Done when:** tests cover someone else's upload, a wrong type or size,
 missing alt text, the daily limit, and cleanup.
 
+**As built:** `convex/media.ts`, `tests/images.test.ts`,
+`components/posts/post-images.tsx`, `components/posts/image-fields.tsx`.
+Uploading is three steps: `media.uploadUrl` (spends the `media` limit),
+a POST of the file to Convex storage, and `media.register`, which records
+the upload as yours. `register` deletes a file of the wrong type or size at
+once and returns the reason instead of throwing, since throwing would undo
+the delete. Images go on a single post or reply (text, code or a change),
+not on threads, polls or scheduled posts: an upload unused for a day is
+cleaned up, and a post can be scheduled further out than that. Text is
+still required alongside images. A removed post's view drops its images;
+an author's delete removes the files at once, even when the post stays as
+a tombstone for its replies. A file uploaded but never registered isn't
+tracked; the upload limit bounds how many there can be.
+
 ### 4.9 Share cards and RSS (F52, part) — M
 
 - **Open Graph images:** `opengraph-image.tsx` for posts, profiles and

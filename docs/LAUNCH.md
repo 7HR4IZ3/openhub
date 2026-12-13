@@ -44,7 +44,7 @@ setting, a manual step or a hand check adds a line here.
 | Phase 2 (threads, line comments, questions, folders, snippets, collections) | nothing: new tables and optional fields only | — |
 | Phase 3 (search, reader markers) | `migrations:runAll --prod` fills `searchText` on older posts and people, and `codeRefs` for older posts | run once after the Phase 3 deploy |
 | Phase 3 (topics) | `npx convex run tags:backfill --prod` tags older posts with their repositories' GitHub topics and language | run once, after the migrations |
-| Phase 4 (edits, hashtags, polls, drafts, scheduling) | nothing: optional fields and new `pollVotes`, `drafts` and `scheduledPosts` tables. Older text posts' hashtags aren't backfilled. | — |
+| Phase 4 (edits, hashtags, polls, drafts, scheduling, diffs, images) | nothing: optional fields and new `pollVotes`, `drafts`, `scheduledPosts` and `uploads` tables. Older text posts' hashtags aren't backfilled. The daily "delete unused image uploads" cron starts with the deploy. | — |
 
 ### Scheduled jobs (Convex dashboard → Crons)
 
@@ -172,6 +172,15 @@ after a deploy that touches it.
       the post keeps showing the same change after the branch moves.
 - [ ] A commit in a private repository, a binary file, and a file with more
       than 300 diff lines are refused with a message.
+- [ ] Add up to four images in Write (PNG, JPEG, GIF, WebP): each shows a
+      preview while uploading, Post stays disabled until every image has a
+      description. The post shows 1–4 images in a grid; ALT shows the
+      description; a tap opens the full-screen view, with arrows and Escape.
+- [ ] An SVG or a file over 8 MB is refused with a message. A new account's
+      eleventh upload in a day is refused.
+- [ ] Deleting a post with images makes their URLs stop working (open one
+      in a new tab before deleting). An upload never posted is gone a day
+      later (Convex dashboard, Files).
 - [ ] A pasted GitHub file link (with `#L10-L20`) opens the reader at
       those lines; a repository link opens its page.
 

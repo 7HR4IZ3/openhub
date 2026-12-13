@@ -57,6 +57,13 @@ The roadmap grows to 52 features (F1–F52) in five phases; see
 | **Trending as a Convex cron** | Trending is the same for everyone, so it is computed every 30 minutes and stored in a table rather than per request. No queue or cache service is added. |
 | **Topics from GitHub** | Posts are tagged with their repository's GitHub topics and primary language when published. OpenHub doesn't invent its own taxonomy. |
 
+## Phase 4: rich posts (December 2026)
+
+| Decision | Why |
+| --- | --- |
+| **Images in Convex file storage** | Images (F9) need an object store. Convex's built-in file storage is part of the deployment already in use: uploads go straight from the browser to an upload URL that a rate-limited mutation hands out, metadata (type, size) is readable in mutations, URLs come out of the same queries that apply visibility, and deleting a post deletes its files in the same system. A separate store (S3, R2, Vercel Blob) would add credentials, a second permission model and a way for files to outlive their posts. PNG, JPEG, GIF and WebP only, up to 8 MB; SVG is refused because it can carry script. |
+| **Diffs stored on the post** | A diff post keeps the one file's patch it shows (`posts.diff`), fetched at full SHAs by the server, rather than a new source kind, so everything that treats `sources` as quoted lines stays as it is. |
+
 ## Open questions
 
 1. GitHub App instead of an OAuth app, once private repositories return?

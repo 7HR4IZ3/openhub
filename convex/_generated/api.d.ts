@@ -20,6 +20,7 @@ import type * as functions from "../functions.js";
 import type * as github from "../github.js";
 import type * as guards from "../guards.js";
 import type * as limits from "../limits.js";
+import type * as media from "../media.js";
 import type * as migrations from "../migrations.js";
 import type * as drafts from "../drafts.js";
 import type * as model from "../model.js";
@@ -64,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   github: typeof github;
   guards: typeof guards;
   limits: typeof limits;
+  media: typeof media;
   migrations: typeof migrations;
   drafts: typeof drafts;
   model: typeof model;

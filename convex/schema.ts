@@ -41,6 +41,10 @@ export type PostSource = Infer<typeof vPostSource>;
  * One file's change in a commit (`baseSha` null) or between two commits,
  * fetched from GitHub by the server: the unified diff `patch` and its counts.
  */
+/** An image on a post: an upload in Convex storage and its alt text. */
+export const vPostImage = v.object({ storageId: v.id("_storage"), alt: v.string() });
+export type PostImage = Infer<typeof vPostImage>;
+
 export const vPostDiff = v.object({
   provider: v.literal("github"),
   owner: v.string(),
@@ -239,6 +243,8 @@ export default defineSchema({
     edits: v.optional(v.array(v.object({ body: v.string(), at: v.number() }))),
     /** A diff post's change. */
     diff: v.optional(vPostDiff),
+    /** Up to four images, checked when published (`convex/media.ts`). */
+    images: v.optional(v.array(vPostImage)),
     /** A poll: its options' vote counts are kept by the `pollVotes` trigger; `closed` is set at `closesAt`. */
     poll: v.optional(
       v.object({
@@ -365,6 +371,19 @@ export default defineSchema({
   })
     .index("by_user", ["userId", "runAt"])
     .index("by_user_status", ["userId", "status"]),
+
+  /**
+   * Who uploaded each image, and the post it went on once published. An
+   * upload still without a post a day later is deleted by a cron.
+   */
+  uploads: defineTable({
+    userId: v.id("users"),
+    storageId: v.id("_storage"),
+    createdAt: v.number(),
+    postId: v.union(v.id("posts"), v.null()),
+  })
+    .index("by_storage", ["storageId"])
+    .index("by_post", ["postId", "createdAt"]),
 
   /** One vote per person per poll, never changed. */
   pollVotes: defineTable({

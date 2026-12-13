@@ -45,6 +45,7 @@ import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
 import { PollCard } from "./poll";
 import { DiffCard } from "./diff-card";
+import { PostImages } from "./post-images";
 import { canEdit, EditedMark, EditHistory, PostEditor } from "./edit-post";
 import { ACTION_BUTTON, ACTION_COUNT, ACTION_ICON, REACTIONS, ReactionButtons } from "./reactions";
 import { QuotedPost } from "./quoted-post";
@@ -202,6 +203,8 @@ export function PostCard({
               <SourceCard key={i} source={source} className="mt-3" collapseAfter={detail ? 40 : 14} />
             ))
           )}
+
+          {post.images.length > 0 && <PostImages images={post.images} className="mt-3" />}
 
           {post.diff && <DiffCard diff={post.diff} className="mt-3" collapseAfter={detail ? 60 : 16} />}
 
