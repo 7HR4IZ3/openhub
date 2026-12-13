@@ -91,7 +91,7 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 - [ ] **F18 Writing aids.** Markdown preview, and a quick picker to quote another file. (Preview done in Phase 4a; the picker is in 4b.)
 - [ ] **F31 Snippet images.** "Copy as image": a styled PNG of a snippet.
 - [ ] **F32 Embeds.** Embed a pinned snippet or post card in blogs and docs.
-- [x] **F52 Share cards and RSS.** Open Graph images and RSS feeds. (Done in Phase 4a. The browser extension that would add "Discuss on OpenHub" to GitHub was dropped in December 2026: pasting a GitHub link already opens the reader at those lines, and an extension costs store reviews and upkeep whenever GitHub's pages change.)
+- [ ] **F52 Share cards, RSS and GitHub URL swap.** Open Graph images and RSS feeds (done in Phase 4a). Swap `github.com` for OpenHub's domain in any GitHub repository, folder or file URL to open it in the reader, keeping the line range (Phase 4b). The browser extension planned here was dropped in December 2026: the URL swap gives the same shortcut without store reviews or upkeep whenever GitHub's pages change.
 
 ### Phase 5: depth and retention
 

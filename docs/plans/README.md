@@ -271,8 +271,10 @@ outline where they differ.
 - **Sharing (F31, F32, F52).** Open Graph images via `next/og` for posts,
   snippets and collections. "Copy as image" uses the same renderer. An
   `/embed/...` route may be framed by other sites (only that route). RSS
-  route handlers per user, repository and topic. (A browser extension for
-  GitHub was dropped in December 2026; see F52 in the roadmap.)
+  route handlers per user, repository and topic. A GitHub URL with
+  `github.com` swapped for OpenHub's domain redirects to the reader. (A
+  browser extension for GitHub was dropped in December 2026; see F52 in the
+  roadmap.)
 
 ### Phase 5 outline: depth and retention
 
