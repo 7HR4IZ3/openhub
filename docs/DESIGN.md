@@ -351,6 +351,15 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   Explore and the right rail. With a query, tabs Posts, People and
   Repositories sit under it; a repository-style query opens on
   Repositories. People rows are the avatar, name and @login.
+- **Good first reads** (`components/discovery/readable-picks.tsx`): on
+  Explore without a query, after "Most discussed" and before "New this
+  week": an accent book glyph and serif title, then five rows like
+  `RepoRow` (avatar, `owner/` and name, two lines of description, stars
+  and language) with the reasons as small mono chips on `sunken`
+  ("small", "tests", "README", "license", "active"). An accent count and
+  chevron lead to `/explore/reads`: every pick under a row of language
+  chips. Admins get an eye-off button on each row, and a "Hidden" list
+  with an eye to show each again.
 - **Trending** (`components/discovery/trending.tsx`): Explore without a
   query opens with "Trending", a serif heading with an accent outline
   trend glyph, and five post cards; an accent chevron with the remaining

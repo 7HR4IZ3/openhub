@@ -1174,3 +1174,94 @@ export function repoSearchQuery(
   q = [q.replace(/\s+/g, " ").trim(), ...parts].filter(Boolean).join(" ");
   return { q, sort: f.sort === "best" ? null : f.sort };
 }
+
+/*
+ * Readable picks (F40): small, tidy public repositories that are good to
+ * read first. A daily cron searches GitHub once per language in
+ * `PICK_LANGUAGES`, reads the root folder of the top results, and scores
+ * them with `readableScore`.
+ */
+
+/** One GitHub search each, so about 10 + 10 × `PICK_CANDIDATES` calls a day. */
+export const PICK_LANGUAGES = ["python", "javascript", "typescript", "go", "rust", "java", "c", "c++", "ruby", "swift"];
+/** Results of each search whose root folder is read. */
+export const PICK_CANDIDATES = 10;
+/** Picks kept, and at most this many per language. */
+export const PICK_COUNT = 40;
+export const PICK_PER_LANGUAGE = 6;
+/** GitHub `size` (KB) a repository must stay under to be searched at all. */
+export const PICK_MAX_SIZE = 5000;
+
+export type PickReason = "small" | "tests" | "readme" | "license" | "active";
+
+export type ReadableMeta = {
+  /** GitHub's `size`, in KB. */
+  size: number;
+  stars: number;
+  fork: boolean;
+  archived: boolean;
+  /** ISO time of the last push, or null. */
+  pushedAt: string | null;
+  license: boolean;
+  /** Names at the repository's root, with whether each is a folder. */
+  root: readonly { name: string; dir: boolean }[];
+};
+
+const TEST_DIRS = new Set(["test", "tests", "spec", "specs", "__tests__"]);
+
+/**
+ * How good a first read a repository is, and why; null for forks, archived
+ * repositories and anything too big. Smaller scores higher; a README, a
+ * licence, a test folder at the root and a push in the last year each add,
+ * and stars only break ties.
+ */
+export function readableScore(meta: ReadableMeta, now: number): { score: number; reasons: PickReason[] } | null {
+  if (meta.fork || meta.archived || meta.size >= PICK_MAX_SIZE) return null;
+  const reasons: PickReason[] = [];
+  let score = meta.size <= 500 ? 3 : meta.size <= 2000 ? 2 : 1;
+  if (meta.size <= 2000) reasons.push("small");
+  if (meta.root.some((e) => e.dir && TEST_DIRS.has(e.name.toLowerCase()))) {
+    score += 2;
+    reasons.push("tests");
+  }
+  if (meta.root.some((e) => !e.dir && /^readme(\.|$)/i.test(e.name))) {
+    score += 2;
+    reasons.push("readme");
+  }
+  if (meta.license || meta.root.some((e) => !e.dir && /^(licen[cs]e|copying)(\.|$)/i.test(e.name))) {
+    score += 1;
+    reasons.push("license");
+  }
+  const pushed = meta.pushedAt ? Date.parse(meta.pushedAt) : NaN;
+  if (!Number.isNaN(pushed) && now - pushed < 365 * 86_400_000) {
+    score += 1;
+    reasons.push("active");
+  }
+  score += Math.min(Math.log10(Math.max(meta.stars, 0) + 1), 6) / 10;
+  return { score: Math.round(score * 1000) / 1000, reasons };
+}
+
+/** The GitHub search for one language's candidates. */
+export function pickSearchQuery(language: string): string {
+  const lang = /[\s#+]/.test(language) ? `"${language}"` : language;
+  return `language:${lang} stars:>200 size:<${PICK_MAX_SIZE} archived:false fork:false`;
+}
+
+/** The best picks overall, at most `perLanguage` from any one language. */
+export function choosePicks<P extends { score: number; language: string; stars: number }>(
+  scored: readonly P[],
+  count = PICK_COUNT,
+  perLanguage = PICK_PER_LANGUAGE,
+): P[] {
+  const sorted = [...scored].sort((a, b) => b.score - a.score || b.stars - a.stars);
+  const per = new Map<string, number>();
+  const out: P[] = [];
+  for (const p of sorted) {
+    if (out.length >= count) break;
+    const n = per.get(p.language) ?? 0;
+    if (n >= perLanguage) continue;
+    per.set(p.language, n + 1);
+    out.push(p);
+  }
+  return out;
+}

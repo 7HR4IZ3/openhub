@@ -268,6 +268,16 @@ export function AnsweredIcon(p: IconProps) {
   );
 }
 
+/** An open book: readable picks ("Good first reads"). */
+export function BookIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M12 6.5C10.5 5.2 8.3 4.5 5.5 4.5h-2v13h2c2.8 0 5 .7 6.5 2 1.5-1.3 3.7-2 6.5-2h2v-13h-2c-2.8 0-5 .7-6.5 2z" />
+      <path d="M12 6.5v13" />
+    </Svg>
+  );
+}
+
 export function FolderIcon(p: IconProps) {
   return (
     <Svg {...p}>

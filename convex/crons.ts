@@ -7,6 +7,8 @@ crons.daily("prune old feed items", { hourUTC: 4, minuteUTC: 17 }, internal.fano
 
 crons.daily("delete unused image uploads", { hourUTC: 4, minuteUTC: 41 }, internal.media.cleanup, {});
 
+crons.daily("readable picks", { hourUTC: 5, minuteUTC: 23 }, internal.picks.refresh, {});
+
 crons.interval("trending", { minutes: 30 }, internal.trending.refresh, {});
 
 export default crons;

@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { SearchBox } from "@/components/discovery/right-rail";
 import { RepoRow } from "@/components/discovery/repo-row";
 import { FollowedTags } from "@/components/discovery/followed-tags";
+import { ReadablePicks } from "@/components/discovery/readable-picks";
 import { RepoFilters } from "@/components/discovery/repo-filters";
 import { StartingPoints } from "@/components/discovery/starting-points";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
@@ -133,6 +134,7 @@ export default async function ExplorePage({
       )}
 
       {!q && <Trending />}
+      {!q && <ReadablePicks limit={5} more />}
 
       {/* From 1024px the right rail shows these instead. */}
       {!q && <FollowedTags className="lg:hidden" />}

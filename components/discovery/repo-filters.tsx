@@ -3,11 +3,12 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { CheckIcon, Cross2Icon, StarIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
-import { ChevronDownIcon, ClockIcon, CodeIcon, ReplyIcon } from "@/components/ui/action-icons";
+import { BookIcon, ChevronDownIcon, ClockIcon, CodeIcon, ReplyIcon } from "@/components/ui/action-icons";
 import { CHIP, Chip, ChipRow } from "@/components/ui/chips";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import {
   FILTER_LANGUAGES,
+  PICK_LANGUAGES,
   STAR_FILTERS,
   repoFilterParams,
   type RepoFilters as Filters,
@@ -108,6 +109,14 @@ export function RepoFilters({ q, filters }: { q: string; filters: Filters }) {
           on: filters.sort === s.key,
         }))}
       />
+      {/* Not a search filter: the day's readable picks, in the chosen language when there are some. */}
+      <Link
+        href={`/explore/reads${filters.lang && PICK_LANGUAGES.includes(filters.lang) ? `?lang=${encodeURIComponent(filters.lang)}` : ""}`}
+        className={cn(CHIP, OFF)}
+      >
+        <BookIcon className="size-3.5" />
+        Good first read
+      </Link>
     </ChipRow>
   );
 }

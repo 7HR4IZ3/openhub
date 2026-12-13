@@ -347,6 +347,31 @@ export default defineSchema({
   }).index("by_kind_rank", ["kind", "rank"]),
 
   /**
+   * Readable picks (F40): small public repositories that are good first
+   * reads, chosen daily by `picks.refresh` from GitHub searches. A refresh
+   * replaces the shown rows; a hidden row (an admin's `picks.hide`) is
+   * kept, so the repository stays out until it is shown again.
+   */
+  readablePicks: defineTable({
+    repoKey: v.string(),
+    owner: v.string(),
+    repo: v.string(),
+    ownerAvatar: v.union(v.string(), v.null()),
+    /** The language searched for, lowercased (`PICK_LANGUAGES`). */
+    language: v.string(),
+    description: v.union(v.string(), v.null()),
+    stars: v.number(),
+    license: v.union(v.string(), v.null()),
+    score: v.number(),
+    reasons: v.array(v.string()),
+    rank: v.number(),
+    hidden: v.boolean(),
+  })
+    .index("by_repo", ["repoKey"])
+    .index("by_hidden_rank", ["hidden", "rank"])
+    .index("by_hidden_language_rank", ["hidden", "language", "rank"]),
+
+  /**
    * A repository's tags (`t:<topic>`, `l:<language>`), as GitHub last
    * reported them. Saved whenever a post quotes the repository.
    */

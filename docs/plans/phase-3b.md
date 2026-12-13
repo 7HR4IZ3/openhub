@@ -176,7 +176,7 @@ The plan as written:
   cap). If Convex can't be reached, the counts are simply missing.
 - The Discussed filter keeps only the 20 GitHub results that have posts,
   so a page can show fewer than 20; its empty state says so.
-- "Good first read" waits for 3b.5, which adds it as a pill linking to
+- "Good first read" came with 3b.5: a pill at the row's end linking to
   the picks.
 
 ### 3b.4 Repository hub (F39) — L
@@ -228,6 +228,29 @@ score, reasons, rank, hidden }`, `by_rank`. About 100 GitHub calls a day
   "tests", "README"). The "Good first read" filter links there.
 - **Done when:** scoring tests, the cron tested with a stubbed GitHub, and
   hidden picks staying hidden.
+
+**As built** (shipped): as planned, with these choices.
+
+- Ten languages (`PICK_LANGUAGES`): one search each
+  (`language:<l> stars:>200 size:<5000 archived:false fork:false`, by
+  stars), then the root folder (`/contents/`) of each of the top 10: about
+  110 GitHub calls a day, with the server token (`GITHUB_API_TOKEN`).
+- Scoring: size gives 3, 2 or 1 (≤500 KB, ≤2 MB, under 5 MB); a test
+  folder (`test`, `tests`, `spec`, `specs`, `__tests__`) and a README add
+  2 each; a licence (GitHub's, or a `LICENSE`/`COPYING` file) and a push
+  in the last year add 1; stars add at most 0.6, so they only break ties.
+  Reasons: `small` (≤2 MB), `tests`, `readme`, `license`, `active`.
+- The best 40 are kept, at most 6 per language (`choosePicks`). A day when
+  GitHub returns nothing keeps the previous picks.
+- Hidden rows are never deleted by a refresh, and a hidden repository
+  picked again is updated but stays hidden. Admins see an eye-off button
+  on each pick, and `/explore/reads` lists hidden picks for them with a
+  button to show each again (`picks.hiddenPicks`).
+- Explore shows the first 5 above "New this week", with a chevron and the
+  remaining count leading to `/explore/reads`, which lists all of them
+  with a row of language chips (`?lang=`). The "Good first read" pill in
+  the Repositories filters links there, in the chosen language when it is
+  one of the ten.
 
 ### 3b.6 Top languages and Likes (F46, rest) — S
 

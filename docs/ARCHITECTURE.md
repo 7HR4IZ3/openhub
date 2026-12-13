@@ -400,6 +400,16 @@ swaps the stored rows of the `trending` table in one transaction.
 `trending.get` reads them back through `toVisibleViews` in feed mode, so
 the viewer's blocks and mutes apply, and drops muted repositories.
 
+**Readable picks** (`convex/picks.ts`) are the same for everyone. Daily,
+the `readable picks` cron runs `picks.refresh`: one GitHub search per
+language in `PICK_LANGUAGES` and a root-folder read for the top 10 of
+each (about 110 calls, server token), scored by `readableScore` in
+`lib/source.ts`; `choosePicks` keeps the best 40, at most 6 per language.
+`picks.replace` swaps them into `readablePicks` (indexes `by_repo`,
+`by_hidden_rank`, `by_hidden_language_rank`) in one transaction, keeping
+rows an admin hid (`picks.hide`). `picks.list` reads the shown rows by
+rank, optionally for one language. Private repositories are skipped.
+
 ### Feeds
 
 - **Following** (`feeds.following`): the reader's `feedItems`, newest first,

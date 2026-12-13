@@ -33,6 +33,7 @@ import type * as polls from "../polls.js";
 import type * as pools from "../pools.js";
 import type * as posts from "../posts.js";
 import type * as people from "../people.js";
+import type * as picks from "../picks.js";
 import type * as privacy from "../privacy.js";
 import type * as quote from "../quote.js";
 import type * as ranking from "../ranking.js";
@@ -77,6 +78,7 @@ declare const fullApi: ApiFromModules<{
   pools: typeof pools;
   posts: typeof posts;
   people: typeof people;
+  picks: typeof picks;
   privacy: typeof privacy;
   quote: typeof quote;
   ranking: typeof ranking;
