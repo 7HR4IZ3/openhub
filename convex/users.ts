@@ -1,14 +1,15 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { vGithubProfile } from "@convex-dev/auth/methods/github/server";
-import { v } from "convex/values";
-import { env, internalQuery, query } from "./_generated/server";
-import { internalMutation } from "./functions";
-import { parseLogins, roleOf } from "./guards";
-import { vPublicUser, toPublicUser } from "./model";
+import { ConvexError, v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import { env, internalQuery, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation } from "./functions";
+import { parseLogins, requireWriter, roleOf } from "./guards";
+import { vPostView, vPublicUser, toPublicUser } from "./model";
 import { vRole } from "./schema";
-import { hasMute } from "./visibility";
+import { hasMute, toVisibleViews } from "./visibility";
 import { listedCount } from "./collections";
-import { userSearchText } from "../lib/source";
+import { MAX_BIO, normalizeWebsite, userSearchText } from "../lib/source";
 
 const vMethod = v.object({ name: v.literal("github"), profile: vGithubProfile });
 
@@ -86,6 +87,10 @@ export const profile = query({
       followingCount: v.number(),
       /** Public collections (up to 100); 0 when blocked or suspended. */
       collectionCount: v.number(),
+      bio: v.union(v.string(), v.null()),
+      website: v.union(v.string(), v.null()),
+      /** The pinned post, when the viewer can see it. */
+      pinned: v.union(vPostView, v.null()),
       viewerFollows: v.boolean(),
       followsViewer: v.boolean(),
       isViewer: v.boolean(),
@@ -129,6 +134,9 @@ export const profile = query({
       followerCount: user.followerCount ?? 0,
       followingCount: user.followingCount ?? 0,
       collectionCount: hideCollections ? 0 : await listedCount(ctx, user._id),
+      bio: user.bio ?? null,
+      website: user.website ?? null,
+      pinned: await pinnedView(ctx, viewerId, user),
       viewerFollows: viewerId !== null && !isViewer && (await pair(viewerId, user._id)),
       followsViewer: viewerId !== null && !isViewer && (await pair(user._id, viewerId)),
       isViewer,
@@ -136,6 +144,48 @@ export const profile = query({
       blocksViewer,
       viewerMutes: other !== null && (await hasMute(ctx, other, "user", user._id)),
     };
+  },
+});
+
+async function pinnedView(ctx: QueryCtx, viewerId: Id<"users"> | null, user: Doc<"users">) {
+  if (!user.pinnedPostId) return null;
+  const post = await ctx.db.get(user.pinnedPostId);
+  if (post === null || post.removedAt || post.heldAt || post.authorId !== user._id) return null;
+  const [view] = await toVisibleViews(ctx, viewerId, [post], { tombstones: false });
+  return view ?? null;
+}
+
+/** Your bio and website. Empty values clear them. */
+export const updateProfile = mutation({
+  args: { bio: v.union(v.string(), v.null()), website: v.union(v.string(), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await requireWriter(ctx, "edit your profile");
+    const bio = args.bio?.trim().replace(/\s*\n\s*/g, " ") ?? "";
+    if (bio.length > MAX_BIO) throw new ConvexError(`Keep your bio to ${MAX_BIO} characters.`);
+    const typed = args.website?.trim() ?? "";
+    const website = typed ? normalizeWebsite(typed) : null;
+    if (typed && website === null) throw new ConvexError("That website isn't a valid link.");
+    await ctx.db.patch(user._id, { bio: bio || null, website });
+    return null;
+  },
+});
+
+/** Pins one of your own top-level posts to your profile, or unpins (`null`). */
+export const pin = mutation({
+  args: { postId: v.union(v.id("posts"), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, { postId }) => {
+    const user = await requireWriter(ctx, "pin posts");
+    if (postId !== null) {
+      const post = await ctx.db.get(postId);
+      if (post === null || post.authorId !== user._id || post.removedAt || post.heldAt) {
+        throw new ConvexError("You can pin only your own posts.");
+      }
+      if (post.isReply) throw new ConvexError("Replies can't be pinned.");
+    }
+    await ctx.db.patch(user._id, { pinnedPostId: postId });
+    return null;
   },
 });
 

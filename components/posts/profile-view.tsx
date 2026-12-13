@@ -1,11 +1,16 @@
 "use client";
 
 import { BookmarkIcon, CalendarIcon, ExitIcon, GearIcon, GitHubLogoIcon, LockClosedIcon } from "@radix-ui/react-icons";
-import { LibraryIcon } from "@/components/ui/action-icons";
+import { LibraryIcon, LinkIcon } from "@/components/ui/action-icons";
+import { Tabs } from "@/components/ui/tabs";
+import { EditProfile } from "@/components/people/edit-profile";
+import { CollectionList } from "@/components/collections/collection-list";
+import { PostCard } from "./post-card";
 import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import type { PostView } from "@/convex/model";
 import { useSignOut, useViewer } from "@/components/shell/account";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
@@ -18,12 +23,15 @@ import { PostList, PostSkeletons } from "./post-list";
 
 const joined = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
 
-export function ProfileView({ login }: { login: string }) {
+export type ProfileTab = "posts" | "replies" | "collections";
+
+export function ProfileView({ login, tab = "posts" }: { login: string; tab?: ProfileTab }) {
   const profile = useQuery(api.users.profile, { login });
   const user = profile === undefined ? undefined : (profile?.user ?? null);
   const { viewer } = useViewer();
   const signOut = useSignOut();
   const isSelf = !!user && viewer?._id === user._id;
+  const base = `/u/${encodeURIComponent(user?.login ?? login)}`;
 
   return (
     <>
@@ -74,12 +82,17 @@ export function ProfileView({ login }: { login: string }) {
                 />
                 <div className="flex gap-2 pt-3">
                   <Button asChild variant="outline" size="sm" className="rounded-full">
-                    <a href={`https://github.com/${encodeURIComponent(user.login)}`} target="_blank" rel="noopener noreferrer">
-                      <GitHubLogoIcon /> GitHub
+                    <a
+                      href={`https://github.com/${encodeURIComponent(user.login)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <GitHubLogoIcon /> <span className="max-sm:sr-only">GitHub</span>
                     </a>
                   </Button>
-                  {isSelf && (
+                  {isSelf && profile && (
                     <>
+                      <EditProfile bio={profile.bio} website={profile.website} />
                       <Button asChild variant="outline" size="sm" className="rounded-full md:hidden">
                         <Link href="/bookmarks" aria-label="Bookmarks" title="Bookmarks">
                           <BookmarkIcon />
@@ -103,7 +116,7 @@ export function ProfileView({ login }: { login: string }) {
                         </Button>
                       )}
                       <Button variant="outline" size="sm" className="rounded-full" onClick={signOut}>
-                        <ExitIcon /> Sign out
+                        <ExitIcon /> <span className="max-sm:sr-only">Sign out</span>
                       </Button>
                     </>
                   )}
@@ -126,54 +139,108 @@ export function ProfileView({ login }: { login: string }) {
               <p className="flex items-center gap-2 text-[15px] text-ink-3">
                 @{user.login}
                 {profile?.followsViewer && (
-                  <span className="rounded bg-sunken px-1.5 py-0.5 text-[12px] font-medium text-ink-2">Follows you</span>
+                  <span className="rounded bg-sunken px-1.5 py-0.5 text-[12px] font-medium text-ink-2">
+                    Follows you
+                  </span>
                 )}
               </p>
-              <p className="mt-3 flex items-center gap-1.5 text-[14px] text-ink-3">
-                <CalendarIcon /> Joined {joined.format(user.joinedAt)}
+              {profile?.bio && <p className="mt-3 max-w-[60ch] text-[15px] leading-snug text-pretty">{profile.bio}</p>}
+              <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-ink-3">
+                {profile?.website && (
+                  <a
+                    href={profile.website}
+                    target="_blank"
+                    rel="nofollow ugc noopener noreferrer"
+                    className="flex min-w-0 items-center gap-1.5 text-accent hover:underline"
+                  >
+                    <LinkIcon className="size-[15px] shrink-0" />
+                    <span className="truncate">{profile.website.replace(/^https:\/\//, "")}</span>
+                  </a>
+                )}
+                <span className="flex items-center gap-1.5">
+                  <CalendarIcon /> Joined {joined.format(user.joinedAt)}
+                </span>
               </p>
               {profile && (
                 <p className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-ink-3">
                   <Link href={`/u/${user.login}/following`} className="hover:underline">
-                    <span className="font-semibold text-ink tabular-nums">{formatCount(profile.followingCount)}</span> Following
+                    <span className="font-semibold text-ink tabular-nums">{formatCount(profile.followingCount)}</span>{" "}
+                    Following
                   </Link>
                   <Link href={`/u/${user.login}/followers`} className="hover:underline">
                     <span className="font-semibold text-ink tabular-nums">{formatCount(profile.followerCount)}</span>{" "}
                     {profile.followerCount === 1 ? "Follower" : "Followers"}
                   </Link>
-                  {profile.collectionCount > 0 && (
-                    <Link href={`/u/${user.login}/collections`} className="hover:underline">
-                      <span className="font-semibold text-ink tabular-nums">{formatCount(profile.collectionCount)}</span>{" "}
-                      {profile.collectionCount === 1 ? "Collection" : "Collections"}
-                    </Link>
-                  )}
                 </p>
               )}
             </div>
-            <div className="flex px-4" role="presentation">
-              <span className="relative py-3 text-[15px] font-semibold">
-                Posts
-                <span className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-accent" aria-hidden />
-              </span>
-            </div>
+            <Tabs
+              label="Profile"
+              items={[
+                { key: "posts", label: "Posts", href: base, active: tab === "posts" },
+                { key: "replies", label: "Replies", href: `${base}/replies`, active: tab === "replies" },
+                {
+                  key: "collections",
+                  label: "Collections",
+                  href: `${base}/collections`,
+                  active: tab === "collections",
+                },
+              ]}
+            />
           </section>
           {profile?.viewerBlocks ? (
             <Blocked userId={user._id} login={user.login} />
           ) : profile?.blocksViewer ? (
             <p className="px-6 py-16 text-center font-serif text-xl">@{user.login} blocked you.</p>
           ) : (
-            <PostList
-              source={{ kind: "author", authorId: user._id }}
-              empty={
-                <p className="px-4 py-12 text-center text-sm text-ink-3">
-                  {isSelf ? "You haven't posted yet. Open a file and select some lines to start." : "No posts yet."}
-                </p>
-              }
+            <ProfileTabBody
+              tab={tab}
+              userId={user._id}
+              login={user.login}
+              isSelf={isSelf}
+              pinned={profile?.pinned ?? null}
             />
           )}
         </>
       )}
     </>
+  );
+}
+
+function ProfileTabBody({
+  tab,
+  userId,
+  login,
+  isSelf,
+  pinned,
+}: {
+  tab: ProfileTab;
+  userId: Id<"users">;
+  login: string;
+  isSelf: boolean;
+  pinned: PostView | null;
+}) {
+  const quiet = (text: string) => <p className="px-4 py-12 text-center text-sm text-ink-3">{text}</p>;
+  if (tab === "collections") {
+    return (
+      <CollectionList
+        ownerId={userId}
+        login={login}
+        empty={quiet(isSelf ? "Collections you make public show here." : "No public collections yet.")}
+      />
+    );
+  }
+  if (tab === "replies") {
+    return <PostList key="replies" source={{ kind: "replies", authorId: userId }} empty={quiet("No replies yet.")} />;
+  }
+  return (
+    <PostList
+      key="posts"
+      source={{ kind: "author", authorId: userId }}
+      before={pinned ? <PostCard post={pinned} context={{ kind: "pinned" }} /> : undefined}
+      exclude={pinned?._id}
+      empty={quiet(isSelf ? "You haven't posted yet. Open a file and select some lines to start." : "No posts yet.")}
+    />
   );
 }
 

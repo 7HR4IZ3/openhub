@@ -218,6 +218,7 @@ async function buildView(
     viewerReposted: repost !== null,
     held: !!post.heldAt,
     viewerIsAuthor: viewerId === post.authorId,
+    pinned: !removed && author?.pinnedPostId === post._id,
     removed,
   };
 }

@@ -82,6 +82,21 @@ export const questionsByRepo = query({
   },
 });
 
+/** A person's replies, newest first, for their profile's Replies tab. */
+export const repliesByAuthor = query({
+  args: { authorId: v.id("users"), paginationOpts: paginationOptsValidator },
+  returns: vPage,
+  handler: async (ctx, { authorId, paginationOpts }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const page = await ctx.db
+      .query("posts")
+      .withIndex("by_author_kind", (q) => q.eq("authorId", authorId).eq("isReply", true))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, LIST) };
+  },
+});
+
 export const byAuthor = query({
   args: { authorId: v.id("users"), paginationOpts: paginationOptsValidator },
   returns: vPage,

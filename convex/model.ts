@@ -111,6 +111,8 @@ export const vPostView = v.object({
   /** Waiting for a moderator; only its author sees it. */
   held: v.boolean(),
   viewerIsAuthor: v.boolean(),
+  /** Pinned to its author's profile. */
+  pinned: v.boolean(),
   /** Set when the post is a tombstone: its content is gone, its thread stays. */
   removed: v.union(v.literal("author"), v.literal("moderator"), v.null()),
 });

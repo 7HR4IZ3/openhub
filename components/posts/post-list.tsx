@@ -12,6 +12,7 @@ type Source =
   | { kind: "repo"; owner: string; repo: string }
   | { kind: "questions"; owner: string; repo: string }
   | { kind: "author"; authorId: Id<"users"> }
+  | { kind: "replies"; authorId: Id<"users"> }
   | { kind: "bookmarks" }
   | { kind: "folder"; folderId: Id<"bookmarkFolders"> }
   | { kind: "following" }
@@ -23,16 +24,10 @@ type Entry = { post: PostView; context: FeedContext | null };
 const PAGE = 15;
 
 function usePosts(source: Source) {
-  const feed = usePaginatedQuery(
-    api.posts.feed,
-    source.kind === "feed" ? {} : "skip",
-    { initialNumItems: PAGE },
-  );
+  const feed = usePaginatedQuery(api.posts.feed, source.kind === "feed" ? {} : "skip", { initialNumItems: PAGE });
   const repo = usePaginatedQuery(
     api.posts.byRepo,
-    source.kind === "repo"
-      ? { owner: source.owner, repo: source.repo }
-      : "skip",
+    source.kind === "repo" ? { owner: source.owner, repo: source.repo } : "skip",
     { initialNumItems: PAGE },
   );
   const questions = usePaginatedQuery(
@@ -45,13 +40,14 @@ function usePosts(source: Source) {
     source.kind === "author" ? { authorId: source.authorId } : "skip",
     { initialNumItems: PAGE },
   );
-  const bookmarks = usePaginatedQuery(
-    api.social.bookmarks,
-    source.kind === "bookmarks" ? {} : "skip",
-    {
-      initialNumItems: PAGE,
-    },
+  const replies = usePaginatedQuery(
+    api.posts.repliesByAuthor,
+    source.kind === "replies" ? { authorId: source.authorId } : "skip",
+    { initialNumItems: PAGE },
   );
+  const bookmarks = usePaginatedQuery(api.social.bookmarks, source.kind === "bookmarks" ? {} : "skip", {
+    initialNumItems: PAGE,
+  });
   const folder = usePaginatedQuery(
     api.bookmarks.inFolder,
     source.kind === "folder" ? { folderId: source.folderId } : "skip",
@@ -60,18 +56,12 @@ function usePosts(source: Source) {
   const search = usePaginatedQuery(api.search.posts, source.kind === "search" ? { q: source.q } : "skip", {
     initialNumItems: PAGE,
   });
-  const following = usePaginatedQuery(
-    api.feeds.following,
-    source.kind === "following" ? {} : "skip",
-    {
-      initialNumItems: PAGE,
-    },
-  );
-  const quotes = usePaginatedQuery(
-    api.posts.quotes,
-    source.kind === "quotes" ? { postId: source.postId } : "skip",
-    { initialNumItems: PAGE },
-  );
+  const following = usePaginatedQuery(api.feeds.following, source.kind === "following" ? {} : "skip", {
+    initialNumItems: PAGE,
+  });
+  const quotes = usePaginatedQuery(api.posts.quotes, source.kind === "quotes" ? { postId: source.postId } : "skip", {
+    initialNumItems: PAGE,
+  });
   if (source.kind === "following") {
     return {
       ...following,
@@ -86,7 +76,7 @@ function usePosts(source: Source) {
       })),
     };
   }
-  const list = { feed, repo, questions, author, bookmarks, folder, quotes, search }[source.kind];
+  const list = { feed, repo, questions, author, replies, bookmarks, folder, quotes, search }[source.kind];
   return {
     ...list,
     results: list.results.map((post): Entry => ({ post, context: null })),
@@ -96,11 +86,18 @@ function usePosts(source: Source) {
 export function PostList({
   source,
   empty,
+  before,
+  exclude,
 }: {
   source: Source;
   empty: ReactNode;
+  /** Shown above the list, such as a pinned post. */
+  before?: ReactNode;
+  /** A post shown elsewhere on the page, left out of the list. */
+  exclude?: Id<"posts">;
 }) {
-  const { results, status, loadMore } = usePosts(source);
+  const { results: all, status, loadMore } = usePosts(source);
+  const results = exclude ? all.filter((e) => e.post._id !== exclude) : all;
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -117,10 +114,11 @@ export function PostList({
   }, [status, loadMore]);
 
   if (status === "LoadingFirstPage") return <PostSkeletons />;
-  if (results.length === 0) return <>{empty}</>;
+  if (results.length === 0 && !before) return <>{empty}</>;
 
   return (
     <div>
+      {before}
       {results.map(({ post, context }) => (
         <PostCard key={post._id} post={post} context={context} />
       ))}

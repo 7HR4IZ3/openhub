@@ -143,6 +143,12 @@ small, pinned code excerpts that posts quote.
   a gap under 10⁻⁶ renumbers the collection inside the move. A trigger keeps
   `itemCount`; deleting a collection removes its items 200 at a time in a
   `fanoutPool` job.
+- **Profiles** (`convex/users.ts`): `users.bio` (≤160 characters, one
+  line), `users.website` (normalised to `https://` by `normalizeWebsite`
+  in `lib/source.ts`) and `users.pinnedPostId`, set by `updateProfile` and
+  `pin`. A pin is your own top-level post; `users.profile` returns it as a
+  view, or null once removed or held, and every view carries `pinned`.
+  `posts.repliesByAuthor` lists replies through `by_author_kind`.
 - **Search** (`convex/search.ts`): `posts.searchText` (the body, each
   source's owner, repo and path; written on insert, `postSearchText` in
   `lib/source.ts`) and `users.searchText` (login and name, written at

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FollowsView } from "@/components/people/follows-view";
+import { ProfileView } from "@/components/posts/profile-view";
 
 export async function generateMetadata({ params }: { params: Promise<{ login: string }> }): Promise<Metadata> {
   return { title: `Collections by @${decodeURIComponent((await params).login)}` };
@@ -7,5 +7,5 @@ export async function generateMetadata({ params }: { params: Promise<{ login: st
 
 export default async function Page({ params }: { params: Promise<{ login: string }> }) {
   const { login } = await params;
-  return <FollowsView login={decodeURIComponent(login)} which="collections" />;
+  return <ProfileView login={decodeURIComponent(login)} tab="collections" />;
 }

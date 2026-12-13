@@ -223,9 +223,7 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   are rows with the title in Newsreader, a lock when private, the count
   on the right, a Held or Removed chip and two lines of description. The
   library has Snippets and Collections tabs, the latter with an outline
-  "+ New collection". A profile with public collections shows "N
-  Collections" beside Followers, linking to a Collections tab after
-  Repositories. "Add to collection" in snippet and post menus is a submenu
+  "+ New collection". Collections is a profile tab. "Add to collection" in snippet and post menus is a submenu
   of your collections (those already holding it accent with a check) and
   New collection. The New and Edit collection dialog has a title, a
   description with a counter near the limit, and a Public checkbox that
@@ -240,6 +238,13 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   post out) and New folder. Names are asked for in a small native dialog
   (`components/ui/name-dialog.tsx`): a serif title, one field, Cancel and
   a solid action.
+- **Profile** (`components/posts/profile-view.tsx`): under the name, the
+  bio in Geist Sans and a row with the website (an outline link icon,
+  accent) and the join date. Route tabs Posts, Replies and Collections.
+  The pinned post leads Posts with a "Pinned" context line and an outline
+  pin. Your own profile has an outline pencil button that opens Edit
+  profile (bio with a counter near the limit, website). "Pin to profile" /
+  "Unpin from profile" is in your own post's "…" menu.
 - **Profile menu** (`components/people/profile-menu.tsx`): a 32px "…" pill
   beside Follow with Mute / Unmute and Block / Unblock. A profile you block
   shows "You blocked @x", a line on what that means and an Unblock button

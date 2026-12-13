@@ -322,6 +322,28 @@ export const MAX_FOLDER_NAME = 40;
 /** How long a snippet's private note can be. */
 export const MAX_SNIPPET_NOTE = 2_000;
 
+/** Profile limits. */
+export const MAX_BIO = 160;
+export const MAX_WEBSITE = 200;
+
+/**
+ * A website as typed into a profile, made into an https URL, or null when
+ * it isn't one. `example.com` becomes `https://example.com`.
+ */
+export function normalizeWebsite(input: string): string | null {
+  const text = input.trim();
+  if (!text || text.length > MAX_WEBSITE || /\s/.test(text)) return null;
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (!url.hostname.includes(".") || url.username || url.password) return null;
+    url.protocol = "https:";
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+}
+
 /** Search queries longer than this are cut. */
 export const MAX_SEARCH_CHARS = 100;
 

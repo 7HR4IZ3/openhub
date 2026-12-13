@@ -29,6 +29,7 @@ import {
   AnsweredIcon,
   QuestionIcon,
   FolderIcon,
+  PinIcon,
 } from "@/components/ui/action-icons";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import { NameDialog } from "@/components/ui/name-dialog";
@@ -55,7 +56,7 @@ import { SourceCard, SourceTabs } from "./source-card";
 export type PostVariant = "feed" | "detail" | "ancestor" | "reply";
 
 /** Why a post is in the Following feed, when it isn't from someone you follow. */
-export type FeedContext = { kind: "repo"; repo: string } | { kind: "repost"; login: string };
+export type FeedContext = { kind: "repo"; repo: string } | { kind: "repost"; login: string } | { kind: "pinned" };
 
 /** A reply to the viewer's own question: it can be accepted as the answer. */
 export type AnswerFor = { questionId: Id<"posts">; accepted: boolean };
@@ -435,12 +436,20 @@ function ContextLine({ context }: { context: FeedContext }) {
   return (
     <p className="mb-1 flex items-center gap-3 text-[13px] font-medium text-ink-3">
       <span className="flex w-10 justify-end">
-        {context.kind === "repo" ? <RepoIcon className="size-4" /> : <RepostIcon className="size-4" />}
+        {context.kind === "repo" ? (
+          <RepoIcon className="size-4" />
+        ) : context.kind === "pinned" ? (
+          <PinIcon className="size-4" />
+        ) : (
+          <RepostIcon className="size-4" />
+        )}
       </span>
       {context.kind === "repo" ? (
         <Link href={readerTreeUrl(...splitRepo(context.repo))} className="truncate hover:underline">
           {context.repo}
         </Link>
+      ) : context.kind === "pinned" ? (
+        <span>Pinned</span>
       ) : (
         <Link href={`/u/${context.login}`} className="truncate hover:underline">
           <span className="sr-only">Reposted by </span>@{context.login}
@@ -459,7 +468,6 @@ function ThreadLine() {
   return <span aria-hidden className="mt-1 w-0.5 flex-1 rounded-full bg-line-strong" />;
 }
 
-
 /** Your post: Delete. Someone else's: mute or block its author, or mute its repository. */
 function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean; answerFor: AnswerFor | null }) {
   const remove = useMutation(api.posts.remove);
@@ -472,6 +480,7 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
   const [newFolder, setNewFolder] = useState(false);
   const createFolder = useMutation(api.bookmarks.createFolder);
   const moveBookmark = useMutation(api.bookmarks.move);
+  const pin = useMutation(api.users.pin);
   // Keeps the menu from taking focus back from the report dialog as it closes.
   const toDialog = useRef(false);
   const collections = useAddToCollection({ kind: "post", id: post._id }, () => {
@@ -480,7 +489,8 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
   const collectable = !post.removed && !post.held;
   const author = post.author;
   const source = post.sources[0];
-  if (!collectable && !post.viewerIsAuthor && !author && !post.viewerBookmarked && post.sources.length === 0) return null;
+  if (!collectable && !post.viewerIsAuthor && !author && !post.viewerBookmarked && post.sources.length === 0)
+    return null;
   return (
     <>
       <Menu.Root>
@@ -530,6 +540,12 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
                   </Menu.SubContent>
                 </Menu.Portal>
               </Menu.Sub>
+            )}
+            {post.viewerIsAuthor && collectable && !post.replyToId && (
+              <Menu.Item onSelect={() => void pin({ postId: post.pinned ? null : post._id })} className={MENU_ITEM}>
+                <PinIcon active={post.pinned} className="size-[15px]" />{" "}
+                {post.pinned ? "Unpin from profile" : "Pin to profile"}
+              </Menu.Item>
             )}
             {post.viewerIsAuthor ? (
               <Menu.Item

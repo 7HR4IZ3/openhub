@@ -57,7 +57,7 @@ so a repository name matches on its own. A query that looks like a
 repository search (`owner/repo`, or `language:`, `topic:`, `stars:`,
 `user:` or `org:`) opens on the Repositories tab.
 
-### 3.2 Richer profiles (F46, part) — M
+### 3.2 Richer profiles (F46, part) — M (done)
 
 - **Fields:**
   - `users.bio`: plain text, up to 160 characters.
@@ -75,6 +75,10 @@ repository search (`owner/repo`, or `language:`, `topic:`, `stars:`,
 
 **Done when:** tests cover the length and URL checks, pinning someone else's
 post or a reply (refused), and a pinned post that is later removed (hidden).
+
+*As built:* Collections moved from the Connections tabs to the profile
+tabs. The website shows without `https://`. On phones, GitHub and Sign out
+on your own profile are icons only.
 
 ### 3.3 Discussion markers in the reader (F41) — M
 
