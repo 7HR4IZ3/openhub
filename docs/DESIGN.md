@@ -129,13 +129,24 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   active one an outlined pill, and the strip scrolls sideways on phones. The
   post page stacks every excerpt. A quoted post shows its first excerpt and
   a "+N" pill.
-- **Write** (`app/(social)/compose/page.tsx`): the excerpts come first, each
-  with a round × at its top-right corner, then the text. The add-code icon
-  (code brackets with a plus) at the left of the composer's bottom row opens
-  a field for a GitHub link to lines. While a post with code is being
+- **Write** (`components/posts/write-form.tsx`): a post, or a thread of up
+  to ten. Each part has its excerpts first, each with a round × at its
+  top-right corner, then its text, then a row with the add-code icon (code
+  brackets with a plus), which opens a field for a GitHub link to lines,
+  and the characters left. Parts after the first have an × beside their
+  text. With your avatar column (from 640px), a 2px thread line joins the
+  parts; on phones a hairline separates them. The bottom row has a + that
+  adds a part (not when replying) and the button, "Post all" for a
+  thread. While a post with code is being
   written, the reader's selection toolbar adds an outline "Add to post"
   button (a plus; the label hides on phones) beside Discuss, which brings
-  the selection back to Write. The text is kept in the tab meanwhile.
+  the selection back to Write's last part. The text is kept in the tab
+  meanwhile.
+- **Threads in feeds and on the post page:** a feed card of a thread's
+  first post has an accent "Show this thread" link with the thread icon
+  under its content. The first post's page shows the continuations right
+  after it, joined by the thread line, then the reply box and other
+  replies.
 - **Reactions** (`components/posts/reactions.tsx`): every kind is always
   visible, with no picker: heart (like), bulb (TIL), bug (bug?), sparkle
   (clean), bolt (mind-blown). A person has one reaction per post; tapping

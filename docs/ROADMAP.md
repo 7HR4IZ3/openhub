@@ -55,7 +55,7 @@ moderator roles. See
 Planned in [`plans/phase-2.md`](plans/phase-2.md).
 
 - [x] **F10 Several snippets in one post.** Compare implementations side by side.
-- [ ] **F11 Threads.** Chain your own posts into a walkthrough, each with its own snippet.
+- [x] **F11 Threads.** Chain your own posts into a walkthrough, each with its own snippet.
 - [ ] **F20 Bookmark folders.** Organise bookmarks into named folders.
 - [ ] **F22 Line comments on posts.** Reply about specific lines of a post's snippet.
 - [ ] **F24 "Answered" for questions.** Mark a question post and accept the reply that answered it.

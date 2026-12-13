@@ -21,7 +21,7 @@ export type WriteCtx = MutationCtx & {
 export const triggers = new Triggers<DataModel, WriteCtx>();
 
 type TriggerCtx = WriteCtx & { innerDb: MutationCtx["db"] };
-type Counter = "replyCount" | "repostCount" | "quoteCount" | "bookmarkCount";
+type Counter = "replyCount" | "repostCount" | "quoteCount" | "bookmarkCount" | "threadCount";
 
 async function bump(ctx: TriggerCtx, postId: Id<"posts">, field: Counter, by: 1 | -1): Promise<Doc<"posts"> | null> {
   const post = await ctx.db.get(postId);
@@ -62,6 +62,9 @@ async function publish(ctx: TriggerCtx, postId: Id<"posts">, post: Doc<"posts">)
 
 triggers.register("posts", async (ctx, change) => {
   if (change.operation === "insert") {
+    // Numbering needs every continuation counted at once, held or not.
+    const { threadIndex, rootId } = change.newDoc;
+    if (threadIndex && rootId) await bump(ctx, rootId, "threadCount", 1);
     // A held post is counted, notified and fanned out once it is approved.
     if (!change.newDoc.heldAt) await publish(ctx, change.id, change.newDoc);
   } else if (change.operation === "update") {
@@ -75,6 +78,8 @@ triggers.register("posts", async (ctx, change) => {
       if (parent?.removedReason === "author" && parent.replyCount === 0) await ctx.db.delete(parent._id);
     }
     if (post.quoteOfId && !post.heldAt) await bump(ctx, post.quoteOfId, "quoteCount", -1);
+    // Only the last continuation can be deleted outright (earlier ones have a reply), so numbers stay 1…n.
+    if (post.threadIndex && post.rootId) await bump(ctx, post.rootId, "threadCount", -1);
     await ctx.scheduler.runAfter(0, internal.posts.deleteChildren, { postId: change.id });
   }
 });

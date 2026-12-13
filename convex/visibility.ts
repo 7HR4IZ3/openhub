@@ -202,6 +202,8 @@ async function buildView(
     rootId: post.rootId ?? null,
     replyToLogin,
     ...postCounts(post),
+    threadIndex: post.threadIndex ?? null,
+    threadCount: post.threadCount ?? 0,
     quoted,
     author: removed || author === null ? null : toPublicUser(author),
     viewerReaction: reaction?.kind ?? null,

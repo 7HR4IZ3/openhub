@@ -55,7 +55,17 @@ small, pinned code excerpts that posts quote.
   `repostCount`, `quoteCount`, `bookmarkCount`. `removedAt` and
   `removedReason` mark a tombstone. Indexes: `by_top_level`,
   `by_author_kind`, `by_repo_kind` (each with `isReply`, so lists skip
-  replies), `by_reply_to`, `by_root`, `by_quote_of`.
+  replies), `by_reply_to`, `by_root`, `by_quote_of`, `by_root_thread`.
+  - **Threads:** a reply continues its author's thread when they wrote the
+    post it answers and that post is the top-level post (with no
+    continuations yet) or the last continuation. `insertPost` numbers it
+    (`threadIndex` 1, 2, 3…) and the trigger keeps the top-level post's
+    `threadCount`, also for held posts, so numbers stay 1…n. At most 25
+    posts per thread. `posts.publishThread` fetches every part's code first
+    and inserts the chain in one mutation (`insertThread`), each part
+    spending the post limit, so a thread is published whole or not at all.
+    `posts.thread` reads the continuations through `by_root_thread`, and
+    `posts.replies` leaves the first one out, since the thread shows it.
 - `reactions`: one per person per post, with a `kind` (`like`, `til`, `bug`,
   `clean`, `wow`).
 - `follows`: `followerId`, `followeeId` (`by_follower`, `by_followee`,

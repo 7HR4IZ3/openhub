@@ -5,21 +5,20 @@ import type { Id } from "@/convex/_generated/dataModel";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
-import { Composer } from "@/components/posts/composer";
-import { QuotedPost } from "@/components/posts/quoted-post";
-import { SourceCard, type SourceRef } from "@/components/posts/source-card";
+import { WriteForm } from "@/components/posts/write-form";
+import type { SourceRef } from "@/components/posts/source-card";
 import type { QuotedPost as QuotedPostView } from "@/convex/model";
 import { getContents, getRepo, GitHubError, resolveCommit } from "@/lib/github";
-import { Cross2Icon } from "@radix-ui/react-icons";
 import {
-  composeSearch,
   formatSourceParam,
   languageFromPath,
+  MAX_COMPOSE_PARTS,
   MAX_POST_LINES,
   MAX_POST_SOURCES,
   MAX_SNIPPET_LINES,
   parseGitHubBlobUrl,
   parseSourceParam,
+  partParam,
   sliceLines,
   type SourceParam,
 } from "@/lib/source";
@@ -143,35 +142,39 @@ function toParam(p: SourceRef): SourceParam {
 
 export default async function ComposePage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const raw = many(sp.s);
+  // Each thread part's code, as raw `s`, `s1`, `s2`… values. Trailing parts without code live in the tab's draft.
+  const raw: string[][] = Array.from({ length: MAX_COMPOSE_PARTS }, (_, i) => many(sp[partParam(i)]));
+  while (raw.length > 1 && raw[raw.length - 1]!.length === 0) raw.pop();
   const replyToParam = one(sp.replyTo) ?? null;
   const quoteParam = replyToParam ? null : (one(sp.quote) ?? null);
-  const href = (s: string[]) => {
+  const href = (parts: string[][]) => {
     const q = new URLSearchParams();
-    for (const v of s) q.append("s", v);
+    parts.forEach((values, i) => values.forEach((v) => q.append(partParam(i), v)));
     if (replyToParam) q.set("replyTo", replyToParam);
     if (quoteParam) q.set("quote", quoteParam);
     return `/compose?${q}`;
+  };
+  const withOut = (part: number, index: number) => href(raw.map((values, i) => (i === part ? values.filter((_, j) => j !== index) : values)));
+  const withAdded = (part: number, value: string) => {
+    const parts = raw.map((values) => [...values]);
+    while (parts.length <= part) parts.push([]);
+    parts[part]!.push(value);
+    return href(parts);
   };
 
   // v2 links carry a single range as separate parameters.
   const legacy = { owner: one(sp.owner), repo: one(sp.repo), path: one(sp.path) };
   if (legacy.owner && legacy.repo && legacy.path) {
     const start = Number(one(sp.start));
-    redirect(
-      href([
-        ...raw,
-        [legacy.owner, legacy.repo, one(sp.sha) ?? "", one(sp.ref) ?? "", legacy.path, start, Number(one(sp.end) ?? start)].join(
-          "|",
-        ),
-      ]),
-    );
+    const end = Number(one(sp.end) ?? start);
+    redirect(withAdded(0, [legacy.owner, legacy.repo, one(sp.sha) ?? "", one(sp.ref) ?? "", legacy.path, start, end].join("|")));
   }
 
   const linkParam = one(sp.link);
   if (linkParam) {
+    const part = Math.min(Math.max(0, Math.trunc(Number(one(sp.part) ?? 0)) || 0), MAX_COMPOSE_PARTS - 1);
     const link = parseGitHubBlobUrl(linkParam);
-    const back = raw.length > 0 ? href(raw) : undefined;
+    const back = href(raw);
     if (!link) {
       return (
         <Problem
@@ -189,8 +192,8 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       );
     }
     redirect(
-      href([
-        ...raw,
+      withAdded(
+        part,
         formatSourceParam({
           owner: link.owner,
           repo: link.repo,
@@ -200,57 +203,60 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
           start: link.range.start,
           end: link.range.end,
         }),
-      ]),
+      ),
     );
   }
 
-  const without = (i: number) => href(raw.filter((_, j) => j !== i));
-  const parsed = raw.map(parseSourceParam);
-  const bad = parsed.findIndex((p) => p === null);
-  if (bad !== -1) {
-    return (
-      <Problem
-        back={without(bad)}
-        message={`That isn't a valid line range. Choose ${MAX_SNIPPET_LINES} lines or fewer in a public repository.`}
-      />
-    );
-  }
-  if (raw.length > MAX_POST_SOURCES) {
-    return <Problem back={without(raw.length - 1)} message={`A post can quote at most ${MAX_POST_SOURCES} pieces of code.`} />;
-  }
-  const params = parsed as SourceParam[];
-  const lineCount = params.reduce((n, p) => n + p.end - p.start + 1, 0);
-  if (lineCount > MAX_POST_LINES) {
-    return (
-      <Problem back={without(raw.length - 1)} message={`A post can quote at most ${MAX_POST_LINES} lines in total.`} />
-    );
+  // Check every part before calling GitHub.
+  const parsed: SourceParam[][] = [];
+  for (const [part, values] of raw.entries()) {
+    const params = values.map(parseSourceParam);
+    const bad = params.findIndex((p) => p === null);
+    if (bad !== -1) {
+      return (
+        <Problem
+          back={withOut(part, bad)}
+          message={`That isn't a valid line range. Choose ${MAX_SNIPPET_LINES} lines or fewer in a public repository.`}
+        />
+      );
+    }
+    if (values.length > MAX_POST_SOURCES) {
+      return (
+        <Problem
+          back={withOut(part, values.length - 1)}
+          message={`A post can quote at most ${MAX_POST_SOURCES} pieces of code.`}
+        />
+      );
+    }
+    const ok = params as SourceParam[];
+    if (ok.reduce((n, p) => n + p.end - p.start + 1, 0) > MAX_POST_LINES) {
+      return (
+        <Problem back={withOut(part, values.length - 1)} message={`A post can quote at most ${MAX_POST_LINES} lines in total.`} />
+      );
+    }
+    parsed.push(ok);
   }
 
   const [loaded, replyTo, quote] = await Promise.all([
-    Promise.all(params.map(loadPreview)),
+    Promise.all(parsed.map((params) => Promise.all(params.map(loadPreview)))),
     loadReplyTarget(replyToParam ?? undefined),
     loadQuoteTarget(quoteParam ?? undefined),
   ]);
-  const failed = loaded.findIndex((l) => "error" in l);
-  if (failed !== -1) {
-    return <Problem back={without(failed)} message={(loaded[failed] as { error: string }).error} />;
+  for (const [part, results] of loaded.entries()) {
+    const failed = results.findIndex((l) => "error" in l);
+    if (failed !== -1) {
+      return <Problem back={withOut(part, failed)} message={(results[failed] as { error: string }).error} />;
+    }
   }
   if (replyToParam && !replyTo) return <Problem message="The post you were replying to isn't available any more." />;
   if (quoteParam && !quote) return <Problem title="Can't quote that post" message={QUOTE_GONE} />;
-  const previews = loaded.map((l) => (l as { preview: SourceRef }).preview);
-  const pinned = previews.map(toParam);
-  const draftSearch = composeSearch({ sources: pinned, replyTo: replyTo?.id ?? null, quote: quote?._id ?? null });
-  const removeHref = (i: number) =>
-    `/compose?${composeSearch({
-      sources: pinned.filter((_, j) => j !== i),
-      replyTo: replyTo?.id ?? null,
-      quote: quote?._id ?? null,
-    })}`;
+  const previews = loaded.map((results) => results.map((l) => (l as { preview: SourceRef }).preview));
+  const empty = previews.every((p) => p.length === 0) && !quote && !replyTo;
 
   return (
     <>
       <Header />
-      <div className={previews.length === 0 && !quote && !replyTo ? "border-b border-line px-4 py-4" : "px-4 py-4"}>
+      <div className={empty ? "border-b border-line px-4 py-4" : "px-4 py-4"}>
         {replyTo && (
           <p className="mb-3 text-[14px] text-ink-3">
             Replying to{" "}
@@ -259,51 +265,14 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
             </Link>
           </p>
         )}
-        {previews.length > 0 && (
-          <>
-            <ul className="space-y-3">
-              {previews.map((preview, i) => (
-                <li key={`${raw[i]}-${i}`} className="relative">
-                  <SourceCard source={preview} collapseAfter={previews.length > 1 ? 12 : 30} />
-                  <Link
-                    href={removeHref(i)}
-                    replace
-                    scroll={false}
-                    aria-label={`Remove ${preview.path.split("/").pop()}`}
-                    title="Remove"
-                    className="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-ink-2 shadow-sm hover:text-ink"
-                  >
-                    <Cross2Icon />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-[12px] text-ink-3">
-              {previews.length === 1 ? "This excerpt is" : "These excerpts are"} saved with your post exactly as{" "}
-              {previews.length === 1 ? "it is" : "they are"} at this commit, with a link back to the source.
-            </p>
-          </>
-        )}
-        <div className={previews.length > 0 ? "mt-4" : undefined}>
-          <Composer
-            autoFocus
-            replyToId={replyTo?.id ?? null}
-            quoteOfId={quote?._id ?? null}
-            attachment={quote ? <QuotedPost quoted={quote} /> : undefined}
-            sources={previews.map((p) => ({
-              owner: p.owner,
-              repo: p.repo,
-              commitSha: p.commitSha,
-              ref: p.ref,
-              path: p.path,
-              startLine: p.startLine,
-              endLine: p.endLine,
-            }))}
-            draft={{ search: draftSearch, canAddCode: previews.length < MAX_POST_SOURCES }}
-          />
-        </div>
+        <WriteForm
+          parts={previews}
+          pinned={previews.map((p) => p.map(toParam))}
+          replyToId={replyTo?.id ?? null}
+          quoted={quote}
+        />
       </div>
-      {previews.length === 0 && !quote && !replyTo && (
+      {empty && (
         <section className="px-4 py-6">
           <h2 className="font-serif text-[19px] font-semibold tracking-tight">Talk about specific code</h2>
           <p className="mt-1 text-sm text-ink-2">

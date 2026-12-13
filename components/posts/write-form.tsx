@@ -1,0 +1,373 @@
+"use client";
+
+import { Cross2Icon, PlusIcon } from "@radix-ui/react-icons";
+import { useAction, useMutation } from "convex/react";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useState } from "react";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import type { QuotedPost as QuotedPostView } from "@/convex/model";
+import { useViewer } from "@/components/shell/account";
+import { AddCodeIcon } from "@/components/ui/action-icons";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { composeSearch, MAX_COMPOSE_PARTS, MAX_POST_SOURCES, type SourceParam } from "@/lib/source";
+import { cn } from "@/lib/utils";
+import { autoGrow, errorMessage, MAX_BODY, Remaining } from "./composer";
+import { clearDraft, readDraft, writeDraft } from "./draft";
+import { QuotedPost } from "./quoted-post";
+import { SourceCard, type SourceRef } from "./source-card";
+
+/**
+ * The Write page: a post, or a thread of several, each part with its own
+ * text and code. Code is shown from previews the page fetched, but only its
+ * coordinates are sent: the server fetches it again when publishing. The
+ * text is kept in the tab while code is added (`draft.ts`).
+ */
+export function WriteForm({
+  parts,
+  pinned,
+  replyToId,
+  quoted,
+}: {
+  /** Each part's code previews. */
+  parts: SourceRef[][];
+  /** The same code as coordinates, pinned to commits. */
+  pinned: SourceParam[][];
+  replyToId: Id<"posts"> | null;
+  quoted: Extract<QuotedPostView, { available: true }> | null;
+}) {
+  const { viewer } = useViewer();
+  const router = useRouter();
+  const createText = useMutation(api.posts.createText);
+  const reply = useMutation(api.posts.reply);
+  const publish = useAction(api.posts.publish);
+  const publishThread = useAction(api.posts.publishThread);
+  const quoteOfId = quoted?._id ?? null;
+  const context = `${replyToId ?? ""}:${quoteOfId ?? ""}`;
+
+  const [bodies, setBodies] = useState<string[]>(() => Array.from({ length: Math.max(parts.length, 1) }, () => ""));
+  const [adding, setAdding] = useState<number | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const searchFor = (p: SourceParam[][]) => composeSearch({ parts: p, replyTo: replyToId, quote: quoteOfId });
+  const search = searchFor(pinned);
+
+  // Bring back the text typed before code was added. Storage is only
+  // readable after hydration, so the text arrives in an effect.
+  useEffect(() => {
+    const saved = readDraft();
+    if (!saved || saved.context !== context) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBodies((current) => {
+      if (current.some((b) => b.length > 0)) return current;
+      const length = Math.min(Math.max(saved.bodies.length, parts.length, 1), MAX_COMPOSE_PARTS);
+      return Array.from({ length }, (_, i) => saved.bodies[i] ?? "");
+    });
+  }, [context, parts.length]);
+
+  useEffect(() => {
+    writeDraft({ bodies, search, context, partSources: bodies.map((_, i) => pinned[i]?.length ?? 0) });
+  }, [bodies, search, context, pinned]);
+
+  /** Moves to a new set of code, keeping the text. */
+  function go(nextPinned: SourceParam[][], nextBodies: string[], extra = "") {
+    writeDraft({
+      bodies: nextBodies,
+      search: searchFor(nextPinned),
+      context,
+      partSources: nextBodies.map((_, i) => nextPinned[i]?.length ?? 0),
+    });
+    const s = searchFor(nextPinned);
+    router.replace(`/compose?${s}${s && extra ? "&" : ""}${extra}`, { scroll: false });
+  }
+
+  function removeSource(part: number, index: number) {
+    go(
+      pinned.map((p, i) => (i === part ? p.filter((_, j) => j !== index) : p)),
+      bodies,
+    );
+  }
+
+  function removePart(part: number) {
+    const nextBodies = bodies.filter((_, i) => i !== part);
+    // Later parts' code moves up a place, so the page must reload it.
+    if (pinned.slice(part).some((p) => p.length > 0)) {
+      go(
+        pinned.filter((_, i) => i !== part),
+        nextBodies,
+      );
+    }
+    setBodies(nextBodies);
+    setAdding(null);
+  }
+
+  const thread = bodies.length > 1;
+  const canPost =
+    !pending && bodies.every((b) => b.trim().length > 0 && b.length <= MAX_BODY) && bodies.length <= MAX_COMPOSE_PARTS;
+
+  async function submit() {
+    if (!canPost) return;
+    setPending(true);
+    setError(null);
+    const refs = bodies.map((_, i) =>
+      (pinned[i] ?? []).map((p) => ({
+        owner: p.owner,
+        repo: p.repo,
+        commitSha: p.sha ?? "",
+        ref: p.ref,
+        path: p.path,
+        startLine: p.start,
+        endLine: p.end,
+      })),
+    );
+    try {
+      let postId: Id<"posts">;
+      if (thread) {
+        postId = await publishThread({ parts: bodies.map((body, i) => ({ body, sources: refs[i]! })), quoteOfId });
+      } else if (refs[0]!.length > 0) {
+        postId = await publish({ body: bodies[0]!, sources: refs[0]!, replyToId, quoteOfId });
+      } else if (replyToId) {
+        postId = await reply({ postId: replyToId, body: bodies[0]! });
+      } else {
+        postId = await createText({ body: bodies[0]!, quoteOfId });
+      }
+      clearDraft();
+      router.push(`/posts/${postId}`);
+    } catch (e) {
+      setError(errorMessage(e));
+      setPending(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <ol>
+        {bodies.map((body, i) => (
+          <Part
+            key={i}
+            index={i}
+            count={bodies.length}
+            body={body}
+            sources={parts[i] ?? []}
+            avatar={viewer ? { src: viewer.avatarUrl, name: viewer.login } : null}
+            adding={adding === i}
+            canAddCode={(parts[i]?.length ?? 0) < MAX_POST_SOURCES}
+            onChange={(text) => setBodies((b) => b.map((x, j) => (j === i ? text : x)))}
+            onSubmitShortcut={() => void submit()}
+            onToggleAdd={() => setAdding((a) => (a === i ? null : i))}
+            onAddLink={(link) =>
+              go(pinned, bodies, new URLSearchParams({ link, part: String(i) }).toString())
+            }
+            onRemoveSource={(j) => removeSource(i, j)}
+            onRemove={i > 0 ? () => removePart(i) : undefined}
+            attachment={i === 0 && quoted ? <QuotedPost quoted={quoted} /> : null}
+          />
+        ))}
+      </ol>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-3">
+        {!replyToId && bodies.length < MAX_COMPOSE_PARTS && (
+          <button
+            type="button"
+            onClick={() => {
+              setBodies((b) => [...b, ""]);
+              setAdding(null);
+            }}
+            aria-label="Add another post to this thread"
+            title="Add to thread"
+            className="-ml-1.5 grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent"
+          >
+            <PlusIcon className="size-[18px]" />
+          </button>
+        )}
+        <p className="text-xs text-ink-3 max-sm:hidden">Markdown works. ⌘/Ctrl + Enter to post.</p>
+        <Button type="submit" size="sm" disabled={!canPost} className="ml-auto">
+          {pending
+            ? parts.some((p) => p.length > 0)
+              ? "Checking source…"
+              : "Posting…"
+            : thread
+              ? "Post all"
+              : replyToId
+                ? "Reply"
+                : "Post"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function Part({
+  index,
+  count,
+  body,
+  sources,
+  avatar,
+  adding,
+  canAddCode,
+  onChange,
+  onSubmitShortcut,
+  onToggleAdd,
+  onAddLink,
+  onRemoveSource,
+  onRemove,
+  attachment,
+}: {
+  index: number;
+  count: number;
+  body: string;
+  sources: SourceRef[];
+  avatar: { src: string | null; name: string } | null;
+  adding: boolean;
+  canAddCode: boolean;
+  onChange: (text: string) => void;
+  onSubmitShortcut: () => void;
+  onToggleAdd: () => void;
+  onAddLink: (link: string) => void;
+  onRemoveSource: (index: number) => void;
+  onRemove?: () => void;
+  attachment: React.ReactNode;
+}) {
+  const id = useId();
+  const thread = count > 1;
+  const last = index === count - 1;
+  return (
+    // On phones the avatar column (and its thread line) is hidden, so a hairline separates the parts.
+    <li className={cn("flex gap-3", index > 0 && "max-sm:border-t max-sm:border-line max-sm:pt-2")}>
+      {avatar && (
+        <div className="flex flex-col items-center max-sm:hidden">
+          <Avatar src={avatar.src} name={avatar.name} size={40} />
+          {/* The thread line joins each part to the next. */}
+          {thread && !last && <span aria-hidden className="mt-1 w-0.5 flex-1 rounded-full bg-line" />}
+        </div>
+      )}
+      <div className={cn("min-w-0 flex-1", thread && !last && "pb-4")}>
+        {sources.length > 0 && (
+          <ul className="mb-2 space-y-3 pt-1">
+            {sources.map((preview, j) => (
+              <li key={`${preview.path}:${preview.startLine}-${preview.endLine}:${j}`} className="relative">
+                <SourceCard source={preview} collapseAfter={sources.length > 1 ? 12 : 30} />
+                <button
+                  type="button"
+                  onClick={() => onRemoveSource(j)}
+                  aria-label={`Remove ${preview.path.split("/").pop()}`}
+                  title="Remove"
+                  className="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-ink-2 shadow-sm hover:text-ink"
+                >
+                  <Cross2Icon />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex items-start gap-1">
+          <label htmlFor={id} className="sr-only">
+            {thread ? `Post ${index + 1} of ${count}` : sources.length > 0 ? "What do you want to say about this code?" : "Write a post"}
+          </label>
+          <textarea
+            id={id}
+            value={body}
+            autoFocus={index === 0 || (last && body === "")}
+            onChange={(e) => {
+              onChange(e.target.value);
+              autoGrow(e.target);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault();
+                onSubmitShortcut();
+              }
+            }}
+            rows={thread ? 2 : 4}
+            placeholder={
+              index > 0
+                ? "Add another post"
+                : sources.length > 0
+                  ? "What's interesting about this code?"
+                  : attachment
+                    ? "Add a comment"
+                    : "What are you reading?"
+            }
+            className="block min-w-0 flex-1 resize-none bg-transparent py-2 font-serif text-[19px] leading-relaxed placeholder:text-ink-3 focus:outline-none"
+          />
+          {onRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={`Remove post ${index + 1}`}
+              title="Remove"
+              className="mt-1.5 grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink"
+            >
+              <Cross2Icon />
+            </button>
+          )}
+        </div>
+        {attachment && <div className="mb-3">{attachment}</div>}
+        {adding && <AddCodeField onAdd={onAddLink} onCancel={onToggleAdd} />}
+        <div className="flex items-center gap-2">
+          {canAddCode && (
+            <button
+              type="button"
+              onClick={onToggleAdd}
+              aria-expanded={adding}
+              aria-label="Add code from a GitHub link"
+              title="Add code"
+              className={cn(
+                "-ml-1.5 grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
+                adding && "text-accent",
+              )}
+            >
+              <AddCodeIcon active={adding} className="size-[19px]" />
+            </button>
+          )}
+          <span className="ml-auto">
+            <Remaining length={body.length} />
+          </span>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** A GitHub link to lines, added to a part by the Write page. */
+function AddCodeField({ onAdd, onCancel }: { onAdd: (link: string) => void; onCancel: () => void }) {
+  const [link, setLink] = useState("");
+  const id = useId();
+  return (
+    <div className="mb-1 flex gap-2">
+      <label htmlFor={id} className="sr-only">
+        GitHub link to lines
+      </label>
+      <input
+        id={id}
+        type="url"
+        autoFocus
+        value={link}
+        onChange={(e) => setLink(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onCancel();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            if (link.trim()) onAdd(link.trim());
+          }
+        }}
+        placeholder="https://github.com/owner/repo/blob/main/file.ts#L10-L24"
+        className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]"
+      />
+      <Button type="button" size="sm" variant="outline" disabled={!link.trim()} onClick={() => onAdd(link.trim())}>
+        Add
+      </Button>
+    </div>
+  );
+}

@@ -6,12 +6,14 @@ import { useMemo, useSyncExternalStore } from "react";
  * fetches every excerpt again when the post is published.
  */
 export type Draft = {
-  body: string;
-  /** The Write page's query string: its pinned sources, reply or quote. */
+  /** Each part's text: one for a post, several for a thread. */
+  bodies: string[];
+  /** The Write page's query string: each part's pinned sources, and the reply or quote. */
   search: string;
   /** What the draft replies to or quotes, so text isn't restored into another. */
   context: string;
-  sourceCount: number;
+  /** How many excerpts each part has. */
+  partSources: number[];
 };
 
 const KEY = "openhub:draft";
@@ -20,8 +22,10 @@ function parse(raw: string | null): Draft | null {
   try {
     if (!raw) return null;
     const d = JSON.parse(raw) as Partial<Draft>;
-    if (typeof d.body !== "string" || typeof d.search !== "string" || typeof d.context !== "string") return null;
-    return { body: d.body, search: d.search, context: d.context, sourceCount: Number(d.sourceCount) || 0 };
+    if (!Array.isArray(d.bodies) || !d.bodies.every((b) => typeof b === "string")) return null;
+    if (typeof d.search !== "string" || typeof d.context !== "string") return null;
+    const partSources = Array.isArray(d.partSources) ? d.partSources.map((n) => Number(n) || 0) : [];
+    return { bodies: d.bodies, search: d.search, context: d.context, partSources };
   } catch {
     return null;
   }

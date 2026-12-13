@@ -100,7 +100,7 @@ refusal.
 - a stale page's `publishWithSource` call still works;
 - the tab strip is checked at 390px with 4 long file names.
 
-### 2.2 Threads (F11) — M
+### 2.2 Threads (F11) — M (done)
 
 **Model:** a thread is a top-level post followed by its author's own replies,
 each one replying to the previous part.
@@ -137,7 +137,7 @@ each one replying to the previous part.
   - The post page shows the top-level post, then the parts joined by the
     thread line `variant="reply"` already draws, then other replies.
   - In feeds, only the top-level post appears (replies don't fan out), with
-    a "Show this thread" link and the part count under its body. This is
+    a "Show this thread" link under its body. This is
     one of the few places where text is needed.
 
 **Done when:**

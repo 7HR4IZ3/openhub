@@ -312,14 +312,23 @@ export function totalLines(ranges: { startLine: number; endLine: number }[]): nu
   return ranges.reduce((n, r) => n + r.endLine - r.startLine + 1, 0);
 }
 
-/** The composer's query string: its sources in order, and what it replies to or quotes. */
+/** Write keeps each thread part's code in its own parameter: `s`, `s1`, `s2`… */
+export const MAX_COMPOSE_PARTS = 10;
+
+export function partParam(index: number): string {
+  return index === 0 ? "s" : `s${index}`;
+}
+
+/** The composer's query string: each part's sources in order, and what it replies to or quotes. */
 export function composeSearch(target: {
-  sources: SourceParam[];
+  parts: SourceParam[][];
   replyTo?: string | null;
   quote?: string | null;
 }): string {
   const q = new URLSearchParams();
-  for (const s of target.sources) q.append("s", formatSourceParam(s));
+  target.parts.forEach((sources, i) => {
+    for (const s of sources) q.append(partParam(i), formatSourceParam(s));
+  });
   if (target.replyTo) q.set("replyTo", target.replyTo);
   if (target.quote) q.set("quote", target.quote);
   return q.toString();

@@ -102,7 +102,23 @@ export const replies = query({
       .withIndex("by_reply_to", (q) => q.eq("replyToId", postId))
       .order("asc")
       .paginate(paginationOpts);
-    return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, THREAD) };
+    // A thread's first continuation is shown with the thread, not among the replies.
+    const replies = page.page.filter((p) => p.threadIndex !== 1);
+    return { ...page, page: await toVisibleViews(ctx, viewerId, replies, THREAD) };
+  },
+});
+
+/** A thread's continuations, in order, after its top-level post. */
+export const thread = query({
+  args: { postId: v.id("posts") },
+  returns: v.array(vPostView),
+  handler: async (ctx, { postId }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const parts = await ctx.db
+      .query("posts")
+      .withIndex("by_root_thread", (q) => q.eq("rootId", postId).gt("threadIndex", 0))
+      .take(MAX_THREAD_POSTS);
+    return await toVisibleViews(ctx, viewerId, parts, THREAD);
   },
 });
 
@@ -155,21 +171,44 @@ type NewPost = {
   quoteOfId: Id<"posts"> | null;
 };
 
+/** A thread's top-level post and its continuations, together. */
+export const MAX_THREAD_POSTS = 25;
+/** How many posts `publishThread` publishes at once. */
+export const MAX_THREAD_PUBLISH = 10;
+
 /** A new account's post with more links than this waits for a moderator. */
 export const MAX_LINKS_NEW_ACCOUNT = 3;
 
 /** Optional so pages loaded before quotes existed can still post. */
 const vQuoteOfArg = v.optional(v.union(v.id("posts"), v.null()));
 
+/**
+ * A reply continues its author's thread when they wrote the post it answers
+ * and that post is the thread's top-level post (with no continuations yet)
+ * or its last continuation. Returns the continuation's number, or null.
+ */
+async function continuation(ctx: MutationCtx, authorId: Id<"users">, parent: Doc<"posts">): Promise<number | null> {
+  if (parent.authorId !== authorId) return null;
+  const root = parent.rootId ? await ctx.db.get(parent.rootId) : parent;
+  if (root === null || root.authorId !== authorId) return null;
+  const last = root.threadCount ?? 0;
+  const isLast = parent._id === root._id ? last === 0 : parent.threadIndex === last;
+  if (!isLast) return null;
+  if (last + 1 >= MAX_THREAD_POSTS) throw new ConvexError(`A thread can have at most ${MAX_THREAD_POSTS} posts.`);
+  return last + 1;
+}
+
 async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost): Promise<Id<"posts">> {
   const body = cleanText(input.body, MAX_POST_CHARS, input.replyToId ? "Reply" : "Post");
   let rootId: Id<"posts"> | null = null;
+  let threadIndex: number | null = null;
   if (input.replyToId) {
     const parent = await ctx.db.get(input.replyToId);
     if (parent === null || parent.removedAt || !(await canSee(ctx, author._id, parent))) {
       throw new ConvexError("That post isn't available to reply to.");
     }
     rootId = parent.rootId ?? parent._id;
+    threadIndex = await continuation(ctx, author._id, parent);
   }
   if (input.quoteOfId) {
     if (input.replyToId) throw new ConvexError("A reply can't quote another post.");
@@ -200,6 +239,7 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     removedAt: null,
     removedReason: null,
     heldAt: held ? Date.now() : null,
+    ...(threadIndex === null ? {} : { threadIndex }),
   });
   if (held) {
     await insertReport(ctx, {
@@ -247,18 +287,20 @@ export const insertSourcePost = internalMutation({
 });
 
 /** Throws unless `refs` fit in one post: how many, and how many lines in total. */
-function checkPostRefs(refs: SourceRef[]): void {
+function checkPostRefs(refs: SourceRef[], label = "A post"): void {
   if (refs.length === 0) throw new ConvexError("Add some code to post.");
-  if (refs.length > MAX_POST_SOURCES) throw new ConvexError(`A post can quote at most ${MAX_POST_SOURCES} pieces of code.`);
+  if (refs.length > MAX_POST_SOURCES) {
+    throw new ConvexError(`${label} can quote at most ${MAX_POST_SOURCES} pieces of code.`);
+  }
   if (totalLines(refs) > MAX_POST_LINES) {
-    throw new ConvexError(`A post can quote at most ${MAX_POST_LINES} lines in total.`);
+    throw new ConvexError(`${label} can quote at most ${MAX_POST_LINES} lines in total.`);
   }
 }
 
 /** Throws unless the fetched code fits in one post. */
-function checkPostCode(sources: PostSource[]): void {
+function checkPostCode(sources: PostSource[], label?: string): void {
   if (sources.reduce((n, s) => n + s.code.length, 0) > MAX_POST_CODE_CHARS) {
-    throw new ConvexError("That's too much code for one post. Quote fewer lines.");
+    throw new ConvexError(`That's too much code for ${label ? label.toLowerCase() : "one post"}. Quote fewer lines.`);
   }
 }
 
@@ -290,6 +332,72 @@ export const publish = action({
       quoteOfId: args.quoteOfId,
       sources,
     });
+  },
+});
+
+export const insertThread = internalMutation({
+  args: {
+    authorId: v.id("users"),
+    parts: v.array(v.object({ body: v.string(), sources: v.array(vPostSource) })),
+    quoteOfId: v.union(v.id("posts"), v.null()),
+  },
+  returns: v.id("posts"),
+  handler: async (ctx, { authorId, parts, quoteOfId }) => {
+    const author = await requireWriterById(ctx, authorId);
+    let rootId: Id<"posts"> | null = null;
+    let previous: Id<"posts"> | null = null;
+    for (const [i, part] of parts.entries()) {
+      // Each post spends the post limit, so a thread can't get round it.
+      const id: Id<"posts"> = await insertPost(ctx, author, {
+        body: part.body,
+        sources: part.sources,
+        replyToId: previous,
+        quoteOfId: i === 0 ? quoteOfId : null,
+      });
+      rootId ??= id;
+      previous = id;
+    }
+    if (rootId === null) throw new ConvexError("A thread needs at least one post.");
+    return rootId;
+  },
+});
+
+/**
+ * Publishes a thread: a post and its continuations, each replying to the one
+ * before. Every part's code is fetched first and the posts are inserted in
+ * one transaction, so a thread is published completely or not at all.
+ */
+export const publishThread = action({
+  args: {
+    parts: v.array(v.object({ body: v.string(), sources: v.array(vSourceRef) })),
+    quoteOfId: v.union(v.id("posts"), v.null()),
+  },
+  returns: v.id("posts"),
+  handler: async (ctx, { parts, quoteOfId }): Promise<Id<"posts">> => {
+    const userId = await ctx.runQuery(internal.users.currentUserId, {});
+    if (userId === null) throw new ConvexError("Sign in to post.");
+    if (parts.length === 0) throw new ConvexError("A thread needs at least one post.");
+    if (parts.length > MAX_THREAD_PUBLISH) {
+      throw new ConvexError(`Post at most ${MAX_THREAD_PUBLISH} parts of a thread at once.`);
+    }
+    for (const [i, part] of parts.entries()) {
+      const label = `Part ${i + 1}`;
+      cleanText(part.body, MAX_POST_CHARS, label);
+      if (part.sources.length > 0) checkPostRefs(part.sources, label);
+    }
+    const fetched = await fetchSources(
+      ctx,
+      userId,
+      parts.flatMap((p) => p.sources),
+    );
+    let at = 0;
+    const withCode = parts.map((part, i) => {
+      const sources = fetched.slice(at, at + part.sources.length);
+      at += part.sources.length;
+      checkPostCode(sources, `Part ${i + 1}`);
+      return { body: part.body, sources };
+    });
+    return await ctx.runMutation(internal.posts.insertThread, { authorId: userId, parts: withCode, quoteOfId });
   },
 });
 

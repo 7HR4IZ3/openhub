@@ -154,6 +154,13 @@ export default defineSchema({
      * links): only its author sees it, and it isn't fanned out until approved.
      */
     heldAt: v.optional(v.union(v.number(), v.null())),
+    /**
+     * A thread is a top-level post followed by its author's own replies, each
+     * to the one before: those continuations are numbered 1, 2, 3…, and the
+     * top-level post keeps how many it has.
+     */
+    threadIndex: v.optional(v.number()),
+    threadCount: v.optional(v.number()),
     /** Original time of a reply migrated from a v2 comment. */
     createdAt: v.optional(v.number()),
 
@@ -167,7 +174,8 @@ export default defineSchema({
     .index("by_repo_kind", ["repoKey", "isReply"])
     .index("by_reply_to", ["replyToId"])
     .index("by_root", ["rootId"])
-    .index("by_quote_of", ["quoteOfId"]),
+    .index("by_quote_of", ["quoteOfId"])
+    .index("by_root_thread", ["rootId", "threadIndex"]),
 
   /** One reaction per person per post. */
   reactions: defineTable({

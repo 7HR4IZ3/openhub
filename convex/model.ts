@@ -84,6 +84,10 @@ export const vPostView = v.object({
   replyCount: v.number(),
   repostCount: v.number(),
   quoteCount: v.number(),
+  /** On a thread's continuations: 1, 2, 3… */
+  threadIndex: v.union(v.number(), v.null()),
+  /** On a top-level post: how many continuations follow it. */
+  threadCount: v.number(),
   /** Set on a quote post. */
   quoted: v.union(vQuotedPost, v.null()),
   author: v.union(vPublicUser, v.null()),

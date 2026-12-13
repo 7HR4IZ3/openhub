@@ -23,6 +23,7 @@ import {
   ReplyIcon,
   RepostIcon,
   ShareIcon,
+  ThreadIcon,
 } from "@/components/ui/action-icons";
 import { readerTreeUrl } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
@@ -147,6 +148,16 @@ export function PostCard({
           )}
 
           {post.quoted && <QuotedPost quoted={post.quoted} className="mt-3" />}
+
+          {variant === "feed" && !post.isReply && post.threadCount > 0 && (
+            <Link
+              href={href}
+              className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-medium text-accent hover:underline"
+            >
+              <ThreadIcon className="size-4" />
+              Show this thread
+            </Link>
+          )}
 
           <PostActions post={post} href={href} detail={detail} />
         </div>

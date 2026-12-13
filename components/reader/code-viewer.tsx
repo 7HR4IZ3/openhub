@@ -15,6 +15,7 @@ import {
   MAX_POST_SOURCES,
   MAX_SNIPPET_LINES,
   parseLineHash,
+  partParam,
   readerBlobUrl,
   type LineRange,
 } from "@/lib/source";
@@ -52,8 +53,11 @@ export function CodeViewer({
   const [wrap, setWrap] = useState(false);
   const [copied, setCopied] = useState(false);
   // A post being written in this tab, which the selection can be added to.
+  // Selections join the draft's last part, while it has room for more code.
   const saved = useDraft();
-  const draft = saved && saved.sourceCount > 0 && saved.sourceCount < MAX_POST_SOURCES ? saved : null;
+  const lastPart = saved ? saved.bodies.length - 1 : 0;
+  const hasCode = saved ? saved.partSources.some((n) => n > 0) || saved.bodies.length > 1 : false;
+  const draft = saved && hasCode && (saved.partSources[lastPart] ?? 0) < MAX_POST_SOURCES ? saved : null;
   const gutterCh = String(lineCount).length;
 
   // Read the selection from the hash on load and on back/forward.
@@ -116,10 +120,10 @@ export function CodeViewer({
 
   const tooMany = range ? range.end - range.start + 1 > MAX_SNIPPET_LINES : false;
   const selected = range ? { owner, repo, sha, ref: refName, path, start: range.start, end: range.end } : null;
-  const composeHref = selected ? `/compose?${composeSearch({ sources: [selected] })}` : "#";
+  const composeHref = selected ? `/compose?${composeSearch({ parts: [[selected]] })}` : "#";
   const addHref =
     selected && draft
-      ? `/compose?${draft.search}&${new URLSearchParams({ s: formatSourceParam(selected) })}`
+      ? `/compose?${draft.search}${draft.search ? "&" : ""}${new URLSearchParams({ [partParam(lastPart)]: formatSourceParam(selected) })}`
       : null;
 
   return (

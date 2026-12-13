@@ -28,10 +28,26 @@ export function PostDetail({ postId }: { postId: string }) {
         <>
           {post.isReply && <Ancestors postId={post._id} />}
           <PostCard post={post} variant="detail" />
+          {!post.isReply && post.threadCount > 0 && <ThreadParts postId={post._id} />}
           <Replies key={post._id} post={post} />
         </>
       )}
     </>
+  );
+}
+
+/** A thread's continuations under its first post, joined by the thread line. */
+function ThreadParts({ postId }: { postId: Id<"posts"> }) {
+  const parts = useQuery(api.posts.thread, { postId });
+  if (parts === undefined) return <PostSkeletons count={1} />;
+  return (
+    <ol aria-label="Thread">
+      {parts.map((p, i) => (
+        <li key={p._id}>
+          <PostCard post={p} variant={i < parts.length - 1 ? "ancestor" : "reply"} />
+        </li>
+      ))}
+    </ol>
   );
 }
 
