@@ -10,6 +10,14 @@ import {
   topLanguages,
   type ForkRef,
 } from "./source";
+import {
+  fromGraphBlame,
+  fromRestCommit,
+  type BlameRange,
+  type FileCommit,
+  type GraphBlame,
+  type RestCommit,
+} from "./history";
 
 /**
  * Server-only adapter for public GitHub data. Calls use GITHUB_API_TOKEN, a
@@ -396,4 +404,84 @@ export async function getFileList(
   const data = (await res.json()) as { tree?: { path: string; type: string }[]; truncated?: boolean };
   const paths = (data.tree ?? []).filter((e) => e.type === "blob").map((e) => e.path);
   return { paths: paths.slice(0, MAX_TREE_FILES), truncated: !!data.truncated || paths.length > MAX_TREE_FILES };
+}
+
+// ------------------------------------------------------------ history (F44)
+
+/** Commits per page of a file's history. */
+export const HISTORY_PAGE = 30;
+
+/** A file's commits, newest first, from `sha` back. Commit-addressed, so cached indefinitely. */
+export async function getFileHistory(
+  owner: string,
+  repo: string,
+  sha: string,
+  path: string,
+  page = 1,
+): Promise<{ commits: FileCommit[]; more: boolean }> {
+  assertRepo(owner, repo);
+  if (!isFullSha(sha) || !isSafeRepoPath(path)) throw new GitHubError("Not found on GitHub.", 404, "not_found");
+  const q = new URLSearchParams({ sha, path, per_page: String(HISTORY_PAGE), page: String(Math.max(1, page)) });
+  const res = await gh(`/repos/${owner}/${repo}/commits?${q}`, { revalidate: false });
+  const data = (await res.json()) as RestCommit[];
+  return { commits: data.map(fromRestCommit), more: data.length === HISTORY_PAGE };
+}
+
+/**
+ * Who last changed each line of a file at `sha`, from GitHub's GraphQL
+ * `blame`. GraphQL needs a token: the server's, or the person's own.
+ */
+export async function getBlame(owner: string, repo: string, sha: string, path: string): Promise<BlameRange[]> {
+  assertRepo(owner, repo);
+  if (!isFullSha(sha) || !isSafeRepoPath(path)) throw new GitHubError("Not found on GitHub.", 404, "not_found");
+  const query = `query($owner: String!, $repo: String!, $sha: GitObjectID!, $path: String!) {
+    repository(owner: $owner, name: $repo) {
+      isPrivate
+      object(oid: $sha) {
+        ... on Commit {
+          blame(path: $path) {
+            ranges {
+              startingLine
+              endingLine
+              commit {
+                oid
+                messageHeadline
+                committedDate
+                author { name user { login avatarUrl } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }`;
+  const body = JSON.stringify({ query, variables: { owner, repo, sha, path } });
+  const call = (token: string | null) => {
+    const headers: Record<string, string> = { "Content-Type": "application/json", "User-Agent": "openhub" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    // A commit's blame never changes; the cache keys on the body and token.
+    return fetch(`${API}/graphql`, { method: "POST", headers, body, cache: "force-cache" });
+  };
+  const res = await callWithFallback(call, {
+    server: process.env.GITHUB_API_TOKEN ?? null,
+    user: userGithubToken,
+    dropUser: dropUserGithubToken,
+  });
+  if (res.status === 401) throw new GitHubError("Blame needs a GitHub token on the server.", 401, "upstream");
+  if (!res.ok) throw new GitHubError(`GitHub returned ${res.status}.`, res.status, "upstream");
+  const data = (await res.json()) as GraphBlame;
+  const repository = data.data?.repository;
+  if (!repository || repository.isPrivate || !repository.object?.blame) {
+    throw new GitHubError("Not found on GitHub.", 404, "not_found");
+  }
+  return fromGraphBlame(repository.object.blame.ranges);
+}
+
+/** A route handler's JSON answer for a failed GitHub call. */
+export function githubErrorResponse(e: unknown): Response {
+  if (e instanceof GitHubError) {
+    const status = e.kind === "not_found" ? 404 : e.kind === "rate_limited" ? 429 : 502;
+    return Response.json({ error: e.message }, { status });
+  }
+  return Response.json({ error: "Something went wrong." }, { status: 500 });
 }

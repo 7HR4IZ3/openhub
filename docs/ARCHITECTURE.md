@@ -372,6 +372,20 @@ enum, impl, trait or module), so bodies, nested functions, comments and
 Python docstrings are skipped. At most 500 symbols. It is a guide, not a
 parser: unusual formatting can hide a symbol, never invent a line.
 
+History and blame (F44) come from two same-origin routes, so the browser
+never calls GitHub: `/api/repos/<o>/<r>/history?sha=&path=&page=` lists
+the file's commits from a full SHA back (`getFileHistory`, the commits API
+with `path`, 30 a page), and `/api/repos/<o>/<r>/blame?sha=&path=&start=&end=`
+returns the commits behind those lines (at most 120). Blame uses GitHub's
+GraphQL `blame` through `getBlame`, which posts with the server token or
+the person's own (GraphQL refuses anonymous calls) and refuses a private
+repository; `blameForLines` in `lib/history.ts` clips the ranges to the
+selection, merges them per commit and sorts newest first. Both routes check
+the repository with `getRepo` first, and both answers are cached, since a
+commit's history and blame never change. "Post this change" opens Write
+with `change=<owner>/<repo>/<sha>` and `file`, the existing diff-post path,
+so the diff is fetched again at the pinned SHA when publishing.
+
 The reader's compare view is a mode of the reader page
 (`/repos/<o>/<r>/compare/<base>...<head>`, `compareUrl` / `parseCompareSpec`):
 the server resolves both ends with `getChange` (public repositories only,

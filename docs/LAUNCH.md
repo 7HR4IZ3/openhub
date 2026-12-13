@@ -30,7 +30,9 @@ setting, a manual step or a hand check adds a line here.
 - [ ] `CONVEX_DEPLOY_KEY` (Production): the production deploy key. With it,
       every Vercel build deploys the Convex functions first.
 - [ ] `CONVEX_DEPLOY_KEY` (Preview), or `NEXT_PUBLIC_CONVEX_URL` for Preview.
-- [ ] `GITHUB_API_TOKEN`: same kind of token, for the reader.
+- [ ] `GITHUB_API_TOKEN`: same kind of token, for the reader. Blame (F44)
+      uses GitHub's GraphQL API, which refuses calls without a token; with
+      neither this nor a person's own token, blame says it needs one.
 - [ ] `OPENHUB_SERVER_SECRET`: the same value as in Convex (Production and
       Preview), if you set `GITHUB_TOKEN_KEY`.
 
@@ -426,6 +428,14 @@ after a deploy that touches it.
       indented, filters as you type, and choosing one selects and centres
       its line. A Markdown or JSON file has no outline icon. On a phone it
       is a bottom sheet.
+- [ ] The file bar's history icon lists the file's commits, newest first,
+      with "Older commits" for more. A row's file icon opens the file at
+      that commit; its change icon opens Write with that commit's diff of
+      the file, which publishes as a diff post.
+- [ ] Select some lines and tap the history icon in the toolbar: "Last
+      changed in" lists the commits behind them, with their lines. The
+      `lines … ×` chip goes back to the whole history. A private repository
+      answers 404 from `/api/repos/<o>/<r>/blame`.
 
 ### Menus that load on first use
 

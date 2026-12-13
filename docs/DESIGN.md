@@ -141,7 +141,18 @@ compare`; below it the two ends as suggesting fields (base … head, with
   sideways. On folder pages, Discussion is a column on the right from 1280px
   and follows the README below that. Above the code, a file bar shows lines,
   size and language, then icon buttons: Outline (for languages that have
-  one), Raw and Wrap.
+  one), History, Raw and Wrap.
+- **History** (F44, `components/reader/history-panel.tsx`): the history
+  icon in the file bar opens the file's commits in the same panel shape as
+  the outline (420px from md up, a bottom sheet on phones), 30 at a time
+  with an accent "Older commits" row. A row: a 32px avatar, the commit's
+  headline (two lines at most), then `@login`, age and the short SHA in
+  ink-3, and two outline icon buttons: the file at that commit, and a diff
+  post of the commit's change to the file. The selection toolbar's history
+  icon (single ranges) opens the same panel as blame: a mono `lines 12–14 ×`
+  chip in the header (clearing it shows the whole history), "Last changed
+  in", and the commits behind the selection, newest first, each with the
+  lines it wrote in mono.
 - **Outline** (F43, `components/reader/outline-panel.tsx`): the outline
   icon (an indented list) opens a side panel from md up (360px) and a
   bottom sheet on phones, like the discussions panel: "Outline" and the

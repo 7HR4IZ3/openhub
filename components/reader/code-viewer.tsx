@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDraft } from "@/components/posts/draft";
 import { api } from "@/convex/_generated/api";
-import { AddRangeIcon, OutlineIcon, PencilIcon, ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
+import { AddRangeIcon, HistoryIcon, OutlineIcon, PencilIcon, ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
+import { HistoryPanel } from "./history-panel";
 import type { OutlineSymbol } from "@/lib/outline";
 import { OutlinePanel } from "./outline-panel";
 import { SaveLines } from "./save-lines";
@@ -74,6 +75,8 @@ export function CodeViewer({
   const discussions = useQuery(api.codeRefs.forFile, { owner, repo, path, sha });
   const [panel, setPanel] = useState<"all" | "selection" | null>(null);
   const [outline, setOutline] = useState(false);
+  // The file's history (F44), or who last changed the selected lines.
+  const [history, setHistory] = useState<"file" | "lines" | null>(null);
   // A post being written in this tab, which the selection can be added to.
   // Selections join the draft's last part, while it has room for more code.
   const saved = useDraft();
@@ -242,6 +245,16 @@ export function CodeViewer({
               <OutlineIcon className="size-4" />
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setHistory("file")}
+            className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-sunken hover:text-ink"
+            title="History"
+            aria-label="History of this file"
+            aria-haspopup="dialog"
+          >
+            <HistoryIcon className="size-4" />
+          </button>
           <a
             href={`https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${encodePath(path)}`}
             target="_blank"
@@ -278,6 +291,13 @@ export function CodeViewer({
         dangerouslySetInnerHTML={{ __html: html }}
       />
 
+      <HistoryPanel
+        target={{ owner, repo, sha, path }}
+        lines={history === "lines" && range ? range : null}
+        open={history !== null}
+        onClose={() => setHistory(null)}
+        onShowFile={() => setHistory("file")}
+      />
       {symbols.length > 0 && (
         <OutlinePanel
           symbols={symbols}
@@ -375,6 +395,15 @@ export function CodeViewer({
                       start={range.start}
                       end={range.end}
                     />
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setHistory("lines")}
+                      title="Who last changed these lines"
+                      aria-label="Who last changed these lines"
+                    >
+                      <HistoryIcon className="size-4" />
+                    </Button>
                     <CopyLinesImage
                       key={`img-${range.start}-${range.end}`}
                       owner={owner}
