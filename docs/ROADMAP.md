@@ -87,7 +87,7 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 - [ ] **F14 Drafts and scheduling.** Autosaved drafts and scheduled publishing.
 - [x] **F15 Edit window.** Edit text for 10 minutes, marked as edited; quoted code never changes.
 - [ ] **F16 Polls.** With an optional snippet per option.
-- [ ] **F17 Mentions and hashtags.** `@login` notifies, `#topic` links, `owner/repo` auto-links.
+- [x] **F17 Mentions and hashtags.** `@login` notifies, `#topic` links, `owner/repo` auto-links. (GitHub links open in the reader; bare `owner/repo` text is not linked, since phrases like "and/or" would match.)
 - [ ] **F18 Writing aids.** Markdown preview, and a quick picker to quote another file.
 - [ ] **F31 Snippet images.** "Copy as image": a styled PNG of a snippet.
 - [ ] **F32 Embeds.** Embed a pinned snippet or post card in blogs and docs.

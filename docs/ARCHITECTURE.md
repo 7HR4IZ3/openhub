@@ -177,6 +177,8 @@ small, pinned code excerpts that posts quote.
   then copies the first repository's tags onto a new top-level post as
   `postTags { tag, postId, at }` (`at` is the post's time; indexes
   `by_tag ["tag", "at"]` and `by_post`) and deletes them with the post.
+  The post's `#hashtags` follow as `t:<topic>` (`postTagsFrom`, 10 tags in
+  all), so a text post can be tagged too; an edit rewrites the post's tags.
   Replies aren't tagged. `tags.posts` lists a tag's posts newest first
   through `toVisibleViews`; `tags.summary` counts the last 30 days (up to
   1,000); `tags.forPost` gives a post's chips. `tags.backfill`, run once by

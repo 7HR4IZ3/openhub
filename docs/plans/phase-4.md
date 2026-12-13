@@ -79,6 +79,13 @@ moved to `components/ui/edit-actions.tsx`, shared with snippet notes.
 **Done when:** tests cover hashtags in code (ignored), numbers (ignored),
 the 10-tag cap with repository tags, and re-tagging on edit.
 
+**As built:** `tests/hashtags.test.ts`. `#` after a letter, digit, `&`,
+`/` or `#` doesn't start a tag, so anchors, entities and `C#` stay text.
+Edits re-tag the whole post (`deletePostTags` then `addPostTags`) rather
+than tracking which tags came from the text. Bare GitHub links are shown
+shortened. `tags:backfill` re-tags posts with code only, so text posts
+written before this slice keep no hashtag tags.
+
 ### 4.3 Write preview (F18, part) — S
 
 - An eye toggle in Write shows each part as it will be published (Markdown,

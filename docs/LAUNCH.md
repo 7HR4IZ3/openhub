@@ -144,6 +144,11 @@ after a deploy that touches it.
       place, a clock mark appears after the time, and on the post's page
       the mark lists the earlier text. After 10 minutes the menu has no
       Edit. Adding an @mention in an edit notifies only the new name.
+- [ ] `#topic` in a post links to its topic page, and the post is listed
+      there; editing the hashtag moves it. `#123` and hashtags in code stay
+      plain text.
+- [ ] A pasted GitHub file link (with `#L10-L20`) opens the reader at
+      those lines; a repository link opens its page.
 
 ## Known gaps
 

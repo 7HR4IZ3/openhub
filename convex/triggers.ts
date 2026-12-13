@@ -107,6 +107,11 @@ triggers.register("posts", async (ctx, change) => {
       const before = new Set(extractMentions(change.oldDoc.body));
       await notifyMentions(ctx, change.newDoc.authorId, change.id, change.newDoc.body, [], before);
     }
+    // An edit re-tags the post, since its hashtags may have changed.
+    if (edited && !change.newDoc.isReply && !change.newDoc.removedAt) {
+      await deletePostTags(ctx, change.id);
+      await addPostTags(ctx, change.id, change.newDoc);
+    }
     // A deleted or removed answer is no longer accepted.
     if (!change.oldDoc.removedAt && change.newDoc.removedAt) await unaccept(ctx, change.newDoc, change.id);
   } else if (change.operation === "delete") {

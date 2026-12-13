@@ -119,6 +119,12 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   icon turns into a check). On a post's own page, a line under the row
   shows the reaction kinds used and the total (opening the list of who
   reacted), and a pen icon with the quote count (opening the quotes).
+- **Post text** (`components/posts/post-body.tsx`): `@login` links to the
+  profile and `#topic` to `/t/<topic>` (not in code, not `#123`; the rule
+  is `findHashtags` in `lib/source.ts`). A link to a GitHub repository,
+  folder or file opens in the reader, keeping the line range; a bare one
+  shows as `owner/repo/…/file#L1-L9` in Geist Mono. Other links open in a
+  new tab.
 - **Editing** (`components/posts/edit-post.tsx`): your own post's "…" menu
   has Edit post for 10 minutes. It swaps the text for a bordered textarea in
   the post's serif, with the characters left, × and a solid ✓ below on the

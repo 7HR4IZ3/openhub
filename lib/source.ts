@@ -537,3 +537,83 @@ export function tagHref(tag: string): string {
 export const EDIT_WINDOW_MS = 10 * 60 * 1000;
 /** How many times a post's text may be edited. */
 export const MAX_EDITS = 5;
+
+/*
+ * Hashtags. `#topic` in a post's prose names a topic, with the topic rules
+ * and at least one letter, so `#123` isn't one. A `#` after a letter, digit,
+ * `&`, `/` or another `#` (an anchor, an entity, `C#`) doesn't start one.
+ */
+
+const HASHTAG_RE = /(^|[^\w#&/])#([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,49})(?![\w-])/g;
+
+/** Each hashtag in a piece of prose (no code), with where its `#` starts and its length. */
+export function findHashtags(prose: string): { index: number; length: number; topic: string }[] {
+  const found: { index: number; length: number; topic: string }[] = [];
+  for (const m of prose.matchAll(HASHTAG_RE)) {
+    const topic = m[2]!.toLowerCase();
+    if (!/[a-z]/.test(topic) || !isValidTopic(topic)) continue;
+    found.push({ index: m.index! + m[1]!.length, length: m[2]!.length + 1, topic });
+  }
+  return found;
+}
+
+/** A post's hashtags, lowercased and in order, ignoring code. */
+export function extractHashtags(text: string, limit = MAX_POST_TAGS): string[] {
+  const prose = text.replace(/```[\s\S]*?(```|$)/g, " ").replace(/`[^`\n]*`/g, " ");
+  const found: string[] = [];
+  for (const { topic } of findHashtags(prose)) {
+    if (found.length >= limit) break;
+    if (!found.includes(topic)) found.push(topic);
+  }
+  return found;
+}
+
+/** A post's tags: its repository's first, then its hashtags, at most `MAX_POST_TAGS`. */
+export function postTagsFrom(repoTags: readonly string[], body: string): string[] {
+  const tags = repoTags.slice(0, MAX_POST_TAGS);
+  for (const topic of extractHashtags(body)) {
+    if (tags.length >= MAX_POST_TAGS) break;
+    const tag = topicTag(topic);
+    if (!tags.includes(tag)) tags.push(tag);
+  }
+  return tags;
+}
+
+// First path segments on github.com that aren't owners.
+const GITHUB_RESERVED = new Set(
+  "about apps codespaces collections enterprise events explore features login logout marketplace new notifications orgs organizations pricing pulls issues search settings sponsors topics trending".split(
+    " ",
+  ),
+);
+
+/**
+ * The reader URL for a link to a public GitHub repository, folder or file
+ * (keeping a file's line range), or null for any other link. Refs with a
+ * slash can't be told apart from the path, so the first segment is the ref.
+ */
+export function readerUrlForGitHub(href: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || (url.hostname !== "github.com" && url.hostname !== "www.github.com")) return null;
+  let parts: string[];
+  try {
+    parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+  const [owner, rawRepo, kind, ref, ...rest] = parts;
+  const repo = rawRepo?.replace(/\.git$/, "");
+  if (!owner || !repo || GITHUB_RESERVED.has(owner.toLowerCase())) return null;
+  if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) return null;
+  if (kind === undefined) return readerTreeUrl(owner, repo);
+  if (!ref) return null;
+  const path = rest.join("/");
+  if (path && !isSafeRepoPath(path)) return null;
+  if (kind === "tree") return readerTreeUrl(owner, repo, ref, path || undefined);
+  if (kind === "blob" && path) return readerBlobUrl(owner, repo, ref, path, url.hash ? parseLineHash(url.hash) : null);
+  return null;
+}
