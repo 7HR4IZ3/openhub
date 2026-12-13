@@ -600,8 +600,37 @@ listing it has loaded for as long as the repository stays open.
 
 - The reader highlights on the server with Shiki, using dual light and dark
   themes through CSS variables. Files over 6,000 lines render as plain text.
-- Excerpts in posts highlight in the browser. Shiki and the grammar load on
-  demand, and plain text shows until then.
+- Excerpts in posts are coloured by the server too. A card shows plain text,
+  and once it comes within 400px of the screen it asks `POST /api/highlight`
+  (`app/api/highlight/route.ts`). Cards that appear together share one
+  request of at most 24 snippets. The route accepts only same-origin requests
+  and snippets under 40,000 characters (`parseHighlightBatch` in
+  `lib/source.ts`), and keeps the last 2,000 results in memory, since feeds
+  show the same excerpts to many readers. The browser never downloads Shiki:
+  running it there cost about 600ms of main-thread time per feed on a
+  mid-range phone.
 - Post text is a safe Markdown subset (no images or headings). READMEs allow
   sanitized HTML, and their relative links and images are rewritten to the
   reader and to GitHub at the same commit.
+
+## Performance
+
+Measured with a production build (`next build && next start`) against a
+local Convex backend seeded with about 750 posts and a GitHub stand-in that
+answers in 120ms. Each page loads in a fresh browser at 390×844 with the CPU
+slowed 4× and a 40ms, 9 Mbps network. "Ready" is when the first post, code
+line or `[data-ready]` element appears; TBT is the main thread's blocking
+time (long tasks beyond 50ms); JS is the gzip size of the page's scripts.
+Numbers are medians of warm loads.
+
+| Page               | Ready, before | TBT, before | JS, before | Now (ready / TBT / JS) |
+| ------------------ | ------------- | ----------- | ---------- | ---------------------- |
+| Home               | 1246ms        | 352ms       | 578K       | 1221 / 264 / 333K      |
+| Explore            | 1269ms        | 953ms       | 577K       | 1214 / 149 / 335K      |
+| Repository         | 192ms         | 520ms       | 564K       | 189 / 379 / 335K       |
+| File in the reader | 198ms         | 260ms       | 343K       | 192 / 195 / 335K       |
+| Profile            | 1276ms        | 903ms       | 580K       | 1264 / 187 / 335K      |
+| Post               | 1126ms        | 377ms       | 575K       | 1084 / 103 / 333K      |
+
+- Code colour for excerpts moved to the server (see Rendering): Shiki and its
+  WebAssembly regex engine no longer load in the browser.

@@ -345,6 +345,13 @@ after a deploy that touches it.
       profile's buttons fit on one row, and Privacy (and Moderation for
       moderators) open from the Settings section.
 
+### Performance pass
+
+- [ ] Open Home on a phone and scroll: code excerpts show plain text for a
+      moment, then colour, in light and dark. DevTools → Network shows one
+      `POST /api/highlight` per screenful and no `shiki` or `.wasm`
+      download.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

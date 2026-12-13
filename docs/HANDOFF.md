@@ -51,6 +51,11 @@ each working session.
   in the file tree). Phase 3b is complete; 3b.4 needs its migrations run
   (LAUNCH). The "As
   built" notes in `docs/plans/phase-3b.md` record what differs.
+- Performance pass (after Phase 3b, on request; the target is 80% faster):
+  measured with a production build against a local Convex backend and a
+  GitHub stand-in, on a throttled phone profile. See "Performance" in
+  `docs/ARCHITECTURE.md` for the method and numbers. Built so far: code
+  colour for excerpts comes from the server (`/api/highlight`).
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

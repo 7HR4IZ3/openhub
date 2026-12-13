@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LineRange } from "@/lib/source";
 import { cn } from "@/lib/utils";
-import { highlightToHtml } from "./highlight-client";
+import { cachedHighlight, highlightToHtml } from "./highlight-client";
 
 function escapeHtml(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -54,15 +54,38 @@ export function CodeSnippet({
   const lineCount = useMemo(() => code.split("\n").length, [code]);
   const collapsible = collapseAfter !== undefined && lineCount > collapseAfter + 2;
   const [expanded, setExpanded] = useState(false);
-  const [html, setHtml] = useState<string | null>(null);
+  const [html, setHtml] = useState<string | null>(() => cachedHighlight(code, language));
 
+  // Colour only snippets near the screen: a feed of code cards would
+  // otherwise tokenize every excerpt on load.
   useEffect(() => {
+    const el = box.current;
+    if (!el) return;
     let live = true;
-    highlightToHtml(code, language)
-      .then((h) => live && setHtml(h))
-      .catch(() => {});
+    const start = () => {
+      highlightToHtml(code, language)
+        .then((h) => live && setHtml(h))
+        .catch(() => {});
+    };
+    if (typeof IntersectionObserver === "undefined") {
+      start();
+      return () => {
+        live = false;
+      };
+    }
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          seen.disconnect();
+          start();
+        }
+      },
+      { rootMargin: "400px 0px" },
+    );
+    seen.observe(el);
     return () => {
       live = false;
+      seen.disconnect();
     };
   }, [code, language]);
 
@@ -115,7 +138,8 @@ export function CodeSnippet({
         <div
           className={cn(
             "flex justify-center",
-            collapsed && "absolute inset-x-0 bottom-0 bg-gradient-to-t from-surface via-surface/90 to-transparent pt-10",
+            collapsed &&
+              "absolute inset-x-0 bottom-0 bg-gradient-to-t from-surface via-surface/90 to-transparent pt-10",
           )}
         >
           <button

@@ -1288,3 +1288,29 @@ export function heatByPath(files: readonly { path: string; posts: number }[]): M
 export function heatLevel(posts: number): 0 | 1 | 2 | 3 {
   return posts <= 0 ? 0 : posts >= 10 ? 3 : posts >= 3 ? 2 : 1;
 }
+
+/** At most this many snippets go in one request to colour code. */
+export const HIGHLIGHT_BATCH = 24;
+/** Longer snippets render plain: a post's excerpt is well under this. */
+export const HIGHLIGHT_MAX_CHARS = 40_000;
+
+export type HighlightItem = { code: string; lang: string };
+
+/**
+ * Reads a request to colour snippets: `{ items: [{ code, lang }] }`.
+ * Returns null when it is malformed or too large.
+ */
+export function parseHighlightBatch(body: unknown): HighlightItem[] | null {
+  if (typeof body !== "object" || body === null) return null;
+  const items = (body as { items?: unknown }).items;
+  if (!Array.isArray(items) || items.length === 0 || items.length > HIGHLIGHT_BATCH) return null;
+  const out: HighlightItem[] = [];
+  for (const item of items) {
+    if (typeof item !== "object" || item === null) return null;
+    const { code, lang } = item as { code?: unknown; lang?: unknown };
+    if (typeof code !== "string" || code.length > HIGHLIGHT_MAX_CHARS) return null;
+    if (typeof lang !== "string" || !/^[a-z0-9#+._-]{0,40}$/i.test(lang)) return null;
+    out.push({ code, lang });
+  }
+  return out;
+}

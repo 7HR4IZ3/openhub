@@ -48,3 +48,31 @@ export async function highlightSpans(code: string, lang: string): Promise<CodeSp
   const { tokens } = await codeToTokens(text, { lang: lang as BundledLanguage, theme: SHIKI_THEMES.light });
   return tokens.map((line) => line.map((t) => ({ text: t.content, color: t.color ?? null })));
 }
+
+/** Snippets coloured recently, shared by everyone reading the same feed. */
+const snippetCache = new Map<string, string>();
+const SNIPPET_CACHE_SIZE = 2000;
+
+/**
+ * Colours a post's code excerpt for the browser, matching what the client
+ * would render: themed spans, one `.line` per line. The process keeps the
+ * results, since feeds show the same excerpts to many readers.
+ */
+export async function highlightSnippet(code: string, lang: string): Promise<string> {
+  const key = `${lang}\u0000${code}`;
+  const hit = snippetCache.get(key);
+  if (hit !== undefined) {
+    // Refresh its place so the cache drops the least recently used first.
+    snippetCache.delete(key);
+    snippetCache.set(key, hit);
+    return hit;
+  }
+  const html = await codeToHtml(code, {
+    lang: lang in bundledLanguages ? (lang as BundledLanguage) : "text",
+    themes: SHIKI_THEMES,
+    defaultColor: false,
+  });
+  snippetCache.set(key, html);
+  if (snippetCache.size > SNIPPET_CACHE_SIZE) snippetCache.delete(snippetCache.keys().next().value!);
+  return html;
+}
