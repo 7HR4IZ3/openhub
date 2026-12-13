@@ -70,8 +70,10 @@ each working session.
   More performance work (done: menus load when reached for, smaller and
   fewer preloaded fonts; see "Performance" in ARCHITECTURE, measured
   without a backend). F36 is done: topic and language pages have Top,
-  Repositories and People tabs from an hourly ranking (`tagRanks`). Next:
-  the Phase 5 plan.
+  Repositories and People tabs from an hourly ranking (`tagRanks`). The Phase 5 plan is
+  `docs/plans/phase-5.md`; its first slice, 5.0, repairs what the
+  performance work cost (menu load failures, first-tap waits, non-Latin
+  fonts, uncoloured code on a failed request, tables in posts).
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

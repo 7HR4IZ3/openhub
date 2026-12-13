@@ -12,7 +12,7 @@ lives next to this file:
 | 2. Conversation and snippets | [`phase-2.md`](phase-2.md)                               | Shipped           |
 | 3. Discovery                 | [`phase-3.md`](phase-3.md), [`phase-3b.md`](phase-3b.md) | 3a and 3b shipped |
 | 4. Rich posts and reach      | [`phase-4.md`](phase-4.md), [`phase-4b.md`](phase-4b.md) | Shipped           |
-| 5. Depth and retention       | Outline below                                            |                   |
+| 5. Depth and retention       | [`phase-5.md`](phase-5.md)                               | Planned           |
 
 Each phase ends in a working, deployed product. Within a phase, every issue is
 a vertical slice: schema, Convex functions, UI, tests, docs, with typecheck,
@@ -277,6 +277,9 @@ outline where they differ.
   roadmap.)
 
 ### Phase 5 outline: depth and retention
+
+The issue-level plan is [`phase-5.md`](phase-5.md); it opens with 5.0,
+fixes for what the Phase 4 performance work cost.
 
 - **Feed tuning and views (F7, F25).** `feedPrefs` are applied in
   `filterVisible`. Views are counted from feed impressions (batched, once per

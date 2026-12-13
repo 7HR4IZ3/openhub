@@ -104,6 +104,8 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 
 ### Phase 5: depth and retention
 
+Plan: [`plans/phase-5.md`](plans/phase-5.md). It starts with 5.0, fixes for what the Phase 4 performance work cost.
+
 - [ ] **F7 Feed tuning.** Hide someone's reposts; see less of a repository.
 - [ ] **F25 View counts.** Reach for authors only.
 - [ ] **F29 "This code changed" alerts.** Saved snippets compare against the branch's latest version.
