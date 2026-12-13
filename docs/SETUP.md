@@ -81,3 +81,27 @@ plain `npm run build` against the `NEXT_PUBLIC_CONVEX_URL` set on the project.
 4. Add `GITHUB_API_TOKEN` to the Vercel project.
 5. Add the production origin (and preview origins, if you sign in on previews)
    to the Convex `SITE_URL`.
+6. Optionally set `ADMIN_GITHUB_LOGINS` on the Convex deployment: GitHub
+   logins, separated by commas, that become admins when they sign in.
+
+### Data migrations
+
+Schema changes that touch existing rows ship with a migration in
+`convex/migrations.ts` (the `@convex-dev/migrations` component). After a
+deploy that adds one, start them on production:
+
+```sh
+npx convex run migrations:runAll --prod
+```
+
+or run `migrations:runAll` from the deployment's Functions page on the Convex
+dashboard. Finished migrations are skipped, so running it again is safe.
+Check progress with `npx convex run --component migrations lib:getStatus --prod`
+or in the dashboard's Data page for the `migrations` component.
+
+The v3 migrations (December 2026) move each post's `source` into `sources`,
+turn comments into reply posts and likes into `like` reactions, and give
+every user an explicit role. Until they finish, posts read in either shape,
+but replies that were comments don't appear yet. After they finish in
+production, a follow-up change makes the v3 fields required and drops the
+`likes` and `comments` tables.

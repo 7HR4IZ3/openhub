@@ -1,5 +1,5 @@
 import { defineSchema, defineTable } from "convex/server";
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 
 /**
  * A pinned, immutable copy of the code a post discusses. `code` is the exact
@@ -7,7 +7,7 @@ import { v } from "convex/values";
  * server from GitHub when the post was published — never supplied by the
  * client. Only public repositories can be referenced.
  */
-export const vSource = v.object({
+const sourceFields = {
   provider: v.literal("github"),
   owner: v.string(),
   repo: v.string(),
@@ -20,7 +20,41 @@ export const vSource = v.object({
   language: v.string(),
   code: v.string(),
   license: v.union(v.string(), v.null()),
+};
+
+/** The v2 shape, kept while the `posts` migration moves `source` into `sources`. */
+export const vSource = v.object(sourceFields);
+
+/**
+ * One piece of code attached to a post. Only `"lines"` exists today; diffs,
+ * suggestions and original snippets join the union in later phases.
+ */
+export const vPostSource = v.object({ kind: v.literal("lines"), ...sourceFields });
+export type PostSource = Infer<typeof vPostSource>;
+
+export const REACTION_KINDS = ["like", "til", "bug", "clean", "wow"] as const;
+export type ReactionKind = (typeof REACTION_KINDS)[number];
+export const vReactionKind = v.union(
+  v.literal("like"),
+  v.literal("til"),
+  v.literal("bug"),
+  v.literal("clean"),
+  v.literal("wow"),
+);
+export const vReactionCounts = v.object({
+  like: v.number(),
+  til: v.number(),
+  bug: v.number(),
+  clean: v.number(),
+  wow: v.number(),
 });
+export type ReactionCounts = Infer<typeof vReactionCounts>;
+
+export const vRole = v.union(v.literal("user"), v.literal("moderator"), v.literal("admin"));
+export type Role = Infer<typeof vRole>;
+
+/** Why a post's content is gone while its row stays for its thread. */
+export const vRemovedReason = v.union(v.literal("author"), v.literal("moderator"));
 
 export default defineSchema({
   users: defineTable({
@@ -28,22 +62,66 @@ export default defineSchema({
     login: v.string(),
     name: v.union(v.string(), v.null()),
     avatarUrl: v.union(v.string(), v.null()),
+    /** Absent means "user". */
+    role: v.optional(vRole),
+    /** Set while the account is suspended: it can read but not write. */
+    suspendedAt: v.optional(v.union(v.number(), v.null())),
   })
     .index("by_githubId", ["githubId"])
     .index("by_login", ["login"]),
 
+  /**
+   * Top-level posts and replies. Fields marked "v3" are optional only until
+   * the migrations in `convex/migrations.ts` have run in production; then
+   * they become required and the v2 fields are dropped.
+   */
   posts: defineTable({
     authorId: v.id("users"),
     body: v.string(),
-    source: v.union(vSource, v.null()),
     /** `github:owner/repo`, lowercased, for the per-repository discussion list. */
     repoKey: v.union(v.string(), v.null()),
-    likeCount: v.number(),
-    commentCount: v.number(),
-  })
-    .index("by_author", ["authorId"])
-    .index("by_repo", ["repoKey"]),
 
+    // v3
+    isReply: v.optional(v.boolean()),
+    replyToId: v.optional(v.union(v.id("posts"), v.null())),
+    /** The top-level post of the thread, for replies. */
+    rootId: v.optional(v.union(v.id("posts"), v.null())),
+    quoteOfId: v.optional(v.union(v.id("posts"), v.null())),
+    sources: v.optional(v.array(vPostSource)),
+    reactionCounts: v.optional(vReactionCounts),
+    reactionTotal: v.optional(v.number()),
+    replyCount: v.optional(v.number()),
+    repostCount: v.optional(v.number()),
+    quoteCount: v.optional(v.number()),
+    bookmarkCount: v.optional(v.number()),
+    removedAt: v.optional(v.union(v.number(), v.null())),
+    removedReason: v.optional(v.union(vRemovedReason, v.null())),
+    /** Original time of a reply migrated from a v2 comment. */
+    createdAt: v.optional(v.number()),
+
+    // v2, removed after migration
+    source: v.optional(v.union(vSource, v.null())),
+    likeCount: v.optional(v.number()),
+    commentCount: v.optional(v.number()),
+  })
+    .index("by_top_level", ["isReply"])
+    .index("by_author_kind", ["authorId", "isReply"])
+    .index("by_repo_kind", ["repoKey", "isReply"])
+    .index("by_reply_to", ["replyToId"])
+    .index("by_root", ["rootId"])
+    .index("by_quote_of", ["quoteOfId"]),
+
+  /** One reaction per person per post. */
+  reactions: defineTable({
+    postId: v.id("posts"),
+    userId: v.id("users"),
+    kind: vReactionKind,
+  })
+    .index("by_post_user", ["postId", "userId"])
+    .index("by_user", ["userId"])
+    .index("by_post_kind", ["postId", "kind"]),
+
+  /** v2: migrated into `reactions` (kind "like"), then dropped. */
   likes: defineTable({
     postId: v.id("posts"),
     userId: v.id("users"),
@@ -51,6 +129,7 @@ export default defineSchema({
     .index("by_post_user", ["postId", "userId"])
     .index("by_user", ["userId"]),
 
+  /** v2: migrated into `posts` as replies, then dropped. */
   comments: defineTable({
     postId: v.id("posts"),
     authorId: v.id("users"),

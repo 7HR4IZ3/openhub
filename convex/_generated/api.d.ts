@@ -9,10 +9,18 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as fanout from "../fanout.js";
+import type * as functions from "../functions.js";
+import type * as guards from "../guards.js";
+import type * as limits from "../limits.js";
+import type * as migrations from "../migrations.js";
 import type * as model from "../model.js";
+import type * as pools from "../pools.js";
 import type * as posts from "../posts.js";
 import type * as social from "../social.js";
+import type * as triggers from "../triggers.js";
 import type * as users from "../users.js";
+import type * as visibility from "../visibility.js";
 
 import type {
   ApiFromModules,
@@ -22,10 +30,18 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  fanout: typeof fanout;
+  functions: typeof functions;
+  guards: typeof guards;
+  limits: typeof limits;
+  migrations: typeof migrations;
   model: typeof model;
+  pools: typeof pools;
   posts: typeof posts;
   social: typeof social;
+  triggers: typeof triggers;
   users: typeof users;
+  visibility: typeof visibility;
 }>;
 
 /**
@@ -57,4 +73,8 @@ export declare const internal: FilterApi<
 export declare const components: {
   auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
   authGithub: import("@convex-dev/auth/components/github/_generated/component.js").ComponentApi<"authGithub">;
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+  migrations: import("@convex-dev/migrations/_generated/component.js").ComponentApi<"migrations">;
+  fanout: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"fanout">;
+  notify: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"notify">;
 };

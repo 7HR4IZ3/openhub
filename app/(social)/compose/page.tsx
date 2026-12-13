@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { fetchQuery } from "convex/nextjs";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
@@ -16,7 +19,20 @@ import {
 
 export const metadata: Metadata = { title: "Write" };
 
-type Search = Partial<Record<"owner" | "repo" | "sha" | "ref" | "path" | "start" | "end" | "link", string>>;
+type Search = Partial<
+  Record<"owner" | "repo" | "sha" | "ref" | "path" | "start" | "end" | "link" | "replyTo", string>
+>;
+
+/** The post a code reply answers, from `?replyTo=`, if it exists and can be replied to. */
+async function loadReplyTarget(id: string | undefined) {
+  if (!id) return null;
+  try {
+    const post = await fetchQuery(api.posts.get, { postId: id });
+    return post && !post.removed ? { id: post._id as Id<"posts">, login: post.author?.login ?? null } : null;
+  } catch {
+    return null;
+  }
+}
 
 function Header() {
   return (
@@ -139,14 +155,26 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     return <Problem message={`Select ${MAX_SNIPPET_LINES} lines or fewer.`} />;
   }
 
-  const loaded = await loadPreview({ owner, repo, path, start, end, sha: sp.sha, ref: sp.ref });
+  const [loaded, replyTo] = await Promise.all([
+    loadPreview({ owner, repo, path, start, end, sha: sp.sha, ref: sp.ref }),
+    loadReplyTarget(sp.replyTo),
+  ]);
   if ("error" in loaded) return <Problem message={loaded.error} />;
+  if (sp.replyTo && !replyTo) return <Problem message="The post you were replying to isn't available any more." />;
   const preview = loaded.preview;
 
   return (
     <>
       <Header />
       <div className="px-4 py-4">
+        {replyTo && (
+          <p className="mb-3 text-[14px] text-ink-3">
+            Replying to{" "}
+            <Link href={`/posts/${replyTo.id}`} className="text-accent hover:underline">
+              {replyTo.login ? `@${replyTo.login}` : "a post"}
+            </Link>
+          </p>
+        )}
         <SourceCard source={preview} collapseAfter={30} />
         <p className="mt-2 text-[12px] text-ink-3">
           This excerpt is saved with your post exactly as it is at this commit, with a link back to the source.
@@ -154,6 +182,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         <div className="mt-4">
           <Composer
             autoFocus
+            replyToId={replyTo?.id ?? null}
             source={{
               owner: preview.owner,
               repo: preview.repo,

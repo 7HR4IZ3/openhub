@@ -2,17 +2,14 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import {
-  action,
-  env,
-  internalMutation,
-  mutation,
-  query,
-  type MutationCtx,
-} from "./_generated/server";
-import { cleanText, MAX_POST_CHARS, toPostView, vPostView } from "./model";
-import { vSource } from "./schema";
+import type { Doc, Id } from "./_generated/dataModel";
+import { action, env, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, mutation } from "./functions";
+import { requireUser, requireWriter, requireWriterById } from "./guards";
+import { enforceLimit } from "./limits";
+import { cleanText, emptyReactionCounts, MAX_POST_CHARS, vPostView } from "./model";
+import { vPostSource, type PostSource } from "./schema";
+import { canSee, toVisibleViews } from "./visibility";
 import {
   isFullSha,
   isSafeRepoPath,
@@ -26,15 +23,28 @@ import {
 
 const vPage = paginationResultValidator(vPostView);
 
+/**
+ * Top-level posts are `isReply: false`. Until the v3 migration has run, v2
+ * posts have no `isReply`, and `undefined` sorts before `false` in an index,
+ * so `lte(false)` reads both. After the migration it equals `eq(false)`.
+ */
+const LIST = { tombstones: false };
+const THREAD = { tombstones: true };
+
 // ---------------------------------------------------------------- reads
 
+/** The global feed: top-level posts, newest first. */
 export const feed = query({
   args: { paginationOpts: paginationOptsValidator },
   returns: vPage,
   handler: async (ctx, { paginationOpts }) => {
     const viewerId = await getAuthUserId(ctx);
-    const page = await ctx.db.query("posts").order("desc").paginate(paginationOpts);
-    return { ...page, page: await Promise.all(page.page.map((p) => toPostView(ctx, p, viewerId))) };
+    const page = await ctx.db
+      .query("posts")
+      .withIndex("by_top_level", (q) => q.lte("isReply", false))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, LIST) };
   },
 });
 
@@ -45,10 +55,10 @@ export const byRepo = query({
     const viewerId = await getAuthUserId(ctx);
     const page = await ctx.db
       .query("posts")
-      .withIndex("by_repo", (q) => q.eq("repoKey", repoKey(owner, repo)))
+      .withIndex("by_repo_kind", (q) => q.eq("repoKey", repoKey(owner, repo)).lte("isReply", false))
       .order("desc")
       .paginate(paginationOpts);
-    return { ...page, page: await Promise.all(page.page.map((p) => toPostView(ctx, p, viewerId))) };
+    return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, LIST) };
   },
 });
 
@@ -59,52 +69,102 @@ export const byAuthor = query({
     const viewerId = await getAuthUserId(ctx);
     const page = await ctx.db
       .query("posts")
-      .withIndex("by_author", (q) => q.eq("authorId", authorId))
+      .withIndex("by_author_kind", (q) => q.eq("authorId", authorId).lte("isReply", false))
       .order("desc")
       .paginate(paginationOpts);
-    return { ...page, page: await Promise.all(page.page.map((p) => toPostView(ctx, p, viewerId))) };
+    return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, LIST) };
   },
 });
 
+/** One post, or its tombstone if it was removed but still has replies. */
 export const get = query({
   args: { postId: v.string() },
   returns: v.union(vPostView, v.null()),
   handler: async (ctx, { postId }) => {
     const id = ctx.db.normalizeId("posts", postId);
-    if (id === null) return null;
-    const post = await ctx.db.get(id);
+    const post = id === null ? null : await ctx.db.get(id);
     if (post === null) return null;
-    return await toPostView(ctx, post, await getAuthUserId(ctx));
+    const [view] = await toVisibleViews(ctx, await getAuthUserId(ctx), [post], THREAD);
+    return view ?? null;
+  },
+});
+
+/** Direct replies to a post, oldest first. */
+export const replies = query({
+  args: { postId: v.id("posts"), paginationOpts: paginationOptsValidator },
+  returns: vPage,
+  handler: async (ctx, { postId, paginationOpts }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const page = await ctx.db
+      .query("posts")
+      .withIndex("by_reply_to", (q) => q.eq("replyToId", postId))
+      .order("asc")
+      .paginate(paginationOpts);
+    return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, THREAD) };
+  },
+});
+
+const MAX_ANCESTORS = 5;
+
+/**
+ * The posts above a reply, oldest first: up to five, plus whether more sit
+ * above them. Empty for a top-level post.
+ */
+export const ancestors = query({
+  args: { postId: v.id("posts") },
+  returns: v.object({ posts: v.array(vPostView), more: v.boolean() }),
+  handler: async (ctx, { postId }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const chain: Doc<"posts">[] = [];
+    let current = await ctx.db.get(postId);
+    while (current?.replyToId && chain.length < MAX_ANCESTORS) {
+      const parent: Doc<"posts"> | null = await ctx.db.get(current.replyToId);
+      if (parent === null) break;
+      chain.unshift(parent);
+      current = parent;
+    }
+    const more = !!current?.replyToId && chain.length === MAX_ANCESTORS;
+    return { posts: await toVisibleViews(ctx, viewerId, chain, THREAD), more };
   },
 });
 
 // ---------------------------------------------------------------- writes
 
-const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_POSTS = 5;
+type NewPost = {
+  body: string;
+  sources: PostSource[];
+  replyToId: Id<"posts"> | null;
+};
 
-async function insertPost(
-  ctx: MutationCtx,
-  authorId: Id<"users">,
-  body: string,
-  source: typeof vSource.type | null,
-): Promise<Id<"posts">> {
-  const recent = await ctx.db
-    .query("posts")
-    .withIndex("by_author", (q) => q.eq("authorId", authorId))
-    .order("desc")
-    .take(RATE_MAX_POSTS);
-  const cutoff = Date.now() - RATE_WINDOW_MS;
-  if (recent.length === RATE_MAX_POSTS && recent.every((p) => p._creationTime > cutoff)) {
-    throw new ConvexError("You're posting quickly. Wait a minute and try again.");
+async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost): Promise<Id<"posts">> {
+  const body = cleanText(input.body, MAX_POST_CHARS, input.replyToId ? "Reply" : "Post");
+  let rootId: Id<"posts"> | null = null;
+  if (input.replyToId) {
+    const parent = await ctx.db.get(input.replyToId);
+    if (parent === null || parent.removedAt || !(await canSee(ctx, author._id, parent))) {
+      throw new ConvexError("That post isn't available to reply to.");
+    }
+    rootId = parent.rootId ?? parent._id;
   }
+  await enforceLimit(ctx, author, "post");
+  const first = input.sources[0];
   return await ctx.db.insert("posts", {
-    authorId,
-    body: cleanText(body, MAX_POST_CHARS, "Post"),
-    source,
-    repoKey: source ? repoKey(source.owner, source.repo) : null,
-    likeCount: 0,
-    commentCount: 0,
+    authorId: author._id,
+    body,
+    repoKey: first ? repoKey(first.owner, first.repo) : null,
+    isReply: input.replyToId !== null,
+    replyToId: input.replyToId,
+    rootId,
+    quoteOfId: null,
+    sources: input.sources,
+    reactionCounts: emptyReactionCounts(),
+    reactionTotal: 0,
+    replyCount: 0,
+    repostCount: 0,
+    quoteCount: 0,
+    bookmarkCount: 0,
+    removedAt: null,
+    removedReason: null,
   });
 }
 
@@ -112,17 +172,32 @@ export const createText = mutation({
   args: { body: v.string() },
   returns: v.id("posts"),
   handler: async (ctx, { body }) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) throw new ConvexError("Sign in to post.");
-    return await insertPost(ctx, userId, body, null);
+    const author = await requireWriter(ctx, "post");
+    return await insertPost(ctx, author, { body, sources: [], replyToId: null });
+  },
+});
+
+/** A text reply. Replies with code go through `publishWithSource`. */
+export const reply = mutation({
+  args: { postId: v.id("posts"), body: v.string() },
+  returns: v.id("posts"),
+  handler: async (ctx, { postId, body }) => {
+    const author = await requireWriter(ctx, "reply");
+    return await insertPost(ctx, author, { body, sources: [], replyToId: postId });
   },
 });
 
 export const insertSourcePost = internalMutation({
-  args: { authorId: v.id("users"), body: v.string(), source: vSource },
+  args: {
+    authorId: v.id("users"),
+    body: v.string(),
+    source: vPostSource,
+    replyToId: v.union(v.id("posts"), v.null()),
+  },
   returns: v.id("posts"),
-  handler: async (ctx, { authorId, body, source }) => {
-    return await insertPost(ctx, authorId, body, source);
+  handler: async (ctx, { authorId, body, source, replyToId }) => {
+    const author = await requireWriterById(ctx, authorId);
+    return await insertPost(ctx, author, { body, sources: [source], replyToId });
   },
 });
 
@@ -144,6 +219,8 @@ export const publishWithSource = action({
     path: v.string(),
     startLine: v.number(),
     endLine: v.number(),
+    /** Set to publish this as a reply to another post. */
+    replyToId: v.union(v.id("posts"), v.null()),
   },
   returns: v.id("posts"),
   handler: async (ctx, args): Promise<Id<"posts">> => {
@@ -186,7 +263,9 @@ export const publishWithSource = action({
     return await ctx.runMutation(internal.posts.insertSourcePost, {
       authorId: userId,
       body: args.body,
+      replyToId: args.replyToId,
       source: {
+        kind: "lines",
         provider: "github",
         owner: meta?.owner ?? owner,
         repo: meta?.repo ?? repo,
@@ -234,27 +313,50 @@ async function fetchRepoMeta(
   }
 }
 
+/**
+ * Deletes your own post. A post that has replies becomes a tombstone so its
+ * thread keeps its shape; the triggers delete the tombstone once its last
+ * reply is gone.
+ */
 export const remove = mutation({
   args: { postId: v.id("posts") },
   returns: v.null(),
   handler: async (ctx, { postId }) => {
-    const userId = await getAuthUserId(ctx);
+    // Suspended people may still delete their own posts.
+    const user = await requireUser(ctx, "delete posts");
     const post = await ctx.db.get(postId);
-    if (post === null) return null;
-    if (userId === null || post.authorId !== userId) throw new ConvexError("You can only delete your own posts.");
-    await ctx.db.delete(postId);
-    await ctx.scheduler.runAfter(0, internal.posts.deleteChildren, { postId });
+    if (post === null || post.removedAt) return null;
+    if (post.authorId !== user._id) throw new ConvexError("You can only delete your own posts.");
+    const reply = await ctx.db
+      .query("posts")
+      .withIndex("by_reply_to", (q) => q.eq("replyToId", postId))
+      .first();
+    if (reply === null) {
+      await ctx.db.delete(postId);
+    } else {
+      await ctx.db.patch(postId, {
+        body: "",
+        sources: [],
+        source: undefined,
+        removedAt: Date.now(),
+        removedReason: "author",
+      });
+    }
     return null;
   },
 });
 
 const CHILD_BATCH = 200;
 
-/** Removes a deleted post's likes and comments in batches. */
+/** Removes a deleted post's reactions (and any v2 likes or comments) in batches. */
 export const deleteChildren = internalMutation({
   args: { postId: v.id("posts") },
   returns: v.null(),
   handler: async (ctx, { postId }) => {
+    const reactions = await ctx.db
+      .query("reactions")
+      .withIndex("by_post_user", (q) => q.eq("postId", postId))
+      .take(CHILD_BATCH);
     const likes = await ctx.db
       .query("likes")
       .withIndex("by_post_user", (q) => q.eq("postId", postId))
@@ -263,8 +365,8 @@ export const deleteChildren = internalMutation({
       .query("comments")
       .withIndex("by_post", (q) => q.eq("postId", postId))
       .take(CHILD_BATCH);
-    for (const row of [...likes, ...comments]) await ctx.db.delete(row._id);
-    if (likes.length === CHILD_BATCH || comments.length === CHILD_BATCH) {
+    for (const row of [...reactions, ...likes, ...comments]) await ctx.db.delete(row._id);
+    if ([reactions, likes, comments].some((rows) => rows.length === CHILD_BATCH)) {
       await ctx.scheduler.runAfter(0, internal.posts.deleteChildren, { postId });
     }
     return null;

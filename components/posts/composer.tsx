@@ -5,6 +5,7 @@ import { ConvexError } from "convex/values";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -33,12 +34,15 @@ export function errorMessage(e: unknown): string {
  */
 export function Composer({
   source,
+  replyToId = null,
   placeholder,
   autoFocus,
   compact,
   onPosted,
 }: {
   source?: ComposerSource;
+  /** Publish as a reply to this post. */
+  replyToId?: Id<"posts"> | null;
   placeholder?: string;
   autoFocus?: boolean;
   compact?: boolean;
@@ -46,6 +50,7 @@ export function Composer({
 }) {
   const { viewer } = useViewer();
   const createText = useMutation(api.posts.createText);
+  const reply = useMutation(api.posts.reply);
   const publish = useAction(api.posts.publishWithSource);
   const router = useRouter();
   const [body, setBody] = useState("");
@@ -62,8 +67,13 @@ export function Composer({
     setPending(true);
     setError(null);
     try {
-      const postId = source ? await publish({ body, ...source }) : await createText({ body });
+      const postId = source
+        ? await publish({ body, ...source, replyToId })
+        : replyToId
+          ? await reply({ postId: replyToId, body })
+          : await createText({ body });
       setBody("");
+      if (ref.current) ref.current.style.height = "";
       if (onPosted) onPosted(postId);
       else router.push(`/posts/${postId}`);
     } catch (e) {
@@ -84,7 +94,7 @@ export function Composer({
       {viewer && <Avatar src={viewer.avatarUrl} name={viewer.login} size={40} className="max-sm:hidden" />}
       <div className="min-w-0 flex-1">
         <label htmlFor={id} className="sr-only">
-          {source ? "What do you want to say about this code?" : "Write a post"}
+          {source ? "What do you want to say about this code?" : replyToId ? "Write a reply" : "Write a post"}
         </label>
         <textarea
           id={id}
@@ -122,7 +132,7 @@ export function Composer({
               {remaining < 500 ? remaining : ""}
             </span>
             <Button type="submit" size="sm" disabled={!canPost}>
-              {pending ? (source ? "Checking source…" : "Posting…") : "Post"}
+              {pending ? (source ? "Checking source…" : "Posting…") : replyToId ? "Reply" : "Post"}
             </Button>
           </div>
         </div>

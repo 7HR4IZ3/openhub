@@ -3,16 +3,17 @@
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { PageHeader } from "@/components/shell/page-header";
-import { Comments } from "./comments";
 import { PostCard } from "./post-card";
 import { PostSkeletons } from "./post-list";
+import { Replies } from "./replies";
 
 export function PostDetail({ postId }: { postId: string }) {
   const post = useQuery(api.posts.get, { postId });
   return (
     <>
-      <PageHeader title="Post" back="/" />
+      <PageHeader title={post?.isReply ? "Thread" : "Post"} back="/" />
       {post === undefined ? (
         <PostSkeletons count={1} />
       ) : post === null ? (
@@ -25,10 +26,33 @@ export function PostDetail({ postId }: { postId: string }) {
         </div>
       ) : (
         <>
-          <PostCard post={post} detail />
-          <Comments postId={post._id} />
+          {post.isReply && <Ancestors postId={post._id} />}
+          <PostCard post={post} variant="detail" />
+          <Replies key={post._id} post={post} />
         </>
       )}
     </>
+  );
+}
+
+/** The posts above a reply, joined by a thread line. */
+function Ancestors({ postId }: { postId: Id<"posts"> }) {
+  const chain = useQuery(api.posts.ancestors, { postId });
+  if (chain === undefined) return <div className="h-20" aria-hidden />;
+  const top = chain.posts[0];
+  return (
+    <div>
+      {chain.more && top && (
+        <Link
+          href={`/posts/${top.replyToId}`}
+          className="block px-4 pt-3 text-[14px] font-medium text-accent hover:underline"
+        >
+          Show earlier replies
+        </Link>
+      )}
+      {chain.posts.map((p) => (
+        <PostCard key={p._id} post={p} variant="ancestor" />
+      ))}
+    </div>
   );
 }

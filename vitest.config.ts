@@ -6,6 +6,17 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
-    server: { deps: { inline: ["convex-test"] } },
+    setupFiles: ["tests/setup.ts"],
+    server: {
+      deps: {
+        inline: [
+          "convex-test",
+          "@convex-dev/rate-limiter",
+          "@convex-dev/workpool",
+          "@convex-dev/migrations",
+          "@convex-dev/batch-worker",
+        ],
+      },
+    },
   },
 });

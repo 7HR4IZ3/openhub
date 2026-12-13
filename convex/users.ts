@@ -1,10 +1,18 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { vGithubProfile } from "@convex-dev/auth/methods/github/server";
 import { v } from "convex/values";
-import { internalMutation, internalQuery, query } from "./_generated/server";
+import { env, internalQuery, query } from "./_generated/server";
+import { internalMutation } from "./functions";
+import { parseLogins, roleOf } from "./guards";
 import { vPublicUser, toPublicUser } from "./model";
+import { vRole } from "./schema";
 
 const vMethod = v.object({ name: v.literal("github"), profile: vGithubProfile });
+
+/** Whether `ADMIN_GITHUB_LOGINS` names this GitHub login. */
+function isListedAdmin(login: string): boolean {
+  return parseLogins(env.ADMIN_GITHUB_LOGINS).has(login.toLowerCase());
+}
 
 export const createUser = internalMutation({
   args: { method: vMethod },
@@ -16,11 +24,17 @@ export const createUser = internalMutation({
       login: p.login,
       name: p.name ?? null,
       avatarUrl: p.avatarUrl ?? null,
+      role: isListedAdmin(p.login) ? "admin" : "user",
+      suspendedAt: null,
     });
   },
 });
 
-/** Keeps the GitHub login, name and avatar current on every sign-in. */
+/**
+ * Keeps the GitHub login, name and avatar current on every sign-in, and
+ * promotes logins listed in `ADMIN_GITHUB_LOGINS`. It never demotes: roles
+ * given or taken in the admin page stay.
+ */
 export const onSignIn = internalMutation({
   args: { method: vMethod, userId: v.id("users") },
   returns: v.null(),
@@ -30,19 +44,28 @@ export const onSignIn = internalMutation({
       login: p.login,
       name: p.name ?? null,
       avatarUrl: p.avatarUrl ?? null,
+      ...(isListedAdmin(p.login) ? { role: "admin" as const } : {}),
     });
     return null;
   },
 });
 
+const vViewer = v.object({
+  ...vPublicUser.fields,
+  role: vRole,
+  suspended: v.boolean(),
+});
+
+/** The signed-in user, with what they may do. */
 export const viewer = query({
   args: {},
-  returns: v.union(vPublicUser, v.null()),
+  returns: v.union(vViewer, v.null()),
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (userId === null) return null;
     const user = await ctx.db.get(userId);
-    return user ? toPublicUser(user) : null;
+    if (user === null) return null;
+    return { ...toPublicUser(user), role: roleOf(user), suspended: !!user.suspendedAt };
   },
 });
 

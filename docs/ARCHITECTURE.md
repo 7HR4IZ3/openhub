@@ -21,7 +21,8 @@ small, pinned code excerpts that posts quote.
    the exact excerpt, and publishing re-fetches those lines from GitHub at the
    commit before storing them.
 5. **Discuss.** Posts appear in the home feed, on the author's profile and in
-   the repository's Discussion column, with likes and comments in real time.
+   the repository's Discussion column, with reactions and threaded replies in
+   real time.
 
 ## Directory map
 
@@ -33,30 +34,61 @@ small, pinned code excerpts that posts quote.
 | `app/auth/*` | Convex Auth route handlers (sign-in proxy, refresh, sign-out) |
 | `app/signin` | GitHub sign-in page |
 | `components/shell` | Navigation, account menu, page frame |
-| `components/posts` | Post card, source card, composer, comments, feed list |
+| `components/posts` | Post card (feed, detail, ancestor and reply variants), source card, composer, replies, feed list |
 | `components/reader` | Repo header, file tree (sidebar and phone drawer), file list, code viewer, README renderer |
 | `lib/github.ts` | Server-only GitHub REST adapter (`import "server-only"`) |
 | `lib/highlight.ts` | Server-side Shiki highlighting for the reader |
 | `lib/source.ts` | Pure helpers shared by Next.js and Convex: line ranges, path safety, URL building, language detection |
-| `convex/` | Schema, auth, posts, likes and comments |
+| `convex/` | Schema, auth, posts, reactions, users. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `pools.ts` (workpools), `migrations.ts` |
 | `proxy.ts` | Refreshes the session before each request; keeps signed-out users off `/compose` |
 
 ## Data model (Convex)
 
-- `users`: `githubId`, `login`, `name`, `avatarUrl`. Created by the Convex
-  Auth GitHub method and refreshed on every sign-in.
-- `posts`: `authorId`, `body`, `source` (nullable), `repoKey`, `likeCount`,
-  `commentCount`. Indexed by author and by repository.
-- `likes`: one row per user and post (`by_post_user`, `by_user`).
-- `comments`: flat, chronological (`by_post`).
+- `users`: `githubId`, `login`, `name`, `avatarUrl`, `role`
+  (`user | moderator | admin`), `suspendedAt`. Created by the Convex Auth
+  GitHub method and refreshed on every sign-in.
+- `posts`: top-level posts and replies (`isReply`, `replyToId`, `rootId`),
+  `body`, `sources` (pinned excerpts), `repoKey`, `quoteOfId`, and
+  denormalised counts: `reactionCounts`, `reactionTotal`, `replyCount`,
+  `repostCount`, `quoteCount`, `bookmarkCount`. `removedAt` and
+  `removedReason` mark a tombstone. Indexes: `by_top_level`,
+  `by_author_kind`, `by_repo_kind` (each with `isReply`, so lists skip
+  replies), `by_reply_to`, `by_root`, `by_quote_of`.
+- `reactions`: one per person per post, with a `kind` (`like`, `til`, `bug`,
+  `clean`, `wow`).
+- `likes` and `comments`: the v2 tables, emptied by the v3 migrations and
+  then dropped. Until then, v3 fields on `posts` are optional and reads
+  accept both shapes.
 
-`source` is the pinned excerpt: provider, owner, repo, full commit SHA, the ref
+A source is the pinned excerpt: provider, owner, repo, full commit SHA, the ref
 the author was reading, path, start and end line, language, the code text and
 the SPDX license. It is written only by the `publishWithSource` action.
 
-Counters are stored on the post and updated in the same mutation as the like
-or comment. If like traffic ever creates write contention, move them to
-`@convex-dev/sharded-counter`.
+### Writes and triggers
+
+Every mutation is defined with `mutation` or `internalMutation` from
+`convex/functions.ts`, which wraps the database with convex-helpers
+`Triggers`. ESLint rejects the raw imports from `_generated/server`. The
+triggers in `convex/triggers.ts` run in the same transaction as the write:
+
+- a reply changes its parent's `replyCount`; a deleted reply that leaves a
+  tombstone with no replies deletes the tombstone too;
+- a reaction changes its post's `reactionCounts` and `reactionTotal`;
+- a new top-level post is enqueued on the `fanout` workpool (a no-op until
+  the Following feed);
+- a deleted post schedules removal of its reactions in batches.
+
+Writes that add content pass `requireWriter` (`convex/guards.ts`), which
+rejects signed-out and suspended users, and spend a named rate limit
+(`convex/limits.ts`, `@convex-dev/rate-limiter`). Accounts younger than seven
+days get stricter post and follow limits.
+
+### Reads and visibility
+
+Every query that returns posts goes through `toVisibleViews` in
+`convex/visibility.ts`. Lists drop removed posts; threads show them as
+tombstones. A suspended author's posts are hidden from everyone but the
+author. Blocks and mutes join these rules in phase 1.
 
 ## Trust boundaries
 
@@ -71,12 +103,16 @@ or comment. If like traffic ever creates write contention, move them to
   `user:email` only. The reader uses an optional server credential,
   `GITHUB_API_TOKEN`, for rate limits on public data. It never reaches the
   browser.
-- **Authorization.** Every mutation resolves the user with `getAuthUserId`.
-  Deleting checks authorship, and post deletion removes likes and comments in
-  scheduled batches.
-- **Abuse.** Posts are limited to 4,000 characters and comments to 2,000.
-  Quotes are limited to 120 lines and 12,000 characters. Each user can create
-  at most five posts a minute.
+- **Authorization.** Every mutation resolves the user with `getAuthUserId`
+  through `convex/guards.ts`. Suspended users can read and delete their own
+  posts, nothing else. Deleting checks authorship: a post with replies
+  becomes a tombstone whose text and code are erased.
+- **Roles.** `ADMIN_GITHUB_LOGINS` (Convex environment variable) promotes
+  listed logins to admin at sign-in; it never demotes. `requireRole` guards
+  moderator pages.
+- **Abuse.** Posts and replies are limited to 4,000 characters. Quotes are
+  limited to 120 lines and 12,000 characters. Posting is limited to 30 an
+  hour (10 for accounts under a week old); reactions to 300 an hour.
 
 ## Caching
 

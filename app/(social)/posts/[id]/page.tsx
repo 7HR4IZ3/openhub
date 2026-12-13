@@ -7,9 +7,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   try {
     const post = await fetchQuery(api.posts.get, { postId: id });
-    if (!post) return { title: "Post not found" };
+    if (!post || post.removed) return { title: "Post not found" };
     const who = post.author ? `@${post.author.login}` : "OpenHub";
-    const about = post.source ? ` on ${post.source.owner}/${post.source.repo}` : "";
+    const source = post.sources[0];
+    const about = source ? ` on ${source.owner}/${source.repo}` : "";
     return {
       title: `${who}${about}`,
       description: post.body.slice(0, 200),

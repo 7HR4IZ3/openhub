@@ -27,6 +27,16 @@ limiting, background fan-out, a visibility check shared by every read, and
 moderator roles. See
 [`plans/phase-0-1.md`](plans/phase-0-1.md).
 
+- [x] 0.1 One write path with triggers
+- [x] 0.2 Rate limiting
+- [x] 0.3 Post model v3 and migrations. Remaining: once
+  `migrations:runAll` has finished in production, make the v3 fields
+  required and drop `likes` and `comments`.
+- [x] 0.4 Visibility and soft delete
+- [x] 0.5 Roles and suspension
+- [x] 0.6 Background job queue
+- [x] 0.7 Test harness for components
+
 ### Phase 1: social core
 
 - [ ] **F1 Follow people.** Follow and unfollow, follower and following counts and lists.

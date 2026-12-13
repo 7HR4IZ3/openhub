@@ -15,21 +15,36 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { PostView } from "@/convex/model";
+import type { ReactionKind } from "@/convex/schema";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
+import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
 import { SourceCard } from "./source-card";
 
-export function PostCard({ post, detail = false }: { post: PostView; detail?: boolean }) {
+/**
+ * - `feed`: a post in a list.
+ * - `detail`: the post a page is about.
+ * - `ancestor`: a post above it in its thread, joined to the next by a line.
+ * - `reply`: a reply under it.
+ */
+export type PostVariant = "feed" | "detail" | "ancestor" | "reply";
+
+export function PostCard({ post, variant = "feed" }: { post: PostView; variant?: PostVariant }) {
   const router = useRouter();
   const href = `/posts/${post._id}`;
   const author = post.author;
   const name = author?.name ?? author?.login ?? "Deleted user";
+  const detail = variant === "detail";
+  const threaded = variant === "ancestor";
+
+  if (post.removed) return <Tombstone post={post} threaded={threaded} />;
 
   return (
     <article
       className={cn(
-        "relative border-b border-line px-4 py-4",
+        "relative px-4",
+        threaded ? "pt-4 pb-1" : "border-b border-line py-4",
         !detail && "cursor-pointer transition-colors hover:bg-surface/60",
       )}
       onClick={(e) => {
@@ -41,13 +56,16 @@ export function PostCard({ post, detail = false }: { post: PostView; detail?: bo
       }}
     >
       <div className="flex gap-3">
-        {author ? (
-          <Link href={`/u/${author.login}`} className="shrink-0">
-            <Avatar src={author.avatarUrl} name={author.login} size={40} />
-          </Link>
-        ) : (
-          <Avatar src={null} name="?" size={40} />
-        )}
+        <div className="flex shrink-0 flex-col items-center">
+          {author ? (
+            <Link href={`/u/${author.login}`} className="shrink-0">
+              <Avatar src={author.avatarUrl} name={author.login} size={40} />
+            </Link>
+          ) : (
+            <Avatar src={null} name="?" size={40} />
+          )}
+          {threaded && <ThreadLine />}
+        </div>
         <div className="min-w-0 flex-1">
           <header className="flex items-center gap-1.5 text-[15px] leading-5">
             {author ? (
@@ -64,16 +82,33 @@ export function PostCard({ post, detail = false }: { post: PostView; detail?: bo
             <Link
               href={href}
               className="shrink-0 text-ink-3 hover:underline"
-              title={new Date(post._creationTime).toLocaleString()}
+              title={new Date(post.createdAt).toLocaleString()}
             >
-              <time dateTime={new Date(post._creationTime).toISOString()}>{timeAgo(post._creationTime)}</time>
+              <time dateTime={new Date(post.createdAt).toISOString()}>{timeAgo(post.createdAt)}</time>
             </Link>
-            {post.viewerIsAuthor && <PostMenu postId={post._id} detail={detail} />}
+            {post.viewerIsAuthor && <PostMenu post={post} detail={detail} />}
           </header>
+
+          {post.isReply && (variant === "feed" || detail) && (
+            <p className="mt-0.5 text-[14px] text-ink-3">
+              Replying to{" "}
+              {post.replyToLogin ? (
+                <Link href={`/u/${post.replyToLogin}`} className="text-accent hover:underline">
+                  @{post.replyToLogin}
+                </Link>
+              ) : (
+                <Link href={`/posts/${post.replyToId}`} className="hover:underline">
+                  a deleted post
+                </Link>
+              )}
+            </p>
+          )}
 
           <PostBody text={post.body} className={cn("mt-1", detail && "text-[20px]")} />
 
-          {post.source && <SourceCard source={post.source} className="mt-3" collapseAfter={detail ? 40 : 14} />}
+          {post.sources.map((source, i) => (
+            <SourceCard key={i} source={source} className="mt-3" collapseAfter={detail ? 40 : 14} />
+          ))}
 
           <PostActions post={post} href={href} />
         </div>
@@ -85,46 +120,51 @@ export function PostCard({ post, detail = false }: { post: PostView; detail?: bo
 function PostActions({ post, href }: { post: PostView; href: string }) {
   const { isAuthenticated } = useConvexAuth();
   const router = useRouter();
-  const toggle = useMutation(api.social.toggleLike);
-  const [optimistic, setOptimistic] = useState<{ liked: boolean; count: number } | null>(null);
+  const react = useMutation(api.social.react);
+  const [optimistic, setOptimistic] = useState<{ reaction: ReactionKind | null; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const liked = optimistic?.liked ?? post.viewerHasLiked;
-  const likeCount = optimistic?.count ?? post.likeCount;
+  const reaction = optimistic ? optimistic.reaction : post.viewerReaction;
+  const total = optimistic?.total ?? post.reactionTotal;
+  const reacted = reaction !== null;
 
   return (
     <div className="-ml-2 mt-2 flex items-center gap-1 text-[13px] text-ink-3">
       <Link
-        href={`${href}#comments`}
+        href={`${href}#reply`}
         className="flex h-9 items-center gap-1.5 rounded-full px-2 hover:bg-accent-soft hover:text-accent"
-        aria-label={`${post.commentCount} comments`}
+        aria-label={`Reply. ${post.replyCount} ${post.replyCount === 1 ? "reply" : "replies"}`}
       >
         <ChatBubbleIcon />
-        <span className="tabular-nums">{post.commentCount > 0 ? formatCount(post.commentCount) : ""}</span>
+        <span className="tabular-nums">{post.replyCount > 0 ? formatCount(post.replyCount) : ""}</span>
       </Link>
       <button
         type="button"
-        aria-pressed={liked}
-        aria-label={liked ? "Unlike" : "Like"}
+        aria-pressed={reacted}
+        aria-label={reacted ? "Remove reaction" : "Like"}
         onClick={async () => {
           if (!isAuthenticated) {
             router.push(`/signin?next=${encodeURIComponent(href)}`);
             return;
           }
-          const next = { liked: !liked, count: likeCount + (liked ? -1 : 1) };
-          setOptimistic(next);
+          const next = reacted ? null : ("like" as const);
+          setOptimistic({ reaction: next, total: total + (reacted ? -1 : 1) });
+          setError(null);
           try {
-            await toggle({ postId: post._id });
+            await react({ postId: post._id, kind: next });
+          } catch (e) {
+            setError(errorMessage(e));
           } finally {
             setOptimistic(null);
           }
         }}
         className={cn(
           "flex h-9 items-center gap-1.5 rounded-full px-2 hover:bg-like/10 hover:text-like",
-          liked && "text-like",
+          reacted && "text-like",
         )}
       >
-        {liked ? <HeartFilledIcon /> : <HeartIcon />}
-        <span className="tabular-nums">{likeCount > 0 ? formatCount(likeCount) : ""}</span>
+        {reacted ? <HeartFilledIcon /> : <HeartIcon />}
+        <span className="tabular-nums">{total > 0 ? formatCount(total) : ""}</span>
       </button>
       <button
         type="button"
@@ -139,11 +179,43 @@ function PostActions({ post, href }: { post: PostView; href: string }) {
         <Link2Icon />
         <span aria-live="polite">{copied ? "Copied" : ""}</span>
       </button>
+      {error && (
+        <span role="alert" className="ml-1 truncate text-[12px] text-danger">
+          {error}
+        </span>
+      )}
     </div>
   );
 }
 
-function PostMenu({ postId, detail }: { postId: PostView["_id"]; detail: boolean }) {
+/** A deleted post that still has replies: its place in the thread stays. */
+function Tombstone({ post, threaded }: { post: PostView; threaded: boolean }) {
+  const text =
+    post.removed === "moderator"
+      ? post.viewerIsAuthor
+        ? "Removed by moderators."
+        : "This post was removed."
+      : "This post was deleted by its author.";
+  return (
+    <article className={cn("relative px-4", threaded ? "pt-4 pb-1" : "border-b border-line py-4")}>
+      <div className="flex gap-3">
+        <div className="flex shrink-0 flex-col items-center">
+          <div className="size-10 rounded-full border border-dashed border-line-strong" aria-hidden />
+          {threaded && <ThreadLine />}
+        </div>
+        <p className="min-w-0 flex-1 self-center rounded-md bg-sunken px-3 py-2.5 text-[14px] text-ink-2">
+          {text}
+        </p>
+      </div>
+    </article>
+  );
+}
+
+function ThreadLine() {
+  return <span aria-hidden className="mt-1 w-0.5 flex-1 rounded-full bg-line-strong" />;
+}
+
+function PostMenu({ post, detail }: { post: PostView; detail: boolean }) {
   const remove = useMutation(api.posts.remove);
   const router = useRouter();
   return (
@@ -163,8 +235,10 @@ function PostMenu({ postId, detail }: { postId: PostView["_id"]; detail: boolean
           <Menu.Item
             onSelect={async () => {
               if (!window.confirm("Delete this post? This can't be undone.")) return;
-              await remove({ postId });
-              if (detail) router.push("/");
+              await remove({ postId: post._id });
+              if (detail && post.replyCount === 0) {
+                router.push(post.replyToId ? `/posts/${post.replyToId}` : "/");
+              }
             }}
             className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-danger outline-none data-highlighted:bg-sunken"
           >

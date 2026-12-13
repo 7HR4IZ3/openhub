@@ -1,10 +1,14 @@
 import { ConvexError, v, type Infer } from "convex/values";
-import type { Doc, Id } from "./_generated/dataModel";
-import type { QueryCtx } from "./_generated/server";
-import { vSource } from "./schema";
+import type { Doc } from "./_generated/dataModel";
+import {
+  vPostSource,
+  vReactionCounts,
+  vReactionKind,
+  type PostSource,
+  type ReactionCounts,
+} from "./schema";
 
 export const MAX_POST_CHARS = 4000;
-export const MAX_COMMENT_CHARS = 2000;
 
 export const vPublicUser = v.object({
   _id: v.id("users"),
@@ -25,42 +29,47 @@ export function toPublicUser(user: Doc<"users">): PublicUser {
   };
 }
 
+export function emptyReactionCounts(): ReactionCounts {
+  return { like: 0, til: 0, bug: 0, clean: 0, wow: 0 };
+}
+
 export const vPostView = v.object({
   _id: v.id("posts"),
-  _creationTime: v.number(),
+  /** When the post was written (a migrated comment keeps its original time). */
+  createdAt: v.number(),
   body: v.string(),
-  source: v.union(vSource, v.null()),
-  likeCount: v.number(),
-  commentCount: v.number(),
+  sources: v.array(vPostSource),
+  isReply: v.boolean(),
+  replyToId: v.union(v.id("posts"), v.null()),
+  rootId: v.union(v.id("posts"), v.null()),
+  /** The login of the person this replies to, for "Replying to @login". */
+  replyToLogin: v.union(v.string(), v.null()),
+  reactionCounts: vReactionCounts,
+  reactionTotal: v.number(),
+  replyCount: v.number(),
   author: v.union(vPublicUser, v.null()),
-  viewerHasLiked: v.boolean(),
+  viewerReaction: v.union(vReactionKind, v.null()),
   viewerIsAuthor: v.boolean(),
+  /** Set when the post is a tombstone: its content is gone, its thread stays. */
+  removed: v.union(v.literal("author"), v.literal("moderator"), v.null()),
 });
 export type PostView = Infer<typeof vPostView>;
 
-export async function toPostView(
-  ctx: QueryCtx,
-  post: Doc<"posts">,
-  viewerId: Id<"users"> | null,
-): Promise<PostView> {
-  const author = await ctx.db.get(post.authorId);
-  const liked =
-    viewerId === null
-      ? null
-      : await ctx.db
-          .query("likes")
-          .withIndex("by_post_user", (q) => q.eq("postId", post._id).eq("userId", viewerId))
-          .unique();
+/**
+ * Reads a post in either shape while the v3 migrations run: `sources` or the
+ * v2 `source`, and reaction or like counts.
+ */
+export function postSources(post: Doc<"posts">): PostSource[] {
+  if (post.sources !== undefined) return post.sources;
+  return post.source ? [{ kind: "lines", ...post.source }] : [];
+}
+
+export function postCounts(post: Doc<"posts">) {
+  const reactionCounts = post.reactionCounts ?? { ...emptyReactionCounts(), like: post.likeCount ?? 0 };
   return {
-    _id: post._id,
-    _creationTime: post._creationTime,
-    body: post.body,
-    source: post.source,
-    likeCount: post.likeCount,
-    commentCount: post.commentCount,
-    author: author ? toPublicUser(author) : null,
-    viewerHasLiked: liked !== null,
-    viewerIsAuthor: viewerId === post.authorId,
+    reactionCounts,
+    reactionTotal: post.reactionTotal ?? post.likeCount ?? 0,
+    replyCount: post.replyCount ?? post.commentCount ?? 0,
   };
 }
 
