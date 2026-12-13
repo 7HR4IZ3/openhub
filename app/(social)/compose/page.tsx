@@ -9,8 +9,15 @@ import { DraftsIcon } from "@/components/ui/action-icons";
 import { WriteForm } from "@/components/posts/write-form";
 import type { SourceRef } from "@/components/posts/source-card";
 import type { QuotedPost as QuotedPostView } from "@/convex/model";
-import { getContents, getRepo, GitHubError, resolveCommit } from "@/lib/github";
+import { getChange, getContents, getRepo, GitHubError, resolveCommit } from "@/lib/github";
+import type { DiffView } from "@/components/posts/diff-card";
+import { FileTextIcon } from "@radix-ui/react-icons";
 import {
+  formatChangeParam,
+  MAX_DIFF_LINES,
+  parseChangeParam,
+  parseGitHubChangeUrl,
+  parsePatch,
   formatSourceParam,
   languageFromPath,
   MAX_COMPOSE_PARTS,
@@ -71,6 +78,78 @@ async function loadQuoteTarget(id: string | undefined): Promise<Extract<QuotedPo
 }
 
 const QUOTE_GONE = "The post you were quoting isn't available any more.";
+const CODE_OR_CHANGE = "A post can show code or a change, not both. Remove the code first.";
+
+function githubMessage(e: unknown): string {
+  return e instanceof GitHubError ? e.message : "GitHub couldn't be reached. Try again.";
+}
+
+/** A change touching several files: choose the one to post about. */
+function ChooseFile({
+  change,
+  loaded,
+  hrefFor,
+}: {
+  change: string;
+  loaded: Awaited<ReturnType<typeof getChange>>;
+  hrefFor: (file: string) => string;
+}) {
+  const parsed = parseChangeParam(change);
+  const label = parsed
+    ? parsed.base
+      ? `${parsed.base.slice(0, 7)}…${parsed.head.slice(0, 7)}`
+      : parsed.head.slice(0, 7)
+    : "";
+  return (
+    <>
+      <Header />
+      <div className="px-4 pt-4 pb-2">
+        <p className="text-[14px] text-ink-2">
+          <span className="font-medium text-ink">
+            {loaded.repo.owner}/{loaded.repo.name}
+          </span>{" "}
+          <span className="font-mono text-[13px] text-ink-3">{label}</span>
+        </p>
+      </div>
+      {loaded.files.length === 0 ? (
+        <p className="px-4 py-10 text-center text-sm text-ink-2">This change has no files.</p>
+      ) : (
+        <ul className="border-t border-line">
+          {loaded.files.map((f) => {
+            const usable = f.patch !== null;
+            const row = (
+              <>
+                <FileTextIcon className="shrink-0 text-ink-3" />
+                <span className="min-w-0 flex-1 truncate font-mono text-[13px]" title={f.filename}>
+                  {f.filename}
+                </span>
+                <span className="shrink-0 font-mono text-[12px] tabular-nums">
+                  <span className="text-bug">+{f.additions}</span> <span className="text-danger">−{f.deletions}</span>
+                </span>
+              </>
+            );
+            return (
+              <li key={f.filename} className="border-b border-line">
+                {usable ? (
+                  <Link href={hrefFor(f.filename)} className="flex items-center gap-3 px-4 py-3 hover:bg-sunken">
+                    {row}
+                  </Link>
+                ) : (
+                  <div
+                    className="flex items-center gap-3 px-4 py-3 opacity-50"
+                    title="GitHub doesn't show a diff for this file"
+                  >
+                    {row}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
 
 function Header() {
   return (
@@ -166,9 +245,15 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   while (raw.length > 1 && raw[raw.length - 1]!.length === 0) raw.pop();
   const replyToParam = one(sp.replyTo) ?? null;
   const quoteParam = replyToParam ? null : (one(sp.quote) ?? null);
-  const href = (parts: string[][]) => {
+  const changeParam = one(sp.change) ?? null;
+  const fileParam = changeParam ? (one(sp.file) ?? null) : null;
+  const href = (parts: string[][], change: { change: string; file?: string | null } | null = null) => {
     const q = new URLSearchParams();
     parts.forEach((values, i) => values.forEach((v) => q.append(partParam(i), v)));
+    if (change) {
+      q.set("change", change.change);
+      if (change.file) q.set("file", change.file);
+    }
     if (replyToParam) q.set("replyTo", replyToParam);
     if (quoteParam) q.set("quote", quoteParam);
     return `/compose?${q}`;
@@ -198,13 +283,37 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   const linkParam = one(sp.link);
   if (linkParam) {
     const part = Math.min(Math.max(0, Math.trunc(Number(one(sp.part) ?? 0)) || 0), MAX_COMPOSE_PARTS - 1);
-    const link = parseGitHubBlobUrl(linkParam);
     const back = href(raw);
+    const change = parseGitHubChangeUrl(linkParam);
+    if (change) {
+      if (raw.some((values) => values.length > 0)) {
+        return <Problem back={back} title="Can't add that change" message={CODE_OR_CHANGE} />;
+      }
+      if (part > 0) {
+        return (
+          <Problem back={back} title="Can't add that change" message="A change goes on a single post, not a thread." />
+        );
+      }
+      // Pin both ends to commits, so the change in the post never moves.
+      let pinned: string;
+      try {
+        const [base, head] = await Promise.all([
+          change.base ? resolveCommit(change.owner, change.repo, change.base) : Promise.resolve(null),
+          resolveCommit(change.owner, change.repo, change.head),
+        ]);
+        const meta = await getRepo(change.owner, change.repo);
+        pinned = formatChangeParam({ owner: meta.owner, repo: meta.name, base, head });
+      } catch (e) {
+        return <Problem back={back} title="Can't add that change" message={githubMessage(e)} />;
+      }
+      redirect(href(raw, { change: pinned }));
+    }
+    const link = parseGitHubBlobUrl(linkParam);
     if (!link) {
       return (
         <Problem
           back={back}
-          message="That isn't a link to a file on GitHub. Open a file on GitHub, select lines, and copy the URL."
+          message="That isn't a link to code or a commit on GitHub. Open a file, select lines, and copy the URL, or copy a commit's URL."
         />
       );
     }
@@ -229,6 +338,79 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
           end: link.range.end,
         }),
       ),
+    );
+  }
+
+  if (changeParam) {
+    const change = parseChangeParam(changeParam);
+    const back = href(raw);
+    if (!change) return <Problem back={back} title="Can't add that change" message="That isn't a valid commit." />;
+    if (raw.some((values) => values.length > 0)) {
+      return <Problem back={back} title="Can't add that change" message={CODE_OR_CHANGE} />;
+    }
+    let loadedChange: Awaited<ReturnType<typeof getChange>>;
+    try {
+      loadedChange = await getChange(change.owner, change.repo, change.base, change.head);
+    } catch (e) {
+      return <Problem back={back} title="Can't add that change" message={githubMessage(e)} />;
+    }
+    if (!fileParam) {
+      return (
+        <ChooseFile
+          change={changeParam}
+          loaded={loadedChange}
+          hrefFor={(file) => href(raw, { change: changeParam, file })}
+        />
+      );
+    }
+    const file = loadedChange.files.find((f) => f.filename === fileParam);
+    const chooser = href(raw, { change: changeParam });
+    if (!file)
+      return <Problem back={chooser} title="Can't add that change" message="That file isn't part of this change." />;
+    if (file.patch === null) {
+      return (
+        <Problem back={chooser} title="Can't add that change" message="GitHub doesn't show a diff for that file." />
+      );
+    }
+    if (parsePatch(file.patch).length > MAX_DIFF_LINES) {
+      return (
+        <Problem
+          back={chooser}
+          title="Can't add that change"
+          message={`That file's diff is longer than ${MAX_DIFF_LINES} lines. Choose a smaller change.`}
+        />
+      );
+    }
+    const [replyTo, quote] = await Promise.all([
+      loadReplyTarget(replyToParam ?? undefined),
+      loadQuoteTarget(quoteParam ?? undefined),
+    ]);
+    if (replyToParam && !replyTo) return <Problem message="The post you were replying to isn't available any more." />;
+    if (quoteParam && !quote) return <Problem title="Can't quote that post" message={QUOTE_GONE} />;
+    const view: DiffView = {
+      owner: loadedChange.repo.owner,
+      repo: loadedChange.repo.name,
+      baseSha: loadedChange.baseSha,
+      headSha: loadedChange.headSha,
+      path: file.filename,
+      patch: file.patch,
+      additions: file.additions,
+      deletions: file.deletions,
+      license: loadedChange.repo.license,
+    };
+    return (
+      <>
+        <Header />
+        <div className="px-4 py-4">
+          <WriteForm
+            parts={[[]]}
+            pinned={[[]]}
+            replyToId={replyTo?.id ?? null}
+            quoted={quote}
+            diff={{ view, change: changeParam, file: file.filename }}
+          />
+        </div>
+      </>
     );
   }
 
@@ -305,7 +487,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         <section className="px-4 py-6">
           <h2 className="font-serif text-[19px] font-semibold tracking-tight">Talk about specific code</h2>
           <p className="mt-1 text-sm text-ink-2">
-            Select lines in the reader and choose Discuss, or paste a GitHub link to a line range.
+            Select lines in the reader and choose Discuss, or paste a GitHub link to a line range or a commit.
           </p>
           <LinkForm />
         </section>

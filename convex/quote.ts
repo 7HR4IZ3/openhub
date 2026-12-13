@@ -2,17 +2,18 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
-import { fetchRepoMeta } from "./github";
+import { fetchChangedFile, fetchRepoMeta } from "./github";
 import { internalMutation } from "./functions";
 import { requireWriterById } from "./guards";
 import { enforceLimit } from "./limits";
-import type { SourceRef } from "./model";
-import type { PostSource } from "./schema";
+import type { DiffRef, SourceRef } from "./model";
+import type { PostDiff, PostSource } from "./schema";
 import {
   isFullSha,
   isSafeRepoPath,
   isValidRepoPart,
   languageFromPath,
+  MAX_DIFF_LINES,
   MAX_SNIPPET_CHARS,
   MAX_SNIPPET_LINES,
   MAX_SUGGESTION_CHARS,
@@ -143,4 +144,39 @@ export async function fetchSources(ctx: ActionCtx, userId: Id<"users">, refs: So
     });
   }
   return out;
+}
+
+/**
+ * Fetches one file's change for a diff post, at full SHAs, from a public
+ * repository only. A patch over `MAX_DIFF_LINES` is refused rather than
+ * cut, so a post never shows part of a change as if it were all of it.
+ */
+export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRef): Promise<PostDiff> {
+  const { owner, repo, baseSha, headSha, path } = ref;
+  if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) throw new ConvexError("Invalid repository.");
+  if (!isFullSha(headSha) || (baseSha !== null && !isFullSha(baseSha))) {
+    throw new ConvexError("A change must be pinned to full commit SHAs.");
+  }
+  if (!isSafeRepoPath(path)) throw new ConvexError("Invalid file path.");
+  await ctx.runMutation(internal.quote.spendFetch, { userId, count: 1 });
+  const meta = await fetchRepoMeta(owner, repo);
+  if (meta === null) throw new ConvexError("That repository isn't available.");
+  if (meta.private) throw new ConvexError("Only public repositories can be quoted.");
+  const change = await fetchChangedFile(owner, repo, baseSha?.toLowerCase() ?? null, headSha.toLowerCase(), path);
+  if (change.patch.split("\n").length > MAX_DIFF_LINES) {
+    throw new ConvexError(`That change is too long to post: ${MAX_DIFF_LINES} lines at most.`);
+  }
+  await ctx.runMutation(internal.tags.saveRepoTags, {
+    repos: [{ repoKey: repoKey(meta.owner, meta.repo), tags: repoTagsFrom(meta.topics, meta.language) }],
+  });
+  return {
+    provider: "github",
+    owner: meta.owner,
+    repo: meta.repo,
+    baseSha: baseSha?.toLowerCase() ?? null,
+    headSha: headSha.toLowerCase(),
+    path,
+    ...change,
+    license: meta.license,
+  };
 }

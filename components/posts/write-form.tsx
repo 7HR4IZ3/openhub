@@ -25,6 +25,7 @@ import { clearDraft, readDraft, writeDraft } from "./draft";
 import { newPollDraft, PollFields, PollPreview, pollDraftValid, type PollDraft } from "./poll";
 import { PostBody } from "./post-body";
 import { QuotedPost } from "./quoted-post";
+import { DiffCard, type DiffView } from "./diff-card";
 import { SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
 /**
@@ -39,7 +40,10 @@ export function WriteForm({
   replyToId,
   quoted,
   suggest = false,
+  diff = null,
 }: {
+  /** A diff post's change: shown from the page's preview; the server fetches it again. */
+  diff?: { view: DiffView; change: string; file: string } | null;
   /** Open a suggested change for the first excerpt (from the reader's Suggest). */
   suggest?: boolean;
   /** Each part's code previews. */
@@ -77,7 +81,14 @@ export function WriteForm({
   const [error, setError] = useState<string | null>(null);
   const formId = useId();
 
-  const searchFor = (p: SourceParam[][]) => composeSearch({ parts: p, replyTo: replyToId, quote: quoteOfId });
+  const searchFor = (p: SourceParam[][], keepDiff = true) =>
+    composeSearch({
+      parts: p,
+      replyTo: replyToId,
+      quote: quoteOfId,
+      change: keepDiff ? diff?.change : null,
+      file: keepDiff ? diff?.file : null,
+    });
   const search = searchFor(pinned);
 
   // Bring back the text typed before code was added. Storage is only
@@ -133,16 +144,17 @@ export function WriteForm({
     nextBodies: string[],
     extra = "",
     nextProposals: Record<string, string> = proposals,
+    keepDiff = true,
   ) {
+    const s = searchFor(nextPinned, keepDiff);
     writeDraft({
       bodies: nextBodies,
-      search: searchFor(nextPinned),
+      search: s,
       context,
       partSources: nextBodies.map((_, i) => nextPinned[i]?.length ?? 0),
       draftId: draftId.current ?? undefined,
       proposals: nextProposals,
     });
-    const s = searchFor(nextPinned);
     router.replace(`/compose?${s}${s && extra ? "&" : ""}${extra}`, { scroll: false });
   }
 
@@ -180,6 +192,8 @@ export function WriteForm({
     !pending &&
     bodies.every((b) => b.trim().length > 0 && b.length <= MAX_BODY) &&
     bodies.length <= MAX_COMPOSE_PARTS &&
+    // A change goes on a single post.
+    (!diff || bodies.length === 1) &&
     (!poll || pollDraftValid(poll));
   // A poll goes on a single top-level post.
   const pollInput = poll && !thread && !replyToId ? { options: poll.options, duration: poll.duration } : null;
@@ -227,7 +241,23 @@ export function WriteForm({
         return;
       }
       let postId: Id<"posts">;
-      if (thread) {
+      if (diff) {
+        postId = await publish({
+          body: bodies[0]!,
+          sources: [],
+          replyToId,
+          quoteOfId,
+          question: !replyToId && question,
+          poll: pollInput,
+          diff: {
+            owner: diff.view.owner,
+            repo: diff.view.repo,
+            baseSha: diff.view.baseSha,
+            headSha: diff.view.headSha,
+            path: diff.view.path,
+          },
+        });
+      } else if (thread) {
         postId = await publishThread({
           parts: bodies.map((body, i) => ({ body, sources: refs[i]! })),
           quoteOfId,
@@ -282,7 +312,7 @@ export function WriteForm({
             sources={parts[i] ?? []}
             avatar={viewer ? { src: viewer.avatarUrl, name: viewer.login } : null}
             adding={adding === i}
-            canAddCode={(parts[i]?.length ?? 0) < MAX_POST_SOURCES}
+            canAddCode={!diff && (parts[i]?.length ?? 0) < MAX_POST_SOURCES}
             onChange={(text) => setBodies((b) => b.map((x, j) => (j === i ? text : x)))}
             onSubmitShortcut={() => void submit()}
             onToggleAdd={() => setAdding((a) => (a === i ? null : i))}
@@ -312,7 +342,30 @@ export function WriteForm({
                   }
                 : null
             }
-            attachment={i === 0 && quoted ? <QuotedPost quoted={quoted} /> : null}
+            attachment={
+              i === 0 && (quoted || diff) ? (
+                <>
+                  {diff &&
+                    (previewing ? (
+                      <DiffCard diff={diff.view} />
+                    ) : (
+                      <div className="relative">
+                        <DiffCard diff={diff.view} collapseAfter={30} />
+                        <button
+                          type="button"
+                          onClick={() => go(pinned, bodies, "", proposals, false)}
+                          aria-label="Remove the change"
+                          title="Remove"
+                          className="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-ink-2 shadow-sm hover:text-ink"
+                        >
+                          <Cross2Icon />
+                        </button>
+                      </div>
+                    ))}
+                  {quoted && <QuotedPost quoted={quoted} className={diff ? "mt-3" : undefined} />}
+                </>
+              ) : null
+            }
           />
         ))}
       </ol>
@@ -341,7 +394,7 @@ export function WriteForm({
       )}
       <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-3">
         <div className="-ml-1.5 flex items-center gap-1">
-          {!replyToId && bodies.length < MAX_COMPOSE_PARTS && !previewing && !poll && (
+          {!replyToId && !diff && bodies.length < MAX_COMPOSE_PARTS && !previewing && !poll && (
             <button
               type="button"
               onClick={() => {
@@ -355,7 +408,7 @@ export function WriteForm({
               <PlusIcon className="size-[18px]" />
             </button>
           )}
-          {!replyToId && (
+          {!replyToId && !diff && (
             <button
               type="button"
               onClick={() => {
@@ -407,7 +460,7 @@ export function WriteForm({
               ? "Scheduling…"
               : "Schedule"
             : pending
-              ? parts.some((p) => p.length > 0)
+              ? diff || parts.some((p) => p.length > 0)
                 ? "Checking source…"
                 : "Posting…"
               : thread

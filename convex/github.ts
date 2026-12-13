@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { env } from "./_generated/server";
 
 /**
@@ -44,4 +45,43 @@ export async function fetchRepoMeta(
     // Metadata is a nicety; the raw fetch already proved the file is public.
     return null;
   }
+}
+
+/**
+ * One file's change in a commit (`base` null) or between two commits, from
+ * GitHub's commit or compare API. Throws a readable error when the file
+ * isn't in the change or has no text diff.
+ */
+export async function fetchChangedFile(
+  owner: string,
+  repo: string,
+  base: string | null,
+  head: string,
+  path: string,
+): Promise<{ patch: string; additions: number; deletions: number }> {
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "openhub",
+  };
+  if (env.GITHUB_API_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_API_TOKEN}`;
+  const url = base
+    ? `https://api.github.com/repos/${owner}/${repo}/compare/${base}...${head}`
+    : `https://api.github.com/repos/${owner}/${repo}/commits/${head}`;
+  let res: Response;
+  try {
+    res = await fetch(url, { headers });
+  } catch {
+    throw new ConvexError("GitHub couldn't be reached. Try again shortly.");
+  }
+  if (res.status === 404 || res.status === 422) throw new ConvexError("That change isn't available on GitHub.");
+  if (!res.ok) throw new ConvexError("GitHub didn't return the change. Try again shortly.");
+  const data = (await res.json()) as {
+    files?: { filename: string; additions: number; deletions: number; patch?: string }[];
+  };
+  const file = data.files?.find((f) => f.filename === path);
+  if (!file) throw new ConvexError("That file isn't part of the change.");
+  if (typeof file.patch !== "string" || file.patch.length === 0) {
+    throw new ConvexError("That file's change can't be shown as text.");
+  }
+  return { patch: file.patch, additions: file.additions, deletions: file.deletions };
 }

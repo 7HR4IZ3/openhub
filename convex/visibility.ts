@@ -223,6 +223,7 @@ async function buildView(
     viewerIsAuthor: viewerId === post.authorId,
     pinned: !removed && author?.pinnedPostId === post._id,
     editedAt: removed ? null : (post.editedAt ?? null),
+    diff: removed ? null : (post.diff ?? null),
     poll: removed ? null : pollView(post, viewerId, vote?.option ?? null),
     removed,
   };

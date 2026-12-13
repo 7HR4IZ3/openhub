@@ -93,13 +93,15 @@ export const SHA = "a".repeat(40);
 /**
  * Stubs `fetch` with a fake GitHub: `files` maps `owner/repo/path` (at any
  * commit) to its text, and `privateRepos` lists `owner/repo`s the API calls
- * private, and `meta` gives repositories topics and a language. Returns the
- * URLs requested, to count fetches.
+ * private, and `meta` gives repositories topics and a language. `changes`
+ * maps `owner/repo/head` (a commit) or `owner/repo/base...head` (a compare)
+ * to its changed files. Returns the URLs requested, to count fetches.
  */
 export function stubGitHub(
   files: Record<string, string>,
   privateRepos: string[] = [],
   meta: Record<string, { topics?: string[]; language?: string | null }> = {},
+  changes: Record<string, { filename: string; additions: number; deletions: number; patch?: string }[]> = {},
 ) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (input: string | URL) => {
@@ -109,6 +111,11 @@ export function stubGitHub(
     if (raw) {
       const text = files[`${raw[1]}/${raw[2]}/${decodeURIComponent(raw[3]!)}`];
       return text === undefined ? new Response("", { status: 404 }) : new Response(text);
+    }
+    const change = url.match(/^https:\/\/api\.github\.com\/repos\/([^/]+)\/([^/]+)\/(?:commits|compare)\/(.+)$/);
+    if (change) {
+      const found = changes[`${change[1]}/${change[2]}/${change[3]}`];
+      return found ? Response.json({ files: found }) : new Response("", { status: 404 });
     }
     const api = url.match(/^https:\/\/api\.github\.com\/repos\/([^/]+)\/([^/]+)$/);
     if (api) {

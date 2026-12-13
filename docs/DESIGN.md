@@ -46,7 +46,7 @@ for concentrating, so it is quiet and dense.
 | `clean` | `#0e7c86` | `#4fd1db` | Clean reaction |
 | `wow` | `#7c3aed` | `#b794f6` | Mind-blown reaction |
 | `mark` | `#fff3c9` | `#3a3218` | Selected lines |
-| `added` / `removed` | `#e3f4e8` / `#fbe9e7` | `#15301f` / `#3a1c19` | Diff lines in a suggestion |
+| `added` / `removed` | `#e3f4e8` / `#fbe9e7` | `#15301f` / `#3a1c19` | Diff lines in a suggestion or a diff post |
 
 The theme follows the system setting (`prefers-color-scheme`).
 
@@ -126,6 +126,19 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   folder or file opens in the reader, keeping the line range; a bare one
   shows as `owner/repo/…/file#L1-L9` in Geist Mono. Other links open in a
   new tab.
+- **Diff posts** (`components/posts/diff-card.tsx`): a card like a source
+  card. The header has a file icon, `owner/repo` (to the repository) and the
+  path (to the reader at the new commit; on phones only the file name),
+  `+n` in green and `−m` in red, and an outlined external-link icon to the
+  commit or comparison on GitHub. The body is a unified diff in Geist Mono:
+  old and new line numbers, then a + or −, with added lines on `added`,
+  removed on `removed` and each `@@` hunk header in a sunken band. Long
+  diffs collapse behind the chevron. The footer has the commits in mono
+  (`@ abc1234`, or `abc1234…def5678` for a comparison) and the licence. In
+  Write the card sits under the text with a round × to remove it; adding
+  code, threads and scheduling are hidden while it is attached. A change
+  with several files first shows a list of them with `+n −m`; files GitHub
+  shows no diff for are dimmed.
 - **Suggested changes** (`components/posts/suggestion-diff.tsx`): a source
   card with a proposal has a small outlined "Suggested" pill in its header
   (the one word that says the code is the author's, not the repository's)

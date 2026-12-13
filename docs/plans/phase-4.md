@@ -193,6 +193,17 @@ copy, not in server drafts.
 **Done when:** tests cover a commit, a compare, a missing file, a private
 repository, and the size cap.
 
+**As built:** `tests/diffs.test.ts`, `components/posts/diff-card.tsx`. The
+change is stored as `posts.diff`, not as a source kind, so every place that
+reads `sources` as quoted lines (markers, line comments, the library) is
+unchanged. A post has code or a change, never both. A link's refs are pinned
+to full SHAs on the compose page before anything else (`?change=` only
+accepts full SHAs), and `publish` fetches the patch again in a Convex
+action; the client sends only owner, repo, both SHAs and the path. A patch
+over 300 diff lines is refused rather than cut, so a post never shows half
+a change. A change goes on a single post: no threads, and no scheduling,
+since the clock button is hidden while one is attached.
+
 ### 4.8 Images (F9, images only) — M
 
 - **Uploads:**

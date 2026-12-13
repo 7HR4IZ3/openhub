@@ -82,7 +82,7 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 Planned in [`plans/phase-4.md`](plans/phase-4.md).
 
 - [ ] **F9 Image and video attachments.** Up to four images or one short clip, alt text required.
-- [ ] **F12 Diff posts.** Quote a commit or a comparison between two refs as a diff.
+- [x] **F12 Diff posts.** Quote a commit or a comparison between two refs as a diff. (One file per post, up to 300 diff lines.)
 - [x] **F13 Suggested-change posts.** "Here's how I'd write it", side by side with the original lines.
 - [x] **F14 Drafts and scheduling.** Autosaved drafts and scheduled publishing.
 - [x] **F15 Edit window.** Edit text for 10 minutes, marked as edited; quoted code never changes.

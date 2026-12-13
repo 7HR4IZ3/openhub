@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { composeSearch, formatChangeParam, parseChangeParam, parseGitHubChangeUrl, parsePatch } from "@/lib/source";
+import { asUser, makeUser, setup, stubGitHub, type T } from "./helpers";
+
+const A = "a".repeat(40);
+const B = "b".repeat(40);
+const PATCH = "@@ -1,3 +1,3 @@\n line 1\n-line 2\n+line two\n line 3";
+
+describe("change links and patches", () => {
+  it("parses commit and compare links", () => {
+    expect(parseGitHubChangeUrl(`https://github.com/acme/lib/commit/${A}`)).toEqual({
+      owner: "acme",
+      repo: "lib",
+      base: null,
+      head: A,
+    });
+    expect(parseGitHubChangeUrl("https://github.com/acme/lib/compare/v1.0...release/2.0")).toEqual({
+      owner: "acme",
+      repo: "lib",
+      base: "v1.0",
+      head: "release/2.0",
+    });
+    expect(parseGitHubChangeUrl("https://github.com/acme/lib/pull/3")).toBeNull();
+  });
+
+  it("carries a pinned change through Write's address", () => {
+    const change = formatChangeParam({ owner: "acme", repo: "lib", base: A, head: B });
+    expect(parseChangeParam(change)).toEqual({ owner: "acme", repo: "lib", base: A, head: B });
+    // Only full commits: a branch could move under the post.
+    expect(parseChangeParam("acme/lib/main")).toBeNull();
+    expect(parseChangeParam(`acme/lib/v1...${B}`)).toBeNull();
+    const search = new URLSearchParams(composeSearch({ parts: [[]], change, file: "src/a.ts", quote: "p1" }));
+    expect(search.get("change")).toBe(change);
+    expect(search.get("file")).toBe("src/a.ts");
+    expect(new URLSearchParams(composeSearch({ parts: [[]], change, file: null })).has("change")).toBe(false);
+  });
+
+  it("numbers a patch's lines", () => {
+    expect(parsePatch(PATCH)).toEqual([
+      { kind: "hunk", text: "@@ -1,3 +1,3 @@" },
+      { kind: "same", text: "line 1", oldLine: 1, newLine: 1 },
+      { kind: "del", text: "line 2", oldLine: 2, newLine: null },
+      { kind: "add", text: "line two", oldLine: null, newLine: 2 },
+      { kind: "same", text: "line 3", oldLine: 3, newLine: 3 },
+    ]);
+  });
+});
+
+describe("diff posts", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stubGitHub(
+      {},
+      ["acme/secret"],
+      {},
+      {
+        [`acme/lib/${B}`]: [{ filename: "src/a.ts", additions: 1, deletions: 1, patch: PATCH }],
+        [`acme/lib/${A}...${B}`]: [
+          { filename: "src/a.ts", additions: 1, deletions: 1, patch: PATCH },
+          { filename: "logo.png", additions: 0, deletions: 0 },
+          {
+            filename: "big.ts",
+            additions: 400,
+            deletions: 0,
+            patch: ["@@ -0,0 +1,400 @@", ...Array.from({ length: 400 }, (_, i) => `+x${i}`)].join("\n"),
+          },
+        ],
+        [`acme/secret/${B}`]: [{ filename: "src/a.ts", additions: 1, deletions: 1, patch: PATCH }],
+      },
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const publish = (t: T, as: Id<"users">, diff: { repo?: string; base?: string | null; path?: string } = {}) =>
+    asUser(t, as).action(api.posts.publish, {
+      body: "This change",
+      sources: [],
+      replyToId: null,
+      quoteOfId: null,
+      diff: {
+        owner: "acme",
+        repo: diff.repo ?? "lib",
+        baseSha: diff.base ?? null,
+        headSha: B,
+        path: diff.path ?? "src/a.ts",
+      },
+    });
+
+  it("fetches a commit's and a compare's file", async () => {
+    const t = setup();
+    const ana = await makeUser(t);
+    const fromCommit = await publish(t, ana);
+    const post = await t.query(api.posts.get, { postId: fromCommit });
+    expect(post!.diff).toMatchObject({ owner: "acme", repo: "lib", baseSha: null, headSha: B, path: "src/a.ts" });
+    expect(post!.diff!.patch).toBe(PATCH);
+    expect(post!.sources).toEqual([]);
+
+    const fromCompare = await publish(t, ana, { base: A });
+    expect((await t.query(api.posts.get, { postId: fromCompare }))!.diff!.baseSha).toBe(A);
+    const repoPosts = await t.query(api.posts.byRepo, {
+      owner: "acme",
+      repo: "lib",
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(repoPosts.page).toHaveLength(2);
+  });
+
+  it("refuses a missing file, a binary file, a private repository and a long change", async () => {
+    const t = setup();
+    const ana = await makeUser(t);
+    await expect(publish(t, ana, { path: "nope.ts" })).rejects.toThrow(/isn't part of the change/);
+    await expect(publish(t, ana, { base: A, path: "logo.png" })).rejects.toThrow(/can't be shown as text/);
+    await expect(publish(t, ana, { base: A, path: "big.ts" })).rejects.toThrow(/300 lines at most/);
+    await expect(publish(t, ana, { repo: "secret" })).rejects.toThrow(/Only public repositories/);
+    await expect(
+      asUser(t, ana).action(api.posts.publish, {
+        body: "Short",
+        sources: [],
+        replyToId: null,
+        quoteOfId: null,
+        diff: { owner: "acme", repo: "lib", baseSha: null, headSha: "main", path: "src/a.ts" },
+      }),
+    ).rejects.toThrow(/full commit SHAs/);
+  });
+});

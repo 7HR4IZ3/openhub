@@ -229,3 +229,47 @@ export async function trendingRepos(limit = 10): Promise<RepoSummary[]> {
   const data = (await res.json()) as { items: RawRepo[] };
   return data.items.filter((r) => !r.private).map(toSummary);
 }
+
+export type ChangedFile = {
+  filename: string;
+  additions: number;
+  deletions: number;
+  /** Null for a binary file or one too large for GitHub to diff. */
+  patch: string | null;
+};
+
+/**
+ * A commit's changed files (`base` null), or those between two commits, at
+ * full SHAs. Refuses private repositories like every read here.
+ */
+export async function getChange(
+  owner: string,
+  repo: string,
+  base: string | null,
+  head: string,
+): Promise<{ repo: RepoSummary; baseSha: string | null; headSha: string; files: ChangedFile[] }> {
+  const summary = await getRepo(owner, repo);
+  const [baseSha, headSha] = await Promise.all([
+    base ? resolveCommit(owner, repo, base) : Promise.resolve(null),
+    resolveCommit(owner, repo, head),
+  ]);
+  const path = baseSha
+    ? `/repos/${owner}/${repo}/compare/${baseSha}...${headSha}`
+    : `/repos/${owner}/${repo}/commits/${headSha}`;
+  // Both ends are commits, so the answer never changes.
+  const res = await gh(path, { revalidate: false });
+  const data = (await res.json()) as {
+    files?: { filename: string; additions: number; deletions: number; patch?: string }[];
+  };
+  return {
+    repo: summary,
+    baseSha,
+    headSha,
+    files: (data.files ?? []).map((f) => ({
+      filename: f.filename,
+      additions: f.additions,
+      deletions: f.deletions,
+      patch: typeof f.patch === "string" && f.patch.length > 0 ? f.patch : null,
+    })),
+  };
+}

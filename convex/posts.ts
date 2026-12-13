@@ -8,7 +8,7 @@ import { internalMutation, mutation } from "./functions";
 import { assertActive, requireUser, requireWriter, requireWriterById } from "./guards";
 import { notify } from "./notify";
 import { enforceLimit, isNewAccount } from "./limits";
-import { fetchSources } from "./quote";
+import { fetchDiff, fetchSources } from "./quote";
 import { insertReport } from "./reports";
 import {
   cleanPoll,
@@ -17,12 +17,14 @@ import {
   MAX_POST_CHARS,
   postSources,
   vPostView,
+  vDiffRef,
   vPollInput,
   vSourceRef,
+  type DiffRef,
   type PollInput,
   type SourceRef,
 } from "./model";
-import { vAnchor, vPostSource, type Anchor, type PostSource } from "./schema";
+import { vAnchor, vPostDiff, vPostSource, type Anchor, type PostDiff, type PostSource } from "./schema";
 import { canSee, toVisibleViews } from "./visibility";
 import {
   countLinks,
@@ -221,6 +223,8 @@ type NewPost = {
   quoteOfId: Id<"posts"> | null;
   /** A top-level post can carry a poll. */
   poll?: PollInput | null;
+  /** A diff post's change, fetched by the server. */
+  diff?: PostDiff | null;
 };
 
 /** A thread's top-level post and its continuations, together. */
@@ -282,6 +286,7 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
   if (input.question && input.replyToId) throw new ConvexError("A reply can't be a question.");
   if (input.poll && (input.replyToId || input.question)) throw new ConvexError("Only a post can have a poll.");
   const poll = input.poll ? cleanPoll(input.poll, Date.now()) : null;
+  if (input.diff && input.sources.length > 0) throw new ConvexError("A post can have code or a change, not both.");
   if (input.quoteOfId) {
     if (input.replyToId) throw new ConvexError("A reply can't quote another post.");
     const quoted = await ctx.db.get(input.quoteOfId);
@@ -296,7 +301,7 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
   const postId = await ctx.db.insert("posts", {
     authorId: author._id,
     body,
-    repoKey: first ? repoKey(first.owner, first.repo) : null,
+    repoKey: first ? repoKey(first.owner, first.repo) : input.diff ? repoKey(input.diff.owner, input.diff.repo) : null,
     isReply: input.replyToId !== null,
     replyToId: input.replyToId,
     rootId,
@@ -311,11 +316,12 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     removedAt: null,
     removedReason: null,
     heldAt: held ? Date.now() : null,
-    searchText: postSearchText(body, input.sources),
+    searchText: postSearchText(body, input.diff ? [...input.sources, input.diff] : input.sources),
     ...(threadIndex === null ? {} : { threadIndex }),
     ...(input.anchor ? { anchor: input.anchor } : {}),
     ...(input.question ? { kind: "question" as const } : {}),
     ...(poll ? { poll } : {}),
+    ...(input.diff ? { diff: input.diff } : {}),
   });
   if (poll) await ctx.scheduler.runAt(poll.closesAt, internal.polls.close, { postId });
   if (held) {
@@ -384,11 +390,15 @@ export const insertSourcePost = internalMutation({
     quoteOfId: v.union(v.id("posts"), v.null()),
     question: vQuestionArg,
     poll: vPollArg,
+    diff: v.optional(v.union(vPostDiff, v.null())),
   },
   returns: v.id("posts"),
-  handler: async (ctx, { authorId, body, sources, replyToId, quoteOfId, question = false, poll = null }) => {
+  handler: async (
+    ctx,
+    { authorId, body, sources, replyToId, quoteOfId, question = false, poll = null, diff = null },
+  ) => {
     const author = await requireWriterById(ctx, authorId);
-    return await insertPost(ctx, author, { body, sources, replyToId, quoteOfId, question, poll });
+    return await insertPost(ctx, author, { body, sources, replyToId, quoteOfId, question, poll, diff });
   },
 });
 
@@ -424,12 +434,14 @@ export const publish = action({
     quoteOfId: v.union(v.id("posts"), v.null()),
     question: vQuestionArg,
     poll: vPollArg,
+    /** A diff post: one file's change, fetched by the server. */
+    diff: v.optional(v.union(vDiffRef, v.null())),
   },
   returns: v.id("posts"),
   handler: async (ctx, args): Promise<Id<"posts">> => {
     const userId = await ctx.runQuery(internal.users.currentUserId, {});
     if (userId === null) throw new ConvexError("Sign in to post.");
-    checkPostRefs(args.sources);
+    if (!args.diff) checkPostRefs(args.sources);
     return await publishAs(ctx, userId, args);
   },
 });
@@ -449,12 +461,15 @@ export async function publishAs(
     quoteOfId: Id<"posts"> | null;
     question?: boolean;
     poll?: PollInput | null;
+    diff?: DiffRef | null;
   },
 ): Promise<Id<"posts">> {
   cleanText(args.body, MAX_POST_CHARS, "Post");
+  if (args.diff && args.sources.length > 0) throw new ConvexError("A post can have code or a change, not both.");
   if (args.sources.length > 0) checkPostRefs(args.sources);
   const sources = args.sources.length > 0 ? await fetchSources(ctx, userId, args.sources) : [];
   checkPostCode(sources);
+  const diff = args.diff ? await fetchDiff(ctx, userId, args.diff) : null;
   return await ctx.runMutation(internal.posts.insertSourcePost, {
     authorId: userId,
     body: args.body,
@@ -462,6 +477,7 @@ export async function publishAs(
     quoteOfId: args.quoteOfId,
     question: args.question ?? false,
     poll: args.poll ?? null,
+    diff,
     sources,
   });
 }

@@ -1,0 +1,110 @@
+"use client";
+
+import { ExternalLinkIcon, FileTextIcon } from "@radix-ui/react-icons";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import type { PostDiff } from "@/convex/schema";
+import { ShowMore } from "@/components/ui/show-more";
+import { parsePatch, readerBlobUrl, shortSha } from "@/lib/source";
+import { cn } from "@/lib/utils";
+
+export type DiffView = Omit<PostDiff, "provider">;
+
+function githubChangeUrl(d: DiffView): string {
+  return d.baseSha
+    ? `https://github.com/${d.owner}/${d.repo}/compare/${d.baseSha}...${d.headSha}`
+    : `https://github.com/${d.owner}/${d.repo}/commit/${d.headSha}`;
+}
+
+/**
+ * One file's change in a post: the file and its `+n −m` above a unified
+ * diff, added lines on `added`, removed on `removed`, hunks in a sunken
+ * band; the commits and licence below.
+ */
+export function DiffCard({
+  diff,
+  collapseAfter = 16,
+  className,
+}: {
+  diff: DiffView;
+  collapseAfter?: number;
+  className?: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const rows = useMemo(() => parsePatch(diff.patch), [diff.patch]);
+  const collapsed = !expanded && rows.length > collapseAfter + 4;
+  const shown = collapsed ? rows.slice(0, collapseAfter) : rows;
+  const fileName = diff.path.split("/").pop();
+  const dir = diff.path.slice(0, diff.path.length - (fileName?.length ?? 0));
+  return (
+    <figure className={cn("overflow-hidden rounded-xl border border-line bg-surface", className)}>
+      <figcaption className="flex items-center gap-2 border-b border-line px-3 py-2 text-[13px]">
+        <FileTextIcon className="shrink-0 text-ink-3" />
+        <div className="min-w-0 flex-1 truncate">
+          <Link href={`/repos/${diff.owner}/${diff.repo}`} className="font-medium text-ink hover:underline">
+            {diff.owner}/{diff.repo}
+          </Link>
+          <span className="text-ink-3"> · </span>
+          <Link
+            href={readerBlobUrl(diff.owner, diff.repo, diff.headSha, diff.path)}
+            className="text-ink-2 hover:text-ink hover:underline"
+            title={diff.path}
+          >
+            <span className="max-sm:hidden">{dir}</span>
+            <span className="font-medium">{fileName}</span>
+          </Link>
+        </div>
+        <span className="shrink-0 font-mono text-[12px] tabular-nums">
+          <span className="text-bug">+{diff.additions}</span> <span className="text-danger">−{diff.deletions}</span>
+        </span>
+        <a
+          href={githubChangeUrl(diff)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 rounded p-1 text-ink-3 hover:bg-sunken hover:text-ink"
+          aria-label="Open the change on GitHub"
+          title="Open on GitHub"
+        >
+          <ExternalLinkIcon />
+        </a>
+      </figcaption>
+      <div className="overflow-x-auto font-mono text-[13px] leading-[1.6]">
+        <table className="w-full border-collapse">
+          <tbody>
+            {shown.map((row, i) =>
+              row.kind === "hunk" ? (
+                <tr key={i} className="bg-sunken text-ink-3">
+                  <td colSpan={4} className="px-3 py-0.5 text-[12px] whitespace-pre">
+                    {row.text}
+                  </td>
+                </tr>
+              ) : (
+                <tr key={i} className={cn(row.kind === "add" && "bg-added", row.kind === "del" && "bg-removed")}>
+                  <td className="w-0 pl-3 text-right text-ink-3 tabular-nums select-none">{row.oldLine ?? ""}</td>
+                  <td className="w-0 pl-2 text-right text-ink-3 tabular-nums select-none">{row.newLine ?? ""}</td>
+                  <td
+                    className={cn(
+                      "w-0 px-2 select-none",
+                      row.kind === "add" ? "text-bug" : row.kind === "del" ? "text-danger" : "text-transparent",
+                    )}
+                    aria-label={row.kind === "add" ? "Added" : row.kind === "del" ? "Removed" : undefined}
+                  >
+                    {row.kind === "add" ? "+" : row.kind === "del" ? "−" : " "}
+                  </td>
+                  <td className="pr-3 whitespace-pre">{row.text || " "}</td>
+                </tr>
+              ),
+            )}
+          </tbody>
+        </table>
+      </div>
+      {collapsed && <ShowMore onClick={() => setExpanded(true)} label="Show the whole change" className="py-1" />}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-1.5 font-mono text-[11px] text-ink-3">
+        <span title={diff.baseSha ? `${diff.baseSha}...${diff.headSha}` : diff.headSha}>
+          {diff.baseSha ? `${shortSha(diff.baseSha)}…${shortSha(diff.headSha)}` : `@ ${shortSha(diff.headSha)}`}
+        </span>
+        {diff.license && <span>{diff.license}</span>}
+      </div>
+    </figure>
+  );
+}

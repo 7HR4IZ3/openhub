@@ -38,6 +38,24 @@ export const vPostSource = v.object({
 export type PostSource = Infer<typeof vPostSource>;
 
 /**
+ * One file's change in a commit (`baseSha` null) or between two commits,
+ * fetched from GitHub by the server: the unified diff `patch` and its counts.
+ */
+export const vPostDiff = v.object({
+  provider: v.literal("github"),
+  owner: v.string(),
+  repo: v.string(),
+  baseSha: v.union(v.string(), v.null()),
+  headSha: v.string(),
+  path: v.string(),
+  patch: v.string(),
+  additions: v.number(),
+  deletions: v.number(),
+  license: v.union(v.string(), v.null()),
+});
+export type PostDiff = Infer<typeof vPostDiff>;
+
+/**
  * A forked snippet's origin, credited to its author: one source of a post,
  * or a snippet in someone's public collection.
  */
@@ -219,6 +237,8 @@ export default defineSchema({
     /** Set when the author edited the text (within `EDIT_WINDOW_MS`); `edits` keeps the earlier texts, oldest first. */
     editedAt: v.optional(v.number()),
     edits: v.optional(v.array(v.object({ body: v.string(), at: v.number() }))),
+    /** A diff post's change. */
+    diff: v.optional(vPostDiff),
     /** A poll: its options' vote counts are kept by the `pollVotes` trigger; `closed` is set at `closesAt`. */
     poll: v.optional(
       v.object({

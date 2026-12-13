@@ -92,6 +92,16 @@ small, pinned code excerpts that posts quote.
   `lib/source.ts`), and saving the code to a library keeps only the
   repository's lines. Line comments and reader markers use the original
   lines.
+- **Diff posts:** `posts.diff` holds one file of a commit or comparison:
+  owner, repo, `baseSha` (null for a commit), `headSha`, `path`, the
+  `patch` and `+/−` counts. The compose page pins a pasted commit or compare
+  link to full SHAs (`getChange` in `lib/github.ts`) and lists its files.
+  Publishing sends only the coordinates; `fetchDiff` (`convex/quote.ts`)
+  fetches the compare or commit API again (`fetchChangedFile` in
+  `convex/github.ts`), refuses private repositories, a file without a patch
+  and a patch over 300 lines, and spends the same fetch limit as code. The
+  post's repository tags and `repoKey` come from the change; search indexes
+  its path. A removed post's view drops the diff.
 - `drafts`: Write's drafts on the server (`by_user ["userId", "updatedAt"]`),
   at most 20 per person; saving a new one past that deletes the oldest.
   Write saves the open draft a second after typing stops (`drafts.save`,

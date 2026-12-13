@@ -165,6 +165,13 @@ after a deploy that touches it.
       code field; editing it shows the diff above. The published post shows
       "Suggested" and the diff; saving its code to the library saves the
       original lines.
+- [ ] Paste a commit link in Write's link field: a change with several
+      files lists them; choosing one shows the diff card under the text.
+      The published post shows the same diff, `+n −m`, and links to the
+      reader and to GitHub. A compare link (`main...feature`) works too, and
+      the post keeps showing the same change after the branch moves.
+- [ ] A commit in a private repository, a binary file, and a file with more
+      than 300 diff lines are refused with a message.
 - [ ] A pasted GitHub file link (with `#L10-L20`) opens the reader at
       those lines; a repository link opens its page.
 

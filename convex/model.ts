@@ -4,6 +4,7 @@ import { MAX_POLL_OPTION_CHARS, MAX_POLL_OPTIONS, MIN_POLL_OPTIONS, POLL_DURATIO
 import {
   vAnchor,
   vAnchorCount,
+  vPostDiff,
   vPostSource,
   vReactionCounts,
   vReactionKind,
@@ -30,6 +31,16 @@ export const vSourceRef = v.object({
   proposed: v.optional(v.string()),
 });
 export type SourceRef = Infer<typeof vSourceRef>;
+
+/** A change as Write sends it: coordinates only, at full SHAs. The server fetches the patch. */
+export const vDiffRef = v.object({
+  owner: v.string(),
+  repo: v.string(),
+  baseSha: v.union(v.string(), v.null()),
+  headSha: v.string(),
+  path: v.string(),
+});
+export type DiffRef = Infer<typeof vDiffRef>;
 
 export const vPublicUser = v.object({
   _id: v.id("users"),
@@ -118,6 +129,8 @@ export const vPostView = v.object({
   pinned: v.boolean(),
   /** When the text was last edited, if it was. */
   editedAt: v.union(v.number(), v.null()),
+  /** A diff post's change. */
+  diff: v.union(vPostDiff, v.null()),
   /** A poll's options; each count is null until the viewer has voted, the poll has closed, or for its author. */
   poll: v.union(
     v.object({

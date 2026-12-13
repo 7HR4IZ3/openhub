@@ -467,11 +467,18 @@ export function composeSearch(target: {
   parts: SourceParam[][];
   replyTo?: string | null;
   quote?: string | null;
+  /** A diff post's change (`formatChangeParam`) and file. */
+  change?: string | null;
+  file?: string | null;
 }): string {
   const q = new URLSearchParams();
   target.parts.forEach((sources, i) => {
     for (const s of sources) q.append(partParam(i), formatSourceParam(s));
   });
+  if (target.change && target.file) {
+    q.set("change", target.change);
+    q.set("file", target.file);
+  }
   if (target.replyTo) q.set("replyTo", target.replyTo);
   if (target.quote) q.set("quote", target.quote);
   return q.toString();
@@ -685,4 +692,74 @@ export function diffLines(a: string, b: string): DiffLine[] {
 /** A proposal as stored: Unix line endings, no trailing newline. */
 export function normalizeProposal(code: string): string {
   return code.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+}
+
+/*
+ * Diff posts: one file's change in a commit, or between two commits,
+ * fetched from GitHub by the server at full SHAs.
+ */
+export const MAX_DIFF_LINES = 300;
+
+export type ChangeLink = { owner: string; repo: string; base: string | null; head: string };
+
+/**
+ * Parses a GitHub commit link (`/o/r/commit/<sha>`) or compare link
+ * (`/o/r/compare/<base>...<head>`). Refs are resolved to SHAs later.
+ */
+export function parseGitHubChangeUrl(input: string): ChangeLink | null {
+  let url: URL;
+  try {
+    url = new URL(input.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || (url.hostname !== "github.com" && url.hostname !== "www.github.com")) return null;
+  const [owner, repo, kind, ...rest] = url.pathname.split("/").filter(Boolean);
+  if (!owner || !repo || !isValidRepoPart(owner) || !isValidRepoPart(repo)) return null;
+  const spec = decodeURIComponent(rest.join("/"));
+  if (kind === "commit" && /^[0-9a-f]{7,40}$/i.test(spec)) return { owner, repo, base: null, head: spec };
+  if (kind === "compare") {
+    const m = spec.match(/^(\S+?)\.{2,3}(\S+)$/);
+    if (m) return { owner, repo, base: m[1]!, head: m[2]! };
+  }
+  return null;
+}
+
+/** Write's `change` parameter: `owner/repo/head` or `owner/repo/base...head`, at full SHAs. */
+export function formatChangeParam(c: ChangeLink): string {
+  return `${c.owner}/${c.repo}/${c.base ? `${c.base}...` : ""}${c.head}`;
+}
+
+export function parseChangeParam(value: string): (ChangeLink & { base: string | null; head: string }) | null {
+  const m = value.match(/^([^/]+)\/([^/]+)\/(?:([0-9a-f]{40})\.\.\.)?([0-9a-f]{40})$/i);
+  if (!m || !isValidRepoPart(m[1]!) || !isValidRepoPart(m[2]!)) return null;
+  return { owner: m[1]!, repo: m[2]!, base: m[3]?.toLowerCase() ?? null, head: m[4]!.toLowerCase() };
+}
+
+export type PatchLine =
+  | { kind: "hunk"; text: string }
+  | { kind: "add" | "del" | "same"; text: string; oldLine: number | null; newLine: number | null };
+
+/** Splits a unified diff patch into lines with their old and new numbers. */
+export function parsePatch(patch: string): PatchLine[] {
+  const out: PatchLine[] = [];
+  let oldLine = 0;
+  let newLine = 0;
+  for (const line of patch.split("\n")) {
+    const hunk = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    if (hunk) {
+      oldLine = Number(hunk[1]);
+      newLine = Number(hunk[2]);
+      out.push({ kind: "hunk", text: line });
+    } else if (line.startsWith("+")) {
+      out.push({ kind: "add", text: line.slice(1), oldLine: null, newLine: newLine++ });
+    } else if (line.startsWith("-")) {
+      out.push({ kind: "del", text: line.slice(1), oldLine: oldLine++, newLine: null });
+    } else if (line.startsWith("\\")) {
+      continue; // "\ No newline at end of file"
+    } else {
+      out.push({ kind: "same", text: line.slice(1), oldLine: oldLine++, newLine: newLine++ });
+    }
+  }
+  return out;
 }
