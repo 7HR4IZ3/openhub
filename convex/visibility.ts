@@ -204,6 +204,8 @@ async function buildView(
     rootId: post.rootId ?? null,
     replyToLogin,
     ...postCounts(post),
+    question: post.kind === "question",
+    acceptedReplyId: post.acceptedReplyId ?? null,
     threadIndex: post.threadIndex ?? null,
     threadCount: post.threadCount ?? 0,
     anchor: removed ? null : (post.anchor ?? null),

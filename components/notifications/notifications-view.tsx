@@ -1,7 +1,7 @@
 "use client";
 
 import { PersonIcon } from "@radix-ui/react-icons";
-import { HeartIcon, QuoteIcon, ReplyIcon, RepostIcon } from "@/components/ui/action-icons";
+import { AnsweredIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon } from "@/components/ui/action-icons";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -88,6 +88,7 @@ const VERB: Record<Row["kind"], string> = {
   quote: "quoted your post",
   follow: "followed you",
   mention: "mentioned you",
+  answer: "accepted your answer",
 };
 
 function who(n: Row) {
@@ -125,6 +126,8 @@ function KindIcon({ kind }: { kind: Row["kind"] }) {
       return <PersonIcon className={`${cls} text-accent`} />;
     case "mention":
       return <span className="font-mono text-[20px] leading-none font-semibold text-accent">@</span>;
+    case "answer":
+      return <AnsweredIcon active className={`${cls} text-accent`} />;
   }
 }
 

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import type { PostView } from "@/convex/model";
 import type { ReactionCounts, ReactionKind } from "@/convex/schema";
 import {
@@ -24,6 +25,8 @@ import {
   RepostIcon,
   ShareIcon,
   ThreadIcon,
+  AnsweredIcon,
+  QuestionIcon,
 } from "@/components/ui/action-icons";
 import { readerTreeUrl } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
@@ -47,14 +50,19 @@ export type PostVariant = "feed" | "detail" | "ancestor" | "reply";
 /** Why a post is in the Following feed, when it isn't from someone you follow. */
 export type FeedContext = { kind: "repo"; repo: string } | { kind: "repost"; login: string };
 
+/** A reply to the viewer's own question: it can be accepted as the answer. */
+export type AnswerFor = { questionId: Id<"posts">; accepted: boolean };
+
 export function PostCard({
   post,
   variant = "feed",
   context = null,
+  answerFor = null,
 }: {
   post: PostView;
   variant?: PostVariant;
   context?: FeedContext | null;
+  answerFor?: AnswerFor | null;
 }) {
   const router = useRouter();
   const { isAuthenticated } = useConvexAuth();
@@ -114,7 +122,20 @@ export function PostCard({
             >
               <time dateTime={new Date(post.createdAt).toISOString()}>{timeAgo(post.createdAt)}</time>
             </Link>
-            {isAuthenticated && <PostMenu post={post} detail={detail} />}
+            {post.question && (
+              <span
+                className={cn("shrink-0", post.acceptedReplyId ? "text-accent" : "text-ink-3")}
+                title={post.acceptedReplyId ? "Answered question" : "Question"}
+              >
+                {post.acceptedReplyId ? (
+                  <AnsweredIcon active className="size-4" />
+                ) : (
+                  <QuestionIcon className="size-4" />
+                )}
+                <span className="sr-only">{post.acceptedReplyId ? "Answered question" : "Question"}</span>
+              </span>
+            )}
+            {isAuthenticated && <PostMenu post={post} detail={detail} answerFor={answerFor} />}
           </header>
 
           {post.held && (
@@ -437,8 +458,9 @@ export const MENU_ITEM =
   "flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-sunken";
 
 /** Your post: Delete. Someone else's: mute or block its author, or mute its repository. */
-function PostMenu({ post, detail }: { post: PostView; detail: boolean }) {
+function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean; answerFor: AnswerFor | null }) {
   const remove = useMutation(api.posts.remove);
+  const accept = useMutation(api.posts.acceptAnswer);
   const muteUser = useMutation(api.privacy.muteUser);
   const muteRepo = useMutation(api.privacy.muteRepo);
   const block = useMutation(api.privacy.block);
@@ -468,6 +490,16 @@ function PostMenu({ post, detail }: { post: PostView; detail: boolean }) {
               toDialog.current = false;
             }}
           >
+            {answerFor && !post.viewerIsAuthor && (
+              <Menu.Item
+                onSelect={() =>
+                  void accept({ postId: answerFor.questionId, replyId: answerFor.accepted ? null : post._id })
+                }
+                className={MENU_ITEM}
+              >
+                <AnsweredIcon className="size-[15px]" /> {answerFor.accepted ? "Undo accept" : "Accept answer"}
+              </Menu.Item>
+            )}
             {post.viewerIsAuthor ? (
               <Menu.Item
                 onSelect={async () => {

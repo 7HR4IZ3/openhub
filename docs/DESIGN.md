@@ -153,6 +153,14 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   @login, the text) with Reply and ×. `#c-<source>-<start>-<end>` opens it
   from a link. A line comment shows the lines it is about above its text,
   up to four, in a small bordered block that links to them on the post.
+- **Questions:** Write's first part has an outline "?" toggle beside the
+  add-code icon; on, it turns accent with the heavier stroke and the
+  placeholder asks "What do you want to know?". A question shows a small
+  "?" after its time, which becomes an accent check once answered. The
+  asker sees Accept answer (or Undo accept) in each direct reply's "…"
+  menu. The accepted answer is pinned above the other replies on a faint
+  accent wash, under an accent "Accepted answer" line with the check. A
+  repository's Discussion has Posts and Questions tabs.
 - **Threads in feeds and on the post page:** a feed card of a thread's
   first post has an accent "Show this thread" link with the thread icon
   under its content. The first post's page shows the continuations right

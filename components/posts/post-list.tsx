@@ -10,6 +10,7 @@ import { PostCard, type FeedContext } from "./post-card";
 type Source =
   | { kind: "feed" }
   | { kind: "repo"; owner: string; repo: string }
+  | { kind: "questions"; owner: string; repo: string }
   | { kind: "author"; authorId: Id<"users"> }
   | { kind: "bookmarks" }
   | { kind: "following" }
@@ -30,6 +31,11 @@ function usePosts(source: Source) {
     source.kind === "repo"
       ? { owner: source.owner, repo: source.repo }
       : "skip",
+    { initialNumItems: PAGE },
+  );
+  const questions = usePaginatedQuery(
+    api.posts.questionsByRepo,
+    source.kind === "questions" ? { owner: source.owner, repo: source.repo } : "skip",
     { initialNumItems: PAGE },
   );
   const author = usePaginatedQuery(
@@ -70,7 +76,7 @@ function usePosts(source: Source) {
       })),
     };
   }
-  const list = { feed, repo, author, bookmarks, quotes }[source.kind];
+  const list = { feed, repo, questions, author, bookmarks, quotes }[source.kind];
   return {
     ...list,
     results: list.results.map((post): Entry => ({ post, context: null })),

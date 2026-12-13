@@ -90,6 +90,9 @@ export const vPostView = v.object({
   threadIndex: v.union(v.number(), v.null()),
   /** On a top-level post: how many continuations follow it. */
   threadCount: v.number(),
+  /** A question, and the reply accepted as its answer. */
+  question: v.boolean(),
+  acceptedReplyId: v.union(v.id("posts"), v.null()),
   /** On a line comment: the lines of the parent's code it is about. */
   anchor: v.union(vAnchor, v.null()),
   /** Those lines, cut from the parent's stored code, to show above the reply. */

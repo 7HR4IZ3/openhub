@@ -60,6 +60,8 @@ export const vNotificationKind = v.union(
   v.literal("quote"),
   v.literal("follow"),
   v.literal("mention"),
+  /** Your reply was accepted as the answer to a question. */
+  v.literal("answer"),
 );
 export type NotificationKind = Infer<typeof vNotificationKind>;
 
@@ -172,6 +174,10 @@ export default defineSchema({
      */
     threadIndex: v.optional(v.number()),
     threadCount: v.optional(v.number()),
+    /** A top-level post asking a question; absent for an ordinary post. */
+    kind: v.optional(v.literal("question")),
+    /** On a question: the reply its author accepted as the answer. */
+    acceptedReplyId: v.optional(v.union(v.id("posts"), v.null())),
     /** On a reply: the lines of its parent's code it is about. */
     anchor: v.optional(v.union(vAnchor, v.null())),
     /** On a post with code: how many replies are about each range, at most 50 ranges. */
@@ -191,6 +197,7 @@ export default defineSchema({
     .index("by_root", ["rootId"])
     .index("by_quote_of", ["quoteOfId"])
     .index("by_root_thread", ["rootId", "threadIndex"])
+    .index("by_repo_post_kind", ["repoKey", "kind"])
     .index("by_anchor", ["replyToId", "anchor.sourceIndex", "anchor.startLine", "anchor.endLine"]),
 
   /** One reaction per person per post. */

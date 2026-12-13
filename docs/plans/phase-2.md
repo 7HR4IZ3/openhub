@@ -188,7 +188,7 @@ each one replying to the previous part.
 - `repliesAt` hides blocked authors;
 - the selection works with touch at 390px.
 
-### 2.4 Questions and accepted answers (F24) — M
+### 2.4 Questions and accepted answers (F24) — M (done)
 
 - **Fields:**
   - `posts.kind` (`"question"`; absent means an ordinary post), on top-level
@@ -201,7 +201,7 @@ each one replying to the previous part.
 - **Accept:** `posts.acceptAnswer({ postId, replyId | null })`.
   - Only the question's author can call it.
   - The reply must be a direct reply to the question, visible and not
-    removed, and can't be one of the author's own thread parts.
+    removed, and by someone else.
   - Passing `null` takes the acceptance back. Accepting a different reply
     replaces it.
   - The replies trigger clears `acceptedReplyId` if the accepted reply is

@@ -8,7 +8,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { QuotedPost as QuotedPostView } from "@/convex/model";
 import { useViewer } from "@/components/shell/account";
-import { AddCodeIcon } from "@/components/ui/action-icons";
+import { AddCodeIcon, QuestionIcon } from "@/components/ui/action-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { composeSearch, MAX_COMPOSE_PARTS, MAX_POST_SOURCES, type SourceParam } from "@/lib/source";
@@ -48,6 +48,7 @@ export function WriteForm({
 
   const [bodies, setBodies] = useState<string[]>(() => Array.from({ length: Math.max(parts.length, 1) }, () => ""));
   const [adding, setAdding] = useState<number | null>(null);
+  const [question, setQuestion] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -125,13 +126,17 @@ export function WriteForm({
     try {
       let postId: Id<"posts">;
       if (thread) {
-        postId = await publishThread({ parts: bodies.map((body, i) => ({ body, sources: refs[i]! })), quoteOfId });
+        postId = await publishThread({
+          parts: bodies.map((body, i) => ({ body, sources: refs[i]! })),
+          quoteOfId,
+          question,
+        });
       } else if (refs[0]!.length > 0) {
-        postId = await publish({ body: bodies[0]!, sources: refs[0]!, replyToId, quoteOfId });
+        postId = await publish({ body: bodies[0]!, sources: refs[0]!, replyToId, quoteOfId, question: !replyToId && question });
       } else if (replyToId) {
         postId = await reply({ postId: replyToId, body: bodies[0]! });
       } else {
-        postId = await createText({ body: bodies[0]!, quoteOfId });
+        postId = await createText({ body: bodies[0]!, quoteOfId, question });
       }
       clearDraft();
       router.push(`/posts/${postId}`);
@@ -167,6 +172,7 @@ export function WriteForm({
             }
             onRemoveSource={(j) => removeSource(i, j)}
             onRemove={i > 0 ? () => removePart(i) : undefined}
+            question={i === 0 && !replyToId ? { on: question, toggle: () => setQuestion((q) => !q) } : null}
             attachment={i === 0 && quoted ? <QuotedPost quoted={quoted} /> : null}
           />
         ))}
@@ -223,7 +229,10 @@ function Part({
   onRemoveSource,
   onRemove,
   attachment,
+  question,
 }: {
+  /** The first part of a new post can be asked as a question. */
+  question: { on: boolean; toggle: () => void } | null;
   index: number;
   count: number;
   body: string;
@@ -293,6 +302,8 @@ function Part({
             placeholder={
               index > 0
                 ? "Add another post"
+                : question?.on
+                  ? "What do you want to know?"
                 : sources.length > 0
                   ? "What's interesting about this code?"
                   : attachment
@@ -329,6 +340,22 @@ function Part({
               )}
             >
               <AddCodeIcon active={adding} className="size-[19px]" />
+            </button>
+          )}
+          {question && (
+            <button
+              type="button"
+              onClick={question.toggle}
+              aria-pressed={question.on}
+              aria-label="Ask as a question"
+              title={question.on ? "Asking a question" : "Ask as a question"}
+              className={cn(
+                "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
+                !canAddCode && "-ml-1.5",
+                question.on && "text-accent",
+              )}
+            >
+              <QuestionIcon active={question.on} className="size-[19px]" />
             </button>
           )}
           <span className="ml-auto">

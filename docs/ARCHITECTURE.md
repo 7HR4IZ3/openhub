@@ -74,6 +74,12 @@ small, pinned code excerpts that posts quote.
     comments through `by_anchor`. A reply's view carries `anchorExcerpt`,
     the lines cut from the parent's stored code, so showing them needs no
     fetch.
+  - **Questions:** `kind: "question"` on a top-level post (the first part
+    of a thread). `posts.acceptAnswer` lets the asker accept a direct reply
+    by someone else that they can see, replace it, or take it back
+    (`acceptedReplyId`); the reply's author gets one `answer` notification
+    per reply. The posts trigger clears `acceptedReplyId` when that reply is
+    deleted or removed. `posts.questionsByRepo` reads `by_repo_post_kind`.
 - `reactions`: one per person per post, with a `kind` (`like`, `til`, `bug`,
   `clean`, `wow`).
 - `follows`: `followerId`, `followeeId` (`by_follower`, `by_followee`,

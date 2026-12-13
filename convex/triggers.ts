@@ -94,6 +94,8 @@ triggers.register("posts", async (ctx, change) => {
     if (!change.newDoc.heldAt) await publish(ctx, change.id, change.newDoc);
   } else if (change.operation === "update") {
     if (change.oldDoc.heldAt && !change.newDoc.heldAt) await publish(ctx, change.id, change.newDoc);
+    // A deleted or removed answer is no longer accepted.
+    if (!change.oldDoc.removedAt && change.newDoc.removedAt) await unaccept(ctx, change.newDoc, change.id);
   } else if (change.operation === "delete") {
     const post = change.oldDoc;
     // A held post was never counted: there is nothing to undo.
@@ -104,11 +106,19 @@ triggers.register("posts", async (ctx, change) => {
       if (parent?.removedReason === "author" && parent.replyCount === 0) await ctx.db.delete(parent._id);
     }
     if (post.quoteOfId && !post.heldAt) await bump(ctx, post.quoteOfId, "quoteCount", -1);
+    await unaccept(ctx, post, change.id);
     // Only the last continuation can be deleted outright (earlier ones have a reply), so numbers stay 1…n.
     if (post.threadIndex && post.rootId) await bump(ctx, post.rootId, "threadCount", -1);
     await ctx.scheduler.runAfter(0, internal.posts.deleteChildren, { postId: change.id });
   }
 });
+
+/** Clears a question's accepted answer when that answer goes away. */
+async function unaccept(ctx: TriggerCtx, reply: Doc<"posts">, replyId: Id<"posts">) {
+  if (!reply.replyToId) return;
+  const question = await ctx.db.get(reply.replyToId);
+  if (question?.acceptedReplyId === replyId) await ctx.innerDb.patch(question._id, { acceptedReplyId: null });
+}
 
 /** Notifies people mentioned in a new post, except whoever the reply or quote notification already reached. */
 async function notifyMentions(

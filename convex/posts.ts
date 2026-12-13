@@ -5,7 +5,8 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, query, type MutationCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./functions";
-import { requireUser, requireWriter, requireWriterById } from "./guards";
+import { assertActive, requireUser, requireWriter, requireWriterById } from "./guards";
+import { notify } from "./notify";
 import { enforceLimit, isNewAccount } from "./limits";
 import { fetchSources } from "./quote";
 import { insertReport } from "./reports";
@@ -59,6 +60,21 @@ export const byRepo = query({
     const page = await ctx.db
       .query("posts")
       .withIndex("by_repo_kind", (q) => q.eq("repoKey", repoKey(owner, repo)).lte("isReply", false))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, LIST) };
+  },
+});
+
+/** A repository's questions, newest first. */
+export const questionsByRepo = query({
+  args: { owner: v.string(), repo: v.string(), paginationOpts: paginationOptsValidator },
+  returns: vPage,
+  handler: async (ctx, { owner, repo, paginationOpts }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const page = await ctx.db
+      .query("posts")
+      .withIndex("by_repo_post_kind", (q) => q.eq("repoKey", repoKey(owner, repo)).eq("kind", "question"))
       .order("desc")
       .paginate(paginationOpts);
     return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, LIST) };
@@ -170,6 +186,8 @@ type NewPost = {
   replyToId: Id<"posts"> | null;
   /** On a reply: the lines of the parent's code it is about. */
   anchor?: Anchor | null;
+  /** Publish a top-level post as a question. */
+  question?: boolean;
   /** Set to publish a quote post. */
   quoteOfId: Id<"posts"> | null;
 };
@@ -230,6 +248,7 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
   } else if (input.anchor) {
     throw new ConvexError("Only a reply can be about specific lines.");
   }
+  if (input.question && input.replyToId) throw new ConvexError("A reply can't be a question.");
   if (input.quoteOfId) {
     if (input.replyToId) throw new ConvexError("A reply can't quote another post.");
     const quoted = await ctx.db.get(input.quoteOfId);
@@ -261,6 +280,7 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     heldAt: held ? Date.now() : null,
     ...(threadIndex === null ? {} : { threadIndex }),
     ...(input.anchor ? { anchor: input.anchor } : {}),
+    ...(input.question ? { kind: "question" as const } : {}),
   });
   if (held) {
     await insertReport(ctx, {
@@ -273,12 +293,15 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
   return postId;
 }
 
+/** Optional so pages loaded before questions existed can still post. */
+const vQuestionArg = v.optional(v.boolean());
+
 export const createText = mutation({
-  args: { body: v.string(), quoteOfId: vQuoteOfArg },
+  args: { body: v.string(), quoteOfId: vQuoteOfArg, question: vQuestionArg },
   returns: v.id("posts"),
-  handler: async (ctx, { body, quoteOfId = null }) => {
+  handler: async (ctx, { body, quoteOfId = null, question = false }) => {
     const author = await requireWriter(ctx, "post");
-    return await insertPost(ctx, author, { body, sources: [], replyToId: null, quoteOfId });
+    return await insertPost(ctx, author, { body, sources: [], replyToId: null, quoteOfId, question });
   },
 });
 
@@ -320,11 +343,12 @@ export const insertSourcePost = internalMutation({
     sources: v.array(vPostSource),
     replyToId: v.union(v.id("posts"), v.null()),
     quoteOfId: v.union(v.id("posts"), v.null()),
+    question: vQuestionArg,
   },
   returns: v.id("posts"),
-  handler: async (ctx, { authorId, body, sources, replyToId, quoteOfId }) => {
+  handler: async (ctx, { authorId, body, sources, replyToId, quoteOfId, question = false }) => {
     const author = await requireWriterById(ctx, authorId);
-    return await insertPost(ctx, author, { body, sources, replyToId, quoteOfId });
+    return await insertPost(ctx, author, { body, sources, replyToId, quoteOfId, question });
   },
 });
 
@@ -358,6 +382,7 @@ export const publish = action({
     sources: v.array(vSourceRef),
     replyToId: v.union(v.id("posts"), v.null()),
     quoteOfId: v.union(v.id("posts"), v.null()),
+    question: vQuestionArg,
   },
   returns: v.id("posts"),
   handler: async (ctx, args): Promise<Id<"posts">> => {
@@ -372,6 +397,7 @@ export const publish = action({
       body: args.body,
       replyToId: args.replyToId,
       quoteOfId: args.quoteOfId,
+      question: args.question ?? false,
       sources,
     });
   },
@@ -382,9 +408,10 @@ export const insertThread = internalMutation({
     authorId: v.id("users"),
     parts: v.array(v.object({ body: v.string(), sources: v.array(vPostSource) })),
     quoteOfId: v.union(v.id("posts"), v.null()),
+    question: vQuestionArg,
   },
   returns: v.id("posts"),
-  handler: async (ctx, { authorId, parts, quoteOfId }) => {
+  handler: async (ctx, { authorId, parts, quoteOfId, question = false }) => {
     const author = await requireWriterById(ctx, authorId);
     let rootId: Id<"posts"> | null = null;
     let previous: Id<"posts"> | null = null;
@@ -395,6 +422,7 @@ export const insertThread = internalMutation({
         sources: part.sources,
         replyToId: previous,
         quoteOfId: i === 0 ? quoteOfId : null,
+        question: i === 0 && question,
       });
       rootId ??= id;
       previous = id;
@@ -413,9 +441,11 @@ export const publishThread = action({
   args: {
     parts: v.array(v.object({ body: v.string(), sources: v.array(vSourceRef) })),
     quoteOfId: v.union(v.id("posts"), v.null()),
+    /** The first part asks a question. */
+    question: vQuestionArg,
   },
   returns: v.id("posts"),
-  handler: async (ctx, { parts, quoteOfId }): Promise<Id<"posts">> => {
+  handler: async (ctx, { parts, quoteOfId, question = false }): Promise<Id<"posts">> => {
     const userId = await ctx.runQuery(internal.users.currentUserId, {});
     if (userId === null) throw new ConvexError("Sign in to post.");
     if (parts.length === 0) throw new ConvexError("A thread needs at least one post.");
@@ -439,7 +469,12 @@ export const publishThread = action({
       checkPostCode(sources, `Part ${i + 1}`);
       return { body: part.body, sources };
     });
-    return await ctx.runMutation(internal.posts.insertThread, { authorId: userId, parts: withCode, quoteOfId });
+    return await ctx.runMutation(internal.posts.insertThread, {
+      authorId: userId,
+      parts: withCode,
+      quoteOfId,
+      question,
+    });
   },
 });
 
@@ -473,6 +508,46 @@ export const publishWithSource = action({
       quoteOfId: args.quoteOfId ?? null,
       sources: [source!],
     });
+  },
+});
+
+/**
+ * Accepts a reply as the answer to your question, or (with `replyId: null`)
+ * takes the acceptance back. Accepting another reply replaces it. The
+ * reply's author is told once.
+ */
+export const acceptAnswer = mutation({
+  args: { postId: v.id("posts"), replyId: v.union(v.id("posts"), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, { postId, replyId }) => {
+    const user = await requireUser(ctx, "accept an answer");
+    const question = await ctx.db.get(postId);
+    if (question === null || question.removedAt || question.kind !== "question") {
+      throw new ConvexError("That isn't a question.");
+    }
+    if (question.authorId !== user._id) throw new ConvexError("Only the person who asked can accept an answer.");
+    if (replyId === null) {
+      // Taking an acceptance back is allowed even while suspended.
+      await ctx.db.patch(postId, { acceptedReplyId: null });
+      return null;
+    }
+    assertActive(user);
+    const reply = await ctx.db.get(replyId);
+    if (reply === null || reply.replyToId !== postId || reply.removedAt || reply.heldAt) {
+      throw new ConvexError("That reply isn't available.");
+    }
+    if (reply.authorId === user._id) throw new ConvexError("You can't accept your own reply.");
+    if (!(await canSee(ctx, user._id, reply))) throw new ConvexError("That reply isn't available.");
+    if (question.acceptedReplyId === replyId) return null;
+    await ctx.db.patch(postId, { acceptedReplyId: replyId });
+    // One notification per reply, however often it is accepted again.
+    const groupKey = `answer:${replyId}`;
+    const sent = await ctx.db
+      .query("notifications")
+      .withIndex("by_user_group", (q) => q.eq("userId", reply.authorId).eq("groupKey", groupKey))
+      .first();
+    if (sent === null) await notify(ctx, { userId: reply.authorId, actorId: user._id, kind: "answer", postId: replyId });
+    return null;
   },
 });
 

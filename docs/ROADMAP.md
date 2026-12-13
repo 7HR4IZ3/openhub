@@ -58,7 +58,7 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 - [x] **F11 Threads.** Chain your own posts into a walkthrough, each with its own snippet.
 - [ ] **F20 Bookmark folders.** Organise bookmarks into named folders.
 - [x] **F22 Line comments on posts.** Reply about specific lines of a post's snippet.
-- [ ] **F24 "Answered" for questions.** Mark a question post and accept the reply that answered it.
+- [x] **F24 "Answered" for questions.** Mark a question post and accept the reply that answered it.
 - [ ] **F26 Save snippets.** Save a selection from the reader to your library without posting.
 - [ ] **F27 Snippet collections.** Public or private collections with their own pages.
 - [ ] **F28 Notes on snippets.** A private Markdown note on each saved snippet.
