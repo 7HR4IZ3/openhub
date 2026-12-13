@@ -1,11 +1,17 @@
 "use client";
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { CircleBackslashIcon, DotsHorizontalIcon, SpeakerOffIcon, TrashIcon } from "@radix-ui/react-icons";
+import {
+  CircleBackslashIcon,
+  DotsHorizontalIcon,
+  ExclamationTriangleIcon,
+  SpeakerOffIcon,
+  TrashIcon,
+} from "@radix-ui/react-icons";
 import { useConvexAuth, useMutation } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { PostView } from "@/convex/model";
 import type { ReactionCounts, ReactionKind } from "@/convex/schema";
@@ -21,6 +27,7 @@ import {
 import { readerTreeUrl } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
+import { ReportDialog } from "@/components/moderation/report-dialog";
 import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
 import { ACTION_BUTTON, ACTION_ICON, REACTIONS, ReactionButtons } from "./reactions";
@@ -68,7 +75,8 @@ export function PostCard({
         if (detail) return;
         // Navigate when the card itself is clicked, not a link, button or a text selection.
         const target = e.target as HTMLElement;
-        if (target.closest("a,button,[role=menu],figure,[data-quoted]") || window.getSelection()?.toString()) return;
+        if (target.closest("a,button,dialog,[role=menu],figure,[data-quoted]") || window.getSelection()?.toString())
+          return;
         router.push(href);
       }}
     >
@@ -106,6 +114,12 @@ export function PostCard({
             </Link>
             {isAuthenticated && <PostMenu post={post} detail={detail} />}
           </header>
+
+          {post.held && (
+            <p className="mt-1 rounded-md bg-sunken px-2.5 py-1.5 text-[13px] text-ink-2">
+              Held for review. Only you can see this until a moderator approves it.
+            </p>
+          )}
 
           {post.isReply && (variant === "feed" || detail) && (
             <p className="mt-0.5 text-[14px] text-ink-3">
@@ -288,7 +302,11 @@ function RepostButton({
   const reposted = pending ?? post.viewerReposted;
   const count = Math.max(0, post.repostCount + (reposted ? 1 : 0) - (post.viewerReposted ? 1 : 0));
   const label = `${reposted ? "Reposted" : "Repost"}${count > 0 ? `, ${count}` : ""}`;
-  const className = cn(ACTION_BUTTON, "hover:bg-accent-soft hover:text-accent data-[state=open]:text-accent", reposted && "text-accent");
+  const className = cn(
+    ACTION_BUTTON,
+    "hover:bg-accent-soft hover:text-accent data-[state=open]:text-accent",
+    reposted && "text-accent",
+  );
   const content = (
     <>
       <RepostIcon active={reposted} className={ACTION_ICON} />
@@ -359,9 +377,7 @@ function Tombstone({ post, threaded }: { post: PostView; threaded: boolean }) {
           <div className="size-10 rounded-full border border-dashed border-line-strong" aria-hidden />
           {threaded && <ThreadLine />}
         </div>
-        <p className="min-w-0 flex-1 self-center rounded-md bg-sunken px-3 py-2.5 text-[14px] text-ink-2">
-          {text}
-        </p>
+        <p className="min-w-0 flex-1 self-center rounded-md bg-sunken px-3 py-2.5 text-[14px] text-ink-2">{text}</p>
       </div>
     </article>
   );
@@ -407,62 +423,92 @@ function PostMenu({ post, detail }: { post: PostView; detail: boolean }) {
   const muteRepo = useMutation(api.privacy.muteRepo);
   const block = useMutation(api.privacy.block);
   const router = useRouter();
+  const [reporting, setReporting] = useState(false);
+  // Keeps the menu from taking focus back from the report dialog as it closes.
+  const toDialog = useRef(false);
   const author = post.author;
   const source = post.sources[0];
   if (!post.viewerIsAuthor && !author) return null;
   return (
-    <Menu.Root>
-      <Menu.Trigger
-        className="ml-auto rounded-full p-1.5 text-ink-3 hover:bg-sunken hover:text-ink"
-        aria-label="Post options"
-      >
-        <DotsHorizontalIcon />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Content align="end" sideOffset={4} className={MENU_CONTENT}>
-          {post.viewerIsAuthor ? (
-            <Menu.Item
-              onSelect={async () => {
-                if (!window.confirm("Delete this post? This can't be undone.")) return;
-                await remove({ postId: post._id });
-                if (detail && post.replyCount === 0) {
-                  router.push(post.replyToId ? `/posts/${post.replyToId}` : "/");
-                }
-              }}
-              className={cn(MENU_ITEM, "text-danger")}
-            >
-              <TrashIcon /> Delete post
-            </Menu.Item>
-          ) : (
-            author && (
-              <>
-                <Menu.Item onSelect={() => void muteUser({ userId: author._id, muted: true })} className={MENU_ITEM}>
-                  <SpeakerOffIcon /> Mute @{author.login}
-                </Menu.Item>
-                {source && (
-                  <Menu.Item
-                    onSelect={() => void muteRepo({ owner: source.owner, repo: source.repo, muted: true })}
-                    className={MENU_ITEM}
-                  >
-                    <SpeakerOffIcon /> Mute {source.owner}/{source.repo}
+    <>
+      <Menu.Root>
+        <Menu.Trigger
+          className="ml-auto rounded-full p-1.5 text-ink-3 hover:bg-sunken hover:text-ink"
+          aria-label="Post options"
+        >
+          <DotsHorizontalIcon />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Content
+            align="end"
+            sideOffset={4}
+            className={MENU_CONTENT}
+            onCloseAutoFocus={(e) => {
+              if (toDialog.current) e.preventDefault();
+              toDialog.current = false;
+            }}
+          >
+            {post.viewerIsAuthor ? (
+              <Menu.Item
+                onSelect={async () => {
+                  if (!window.confirm("Delete this post? This can't be undone.")) return;
+                  await remove({ postId: post._id });
+                  if (detail && post.replyCount === 0) {
+                    router.push(post.replyToId ? `/posts/${post.replyToId}` : "/");
+                  }
+                }}
+                className={cn(MENU_ITEM, "text-danger")}
+              >
+                <TrashIcon /> Delete post
+              </Menu.Item>
+            ) : (
+              author && (
+                <>
+                  <Menu.Item onSelect={() => void muteUser({ userId: author._id, muted: true })} className={MENU_ITEM}>
+                    <SpeakerOffIcon /> Mute @{author.login}
                   </Menu.Item>
-                )}
-                <Menu.Item
-                  onSelect={async () => {
-                    if (!window.confirm(blockQuestion(author.login))) return;
-                    await block({ userId: author._id });
-                    if (detail) router.push("/");
-                  }}
-                  className={cn(MENU_ITEM, "text-danger")}
-                >
-                  <CircleBackslashIcon /> Block @{author.login}
-                </Menu.Item>
-              </>
-            )
-          )}
-        </Menu.Content>
-      </Menu.Portal>
-    </Menu.Root>
+                  {source && (
+                    <Menu.Item
+                      onSelect={() => void muteRepo({ owner: source.owner, repo: source.repo, muted: true })}
+                      className={MENU_ITEM}
+                    >
+                      <SpeakerOffIcon /> Mute {source.owner}/{source.repo}
+                    </Menu.Item>
+                  )}
+                  <Menu.Item
+                    onSelect={async () => {
+                      if (!window.confirm(blockQuestion(author.login))) return;
+                      await block({ userId: author._id });
+                      if (detail) router.push("/");
+                    }}
+                    className={cn(MENU_ITEM, "text-danger")}
+                  >
+                    <CircleBackslashIcon /> Block @{author.login}
+                  </Menu.Item>
+                  <Menu.Item
+                    onSelect={() => {
+                      toDialog.current = true;
+                      setReporting(true);
+                    }}
+                    className={cn(MENU_ITEM, "text-danger")}
+                  >
+                    <ExclamationTriangleIcon /> Report post
+                  </Menu.Item>
+                </>
+              )
+            )}
+          </Menu.Content>
+        </Menu.Portal>
+      </Menu.Root>
+      {!post.viewerIsAuthor && (
+        <ReportDialog
+          target={{ kind: "post", id: post._id }}
+          subject="this post"
+          open={reporting}
+          onClose={() => setReporting(false)}
+        />
+      )}
+    </>
   );
 }
 

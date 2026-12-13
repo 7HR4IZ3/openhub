@@ -264,3 +264,8 @@ export function matchesMutedWord(text: string, words: string[]): boolean {
     return new RegExp(`(?<![\\p{L}\\p{N}_])${pattern}(?![\\p{L}\\p{N}_])`, "iu").test(text);
   });
 }
+
+/** Links in post text: http(s) URLs, whether bare or in Markdown. */
+export function countLinks(text: string): number {
+  return text.match(/\bhttps?:\/\/[^\s<>()\[\]]+/gi)?.length ?? 0;
+}

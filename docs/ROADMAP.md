@@ -48,7 +48,7 @@ moderator roles. See
 - [x] **F23 Reactions.** Reactions replace likes: one reaction per person per post, from a small code-flavoured set (like, TIL, bug?, clean, mind-blown). Moved up from phase 5, because it changes the data model.
 - [x] **F21 Threaded replies.** Replies are posts: they can be reacted to and carry their own code (Write with `?replyTo=`).
 - [x] **F49 Notifications.** Reactions, replies, reposts, quotes, follows and mentions, grouped, live, with unread counts.
-- [ ] **F51 Reports and moderation.** Report posts and users, a moderation queue, spam limits for new accounts.
+- [x] **F51 Reports and moderation.** Report posts and users, a moderation queue, spam limits for new accounts.
 
 ### Phase 2: conversation and snippets
 

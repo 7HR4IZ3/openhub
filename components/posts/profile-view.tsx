@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkIcon, CalendarIcon, ExitIcon, GearIcon, GitHubLogoIcon } from "@radix-ui/react-icons";
+import { BookmarkIcon, CalendarIcon, ExitIcon, GearIcon, GitHubLogoIcon, LockClosedIcon } from "@radix-ui/react-icons";
 import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
@@ -89,6 +89,13 @@ export function ProfileView({ login }: { login: string }) {
                           <GearIcon />
                         </Link>
                       </Button>
+                      {viewer && viewer.role !== "user" && (
+                        <Button asChild variant="outline" size="sm" className="rounded-full md:hidden">
+                          <Link href="/admin/reports" aria-label="Moderation" title="Moderation">
+                            <LockClosedIcon />
+                          </Link>
+                        </Button>
+                      )}
                       <Button variant="outline" size="sm" className="rounded-full" onClick={signOut}>
                         <ExitIcon /> Sign out
                       </Button>

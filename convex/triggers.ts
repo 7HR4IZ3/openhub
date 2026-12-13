@@ -33,37 +33,48 @@ async function bump(ctx: TriggerCtx, postId: Id<"posts">, field: Counter, by: 1 
   return { ...post, [field]: next };
 }
 
+/**
+ * What happens when a post goes public: at once for most posts, and when a
+ * moderator approves it for a held one.
+ */
+async function publish(ctx: TriggerCtx, postId: Id<"posts">, post: Doc<"posts">) {
+  const parent = post.replyToId ? await bump(ctx, post.replyToId, "replyCount", 1) : null;
+  const quoted = post.quoteOfId ? await bump(ctx, post.quoteOfId, "quoteCount", 1) : null;
+  if (!ctx.quiet) {
+    if (parent) await notify(ctx, { userId: parent.authorId, actorId: post.authorId, kind: "reply", postId: parent._id });
+    if (quoted) await notify(ctx, { userId: quoted.authorId, actorId: post.authorId, kind: "quote", postId: quoted._id });
+    const notified = [parent?.authorId, quoted?.authorId].filter((id) => id !== undefined);
+    await notifyMentions(ctx, post.authorId, postId, post.body, notified);
+  }
+  if (post.isReply === false) {
+    // Your own post is in your Following feed at once; everyone else's copy comes from the fan-out job.
+    await addFeedItem(ctx, {
+      ownerId: post.authorId,
+      postId,
+      reason: "author",
+      actorId: post.authorId,
+      repoKey: null,
+      at: post._creationTime,
+    });
+    await fanoutPool.enqueueMutation(ctx, internal.fanout.fanOutPost, { postId });
+  }
+}
+
 triggers.register("posts", async (ctx, change) => {
   if (change.operation === "insert") {
-    const post = change.newDoc;
-    const parent = post.replyToId ? await bump(ctx, post.replyToId, "replyCount", 1) : null;
-    const quoted = post.quoteOfId ? await bump(ctx, post.quoteOfId, "quoteCount", 1) : null;
-    if (!ctx.quiet) {
-      if (parent) await notify(ctx, { userId: parent.authorId, actorId: post.authorId, kind: "reply", postId: parent._id });
-      if (quoted) await notify(ctx, { userId: quoted.authorId, actorId: post.authorId, kind: "quote", postId: quoted._id });
-      const notified = [parent?.authorId, quoted?.authorId].filter((id) => id !== undefined);
-      await notifyMentions(ctx, post.authorId, change.id, post.body, notified);
-    }
-    if (post.isReply === false) {
-      // Your own post is in your Following feed at once; everyone else's copy comes from the fan-out job.
-      await addFeedItem(ctx, {
-        ownerId: post.authorId,
-        postId: change.id,
-        reason: "author",
-        actorId: post.authorId,
-        repoKey: null,
-        at: change.newDoc._creationTime,
-      });
-      await fanoutPool.enqueueMutation(ctx, internal.fanout.fanOutPost, { postId: change.id });
-    }
+    // A held post is counted, notified and fanned out once it is approved.
+    if (!change.newDoc.heldAt) await publish(ctx, change.id, change.newDoc);
+  } else if (change.operation === "update") {
+    if (change.oldDoc.heldAt && !change.newDoc.heldAt) await publish(ctx, change.id, change.newDoc);
   } else if (change.operation === "delete") {
     const post = change.oldDoc;
-    if (post.replyToId) {
+    // A held post was never counted: there is nothing to undo.
+    if (post.replyToId && !post.heldAt) {
       const parent = await bump(ctx, post.replyToId, "replyCount", -1);
       // A tombstone has no reason to stay once its last reply is gone.
       if (parent?.removedReason === "author" && parent.replyCount === 0) await ctx.db.delete(parent._id);
     }
-    if (post.quoteOfId) await bump(ctx, post.quoteOfId, "quoteCount", -1);
+    if (post.quoteOfId && !post.heldAt) await bump(ctx, post.quoteOfId, "quoteCount", -1);
     await ctx.scheduler.runAfter(0, internal.posts.deleteChildren, { postId: change.id });
   }
 });

@@ -355,21 +355,30 @@ blocked actors creating nothing, and self-actions creating nothing.
 ### 1.11 Reports and moderation (F51) — M
 
 - **Tables:**
-  - `reports { reporterId, target: { kind: "post" | "user", id }, reason, note, status, resolvedBy, resolvedAt }`
-    with indexes `by_status` and `by_target`.
+  - `reports { reporterId, target: { kind: "post" | "user", id }, reason, note, status, lead, resolution, resolvedBy, resolvedAt }`
+    with indexes `by_status` (`status`, `lead`), `by_target`
+    (`target.id`, `status`) and `by_reporter_target`. `reporterId` is null
+    for automatic reports. Each target's first open report is its `lead`,
+    so the queue paginates by group.
   - `modActions { moderatorId, action, target, note }` with index `by_target`.
 - **Reporting:** "Report" in the post and profile menus opens a dialog with
   the reasons spam, harassment, private or leaked code, impersonation and
-  other, plus an optional note. It's rate-limited, and one open report per
-  reporter per target.
-- **Moderation:** `/admin/reports`, for moderators only (`requireRole`).
-  - A queue of open reports, grouped by target, showing the content.
-  - Actions: dismiss, remove the post (`removedAt` + reason, visible to the
-    author as "Removed by moderators"), suspend the user, or restore.
-  - Every action writes `modActions`.
+  other, plus an optional note. It's rate-limited (20 a day), and one open
+  report per reporter per target (`reports.create`).
+- **Moderation:** `/admin/reports`, for moderators only (`requireRole` on
+  every function in `convex/moderation.ts`).
+  - A queue of open reports, grouped by target, showing the content, with a
+    Log tab of every action.
+  - Actions (`moderation.act`): dismiss, remove the post (`removedAt` +
+    reason, visible to the author as "Removed by moderators"; the text is
+    kept), approve a held post, suspend the user (or a post's author), and
+    restore or unsuspend from the log. Moderators can't suspend moderators
+    or admins.
+  - Every action writes `modActions` and closes the target's open reports.
 - **Automatic limits:** accounts under 7 days old get the stricter rate
   limits (0.2), and posts from them containing more than 3 links are held
-  for review.
+  for review (`posts.heldAt` plus an automatic report). Only the author
+  sees a held post; counts, notifications and fan-out wait for approval.
 
 ---
 

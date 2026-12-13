@@ -63,6 +63,40 @@ export const vNotificationKind = v.union(
 );
 export type NotificationKind = Infer<typeof vNotificationKind>;
 
+/** What a report or moderation action is about. */
+export const vModTarget = v.union(
+  v.object({ kind: v.literal("post"), id: v.id("posts") }),
+  v.object({ kind: v.literal("user"), id: v.id("users") }),
+);
+export type ModTarget = Infer<typeof vModTarget>;
+
+export const vReportReason = v.union(
+  v.literal("spam"),
+  v.literal("harassment"),
+  v.literal("private_code"),
+  v.literal("impersonation"),
+  v.literal("other"),
+);
+export type ReportReason = Infer<typeof vReportReason>;
+
+/** How the reports on a target were closed. "approved" releases a held post. */
+export const vResolution = v.union(
+  v.literal("dismissed"),
+  v.literal("removed"),
+  v.literal("suspended"),
+  v.literal("approved"),
+);
+
+export const vModAction = v.union(
+  v.literal("dismiss"),
+  v.literal("remove"),
+  v.literal("restore"),
+  v.literal("suspend"),
+  v.literal("unsuspend"),
+  v.literal("approve"),
+);
+export type ModAction = Infer<typeof vModAction>;
+
 export const vMuteKind = v.union(v.literal("user"), v.literal("repo"), v.literal("word"));
 export type MuteKind = Infer<typeof vMuteKind>;
 
@@ -115,6 +149,11 @@ export default defineSchema({
     bookmarkCount: v.optional(v.number()),
     removedAt: v.optional(v.union(v.number(), v.null())),
     removedReason: v.optional(v.union(vRemovedReason, v.null())),
+    /**
+     * Set while a post waits for a moderator (a new account's post with many
+     * links): only its author sees it, and it isn't fanned out until approved.
+     */
+    heldAt: v.optional(v.union(v.number(), v.null())),
     /** Original time of a reply migrated from a v2 comment. */
     createdAt: v.optional(v.number()),
 
@@ -221,6 +260,35 @@ export default defineSchema({
     kind: vMuteKind,
     value: v.string(),
   }).index("by_user_kind_value", ["userId", "kind", "value"]),
+
+  /**
+   * A report of a post or person. Each target's first open report is its
+   * `lead`: the moderation queue pages through leads and gathers the rest
+   * by target. Resolving a target closes all its open reports together.
+   */
+  reports: defineTable({
+    /** Null for a post held automatically. */
+    reporterId: v.union(v.id("users"), v.null()),
+    target: vModTarget,
+    reason: vReportReason,
+    note: v.union(v.string(), v.null()),
+    status: v.union(v.literal("open"), v.literal("resolved")),
+    lead: v.boolean(),
+    resolution: v.union(vResolution, v.null()),
+    resolvedBy: v.union(v.id("users"), v.null()),
+    resolvedAt: v.union(v.number(), v.null()),
+  })
+    .index("by_status", ["status", "lead"])
+    .index("by_target", ["target.id", "status"])
+    .index("by_reporter_target", ["reporterId", "target.id", "status"]),
+
+  /** Every moderation action, for the log and for each target's history. */
+  modActions: defineTable({
+    moderatorId: v.id("users"),
+    action: vModAction,
+    target: vModTarget,
+    note: v.union(v.string(), v.null()),
+  }).index("by_target", ["target.id"]),
 
   /** Private saves. `folderId` arrives with bookmark folders (F20). */
   bookmarks: defineTable({

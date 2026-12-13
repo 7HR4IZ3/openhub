@@ -10,7 +10,8 @@ import { matchesMutedWord } from "../lib/source";
  *
  * - A removed post (deleted by its author while it has replies, or removed
  *   by moderators) is a tombstone: hidden from lists, shown in threads.
- * - A suspended author's posts are hidden from everyone but the author.
+ * - A suspended author's posts are hidden from everyone but the author, and
+ *   so is a post held for review.
  * - When either of two people blocks the other, neither sees the other's
  *   posts anywhere, threads included.
  * - In feeds (`mode.feed`), posts by muted accounts, about muted
@@ -107,6 +108,7 @@ export class ViewerRules {
 
   /** Whether the viewer may see `post` at all (as content or as a tombstone). */
   async canSee(post: Doc<"posts">): Promise<boolean> {
+    if (post.heldAt && post.authorId !== this.viewerId) return false;
     const author = await this.user(post.authorId);
     if (author !== null && !!author.suspendedAt && author._id !== this.viewerId) return false;
     return !(await this.blocked(post.authorId));
@@ -205,6 +207,7 @@ async function buildView(
     viewerReaction: reaction?.kind ?? null,
     viewerBookmarked: bookmark !== null,
     viewerReposted: repost !== null,
+    held: !!post.heldAt,
     viewerIsAuthor: viewerId === post.authorId,
     removed,
   };

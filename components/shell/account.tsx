@@ -2,7 +2,7 @@
 
 import { useAuthActions } from "@convex-dev/auth/react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { DotsHorizontalIcon, ExitIcon, GearIcon, GitHubLogoIcon, PersonIcon } from "@radix-ui/react-icons";
+import { DotsHorizontalIcon, ExitIcon, GearIcon, GitHubLogoIcon, LockClosedIcon, PersonIcon } from "@radix-ui/react-icons";
 import { useConvexAuth, useQuery } from "convex/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -102,6 +102,16 @@ export function AccountControl({ collapsed }: { collapsed?: boolean }) {
               <GearIcon /> Privacy settings
             </Link>
           </Menu.Item>
+          {viewer.role !== "user" && (
+            <Menu.Item asChild>
+              <Link
+                href="/admin/reports"
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-sunken"
+              >
+                <LockClosedIcon /> Moderation
+              </Link>
+            </Menu.Item>
+          )}
           <Menu.Item
             onSelect={async () => {
               await signOut();

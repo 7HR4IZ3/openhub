@@ -40,7 +40,8 @@ small, pinned code excerpts that posts quote.
 | `lib/highlight.ts` | Server-side Shiki highlighting for the reader |
 | `lib/source.ts` | Pure helpers shared by Next.js and Convex: line ranges, path safety, URL building, language detection |
 | `components/settings` | `/settings/privacy`: blocked accounts and mutes |
-| `convex/` | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes). `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `pools.ts` (workpools), `migrations.ts` |
+| `components/moderation` | The report dialog and `/admin/reports` (queue and log) |
+| `convex/` | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `pools.ts` (workpools), `migrations.ts` |
 | `proxy.ts` | Refreshes the session before each request; keeps signed-out users off `/compose` |
 
 ## Data model (Convex)
@@ -75,6 +76,11 @@ small, pinned code excerpts that posts quote.
 - `blocks` (`blockerId`, `blockedId`; `by_blocker`, `by_blocked`,
   `by_pair`) and `mutes` (`userId`, `kind` of `user`, `repo` or `word`,
   `value`; `by_user_kind_value`). See visibility below.
+- `reports` (`reporterId` or null for automatic, `target` `{ kind, id }`,
+  `reason`, `note`, `status`, `lead`, `resolution`, `resolvedBy`,
+  `resolvedAt`; `by_status`, `by_target` on `target.id`,
+  `by_reporter_target`) and `modActions` (`moderatorId`, `action`,
+  `target`, `note`; `by_target`). See trust boundaries below.
 - `bookmarks`: private saves (`by_user`, `by_pair`, `by_post`). The trigger
   keeps `posts.bookmarkCount`, which only feeds ranking.
 - `notifications`: one row per group (`groupKey` is `kind:postId`, or
@@ -161,8 +167,8 @@ A daily cron (`convex/crons.ts`) prunes feed items older than 60 days.
 
 Every query that returns posts goes through `toVisibleViews` in
 `convex/visibility.ts`. Lists drop removed posts; threads show them as
-tombstones. A suspended author's posts are hidden from everyone but the
-author. A quote post carries a compact view of the post it quotes, built by
+tombstones. A suspended author's posts, and posts held for review, are
+hidden from everyone but the author. A quote post carries a compact view of the post it quotes, built by
 the same rules: a quoted post that is deleted, removed or hidden from the
 viewer comes back as `{ available: false }` and shows as "This post is
 unavailable". Each view also says whether the viewer reposted it. Blocks
@@ -200,12 +206,32 @@ only skips blocked pairs, to keep feeds dense.
   `GITHUB_API_TOKEN`, for rate limits on public data. It never reaches the
   browser.
 - **Authorization.** Every mutation resolves the user with `getAuthUserId`
-  through `convex/guards.ts`. Suspended users can read and delete their own
-  posts, nothing else. Deleting checks authorship: a post with replies
+  through `convex/guards.ts`. Suspended users can read, delete their own
+  posts, and undo things (unfollow, undo a repost, block, mute), nothing
+  else. Deleting checks authorship: a post with replies
   becomes a tombstone whose text and code are erased.
 - **Roles.** `ADMIN_GITHUB_LOGINS` (Convex environment variable) promotes
   listed logins to admin at sign-in; it never demotes. `requireRole` guards
-  moderator pages.
+  every moderation query and mutation (`convex/moderation.ts`); the
+  `/admin/reports` page only hides itself from others, the server refuses
+  them. A moderator can't suspend another moderator or an admin; an admin
+  can suspend moderators; nobody can suspend an admin or themselves.
+- **Reports and moderation.** Anyone active can report a post or an
+  account (`reports.create`): a reason, an optional note of up to 500
+  characters, one open report per reporter and target, 20 a day. Each
+  target's first open report is its `lead`; the queue pages through leads
+  (`by_status`) and gathers the rest by target (`by_target`). An action
+  (`moderation.act`) closes all of a target's open reports at once and
+  writes `modActions`: dismiss, remove a post (kept, so it can be
+  restored; its author sees "Removed by moderators"), approve a held post,
+  suspend an account (or a post's author), restore, unsuspend. The log
+  offers Restore or Unsuspend while an action is still in effect.
+- **Held posts.** A post or reply from an account under 7 days old with
+  more than 3 links (`countLinks` in `lib/source.ts`) is stored with
+  `heldAt` and an automatic spam report. Only its author sees it, marked
+  "Held for review". The posts trigger treats it as unpublished: no counts,
+  notifications or fan-out until a moderator approves it, when the update
+  from held to released runs them as if it had just been posted.
 - **Abuse.** Posts and replies are limited to 4,000 characters. Code excerpts are
   limited to 120 lines and 12,000 characters. Posting is limited to 30 an
   hour (10 for accounts under a week old); reactions, bookmarks and reposts

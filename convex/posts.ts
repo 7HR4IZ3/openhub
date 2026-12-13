@@ -7,11 +7,13 @@ import { action, query, type MutationCtx } from "./_generated/server";
 import { fetchRepoMeta } from "./github";
 import { internalMutation, mutation } from "./functions";
 import { requireUser, requireWriter, requireWriterById } from "./guards";
-import { enforceLimit } from "./limits";
+import { enforceLimit, isNewAccount } from "./limits";
+import { insertReport } from "./reports";
 import { cleanText, emptyReactionCounts, MAX_POST_CHARS, vPostView } from "./model";
 import { vPostSource, type PostSource } from "./schema";
 import { canSee, toVisibleViews } from "./visibility";
 import {
+  countLinks,
   isFullSha,
   isSafeRepoPath,
   isValidRepoPart,
@@ -156,6 +158,9 @@ type NewPost = {
   quoteOfId: Id<"posts"> | null;
 };
 
+/** A new account's post with more links than this waits for a moderator. */
+export const MAX_LINKS_NEW_ACCOUNT = 3;
+
 /** Optional so pages loaded before quotes existed can still post. */
 const vQuoteOfArg = v.optional(v.union(v.id("posts"), v.null()));
 
@@ -178,7 +183,9 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
   }
   await enforceLimit(ctx, author, "post");
   const first = input.sources[0];
-  return await ctx.db.insert("posts", {
+  const links = countLinks(body);
+  const held = isNewAccount(author) && links > MAX_LINKS_NEW_ACCOUNT;
+  const postId = await ctx.db.insert("posts", {
     authorId: author._id,
     body,
     repoKey: first ? repoKey(first.owner, first.repo) : null,
@@ -195,7 +202,17 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     bookmarkCount: 0,
     removedAt: null,
     removedReason: null,
+    heldAt: held ? Date.now() : null,
   });
+  if (held) {
+    await insertReport(ctx, {
+      reporterId: null,
+      target: { kind: "post", id: postId },
+      reason: "spam",
+      note: `Held automatically: a new account's post with ${links} links.`,
+    });
+  }
+  return postId;
 }
 
 export const createText = mutation({

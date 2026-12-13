@@ -148,12 +148,28 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 - **Follow button:** a solid pill "Follow", or an outline "Following" that
   turns into a red "Unfollow" on hover.
 - **Post menu** ("…" in a post's header, signed in): Delete on your own
-  posts; on others', Mute @x, Mute owner/repo (when it quotes code) and
-  Block @x in danger red, which asks to confirm.
+  posts; on others', Mute @x, Mute owner/repo (when it quotes code), and in
+  danger red Block @x (which asks to confirm) and Report post.
 - **Profile menu** (`components/people/profile-menu.tsx`): a 32px "…" pill
   beside Follow with Mute / Unmute and Block / Unblock. A profile you block
   shows "You blocked @x", a line on what that means and an Unblock button
   instead of posts and Follow; one that blocks you shows "@x blocked you."
+- **Report** ("Report post" in the post menu, "Report @x" in the profile
+  menu, both in danger red): a native modal dialog with five reasons as
+  radio rows (Spam, Harassment or abuse, Private or leaked code,
+  Impersonation, Something else), an optional note, and Cancel / Report.
+  Sending shows "Thanks for telling us" with Done.
+- **Held posts:** a held post's author sees a sunken note under the header:
+  "Held for review. Only you can see this until a moderator approves it."
+- **Moderation** (`components/moderation/moderation-view.tsx`,
+  `/admin/reports`, moderators only, from the account menu or a lock pill on
+  your own profile on phones): tabs Reports and Log. Each report group
+  shows the count, reason chips and the age, the post (in a bordered card
+  with Held / Removed / Author suspended chips) or the account, reporters'
+  notes, a note field for the log, and text buttons: Dismiss, Approve (held
+  posts), Remove post and Suspend in danger red, the last two after a
+  confirm. The log reads "@mod removed “…” · 2h" with Restore or Unsuspend
+  while the action is in effect.
 - **Privacy settings** (`components/settings/privacy-view.tsx`,
   `/settings/privacy`): tabs Blocked, Muted, Repositories and Words, each
   with one line on what it does. People rows have an outline Unblock or
