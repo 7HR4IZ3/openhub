@@ -5,6 +5,8 @@ import { PageHeader } from "@/components/shell/page-header";
 import { SearchBox } from "@/components/discovery/right-rail";
 import { RepoRow } from "@/components/discovery/repo-row";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
+import { PeopleResults, PostResults } from "@/components/discovery/search-results";
+import { Tabs } from "@/components/ui/tabs";
 import { searchRepos, trendingRepos, type RepoSummary } from "@/lib/github";
 import { isValidRepoPart, parseGitHubBlobUrl, readerBlobUrl } from "@/lib/source";
 
@@ -37,19 +39,33 @@ function directTarget(q: string): string | null {
   return null;
 }
 
-export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const q = ((await searchParams).q ?? "").trim();
+type Tab = "posts" | "people" | "repos";
+
+export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string }> }) {
+  const params = await searchParams;
+  const q = (params.q ?? "").trim();
   const target = q ? directTarget(q) : null;
   if (target) redirect(target);
+  // A repository-style query ("owner/repo", "language:rust") starts on Repositories.
+  const repoish = /^[\w.-]+\/[\w.-]+$/.test(q) || /\b(language|topic|stars|user|org):/.test(q);
+  const tab: Tab =
+    params.tab === "people" || params.tab === "repos" || params.tab === "posts"
+      ? params.tab
+      : repoish
+        ? "repos"
+        : "posts";
 
   const slash = /^([\w.-]+)\/([\w.-]+)$/.exec(q);
   let repos: RepoSummary[] = [];
   let error: unknown = null;
-  try {
-    repos = q ? await searchRepos(q) : await trendingRepos(20);
-  } catch (e) {
-    error = e;
+  if (!q || tab === "repos") {
+    try {
+      repos = q ? await searchRepos(q) : await trendingRepos(20);
+    } catch (e) {
+      error = e;
+    }
   }
+  const href = (t: Tab) => `/explore?${new URLSearchParams({ q, tab: t })}`;
 
   return (
     <>
@@ -60,9 +76,22 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             <SearchBox defaultValue={q} autoFocus={!q} />
           </div>
         </div>
+        {q && (
+          <Tabs
+            label="Results"
+            items={[
+              { key: "posts", label: "Posts", href: href("posts"), active: tab === "posts" },
+              { key: "people", label: "People", href: href("people"), active: tab === "people" },
+              { key: "repos", label: "Repositories", href: href("repos"), active: tab === "repos" },
+            ]}
+          />
+        )}
       </PageHeader>
 
-      {slash && (
+      {q && tab === "posts" && <PostResults q={q} />}
+      {q && tab === "people" && <PeopleResults q={q} />}
+
+      {slash && tab === "repos" && (
         <Link
           href={`/repos/${slash[1]}/${slash[2]}`}
           className="block border-b border-line px-4 py-3 text-sm hover:bg-surface/60"
@@ -91,7 +120,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      {error ? (
+      {q && tab !== "repos" ? null : error ? (
         <GitHubErrorNote error={error} />
       ) : (
         <section aria-label={q ? "Search results" : "New repositories this week"}>

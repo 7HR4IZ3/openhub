@@ -143,6 +143,14 @@ small, pinned code excerpts that posts quote.
   a gap under 10⁻⁶ renumbers the collection inside the move. A trigger keeps
   `itemCount`; deleting a collection removes its items 200 at a time in a
   `fanoutPool` job.
+- **Search** (`convex/search.ts`): `posts.searchText` (the body, each
+  source's owner, repo and path; written on insert, `postSearchText` in
+  `lib/source.ts`) and `users.searchText` (login and name, written at
+  sign-in) each have a `search_text` search index. `search.posts`
+  paginates by relevance and passes results through `toVisibleViews`;
+  `search.people` returns up to 20, leaving out suspended accounts and
+  blocked pairs. The `postsSearchText` and `usersSearchText` migrations
+  fill older rows.
 - `likes` and `comments`: the v2 tables, emptied by the v3 migrations and
   then dropped. Until then, v3 fields on `posts` are optional and reads
   accept both shapes.

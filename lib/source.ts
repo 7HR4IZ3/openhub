@@ -322,6 +322,25 @@ export const MAX_FOLDER_NAME = 40;
 /** How long a snippet's private note can be. */
 export const MAX_SNIPPET_NOTE = 2_000;
 
+/** Search queries longer than this are cut. */
+export const MAX_SEARCH_CHARS = 100;
+
+/** What post search matches: the text, then each quoted repository and path. */
+export function postSearchText(
+  body: string,
+  sources: readonly { owner: string; repo: string; path: string }[],
+): string {
+  const code = sources.map(
+    (s) => `${s.owner}/${s.repo} ${s.owner} ${s.repo} ${s.path} ${s.path.replace(/[/._-]+/g, " ")}`,
+  );
+  return [body, ...code].join("\n").slice(0, 8_000);
+}
+
+/** What people search matches: the login, its parts, and the name. */
+export function userSearchText(login: string, name: string | null): string {
+  return [login, login.replace(/[-_]+/g, " "), name ?? ""].join(" ").trim();
+}
+
 /** Collection limits. */
 export const MAX_COLLECTIONS = 100;
 export const MAX_COLLECTION_ITEMS = 500;

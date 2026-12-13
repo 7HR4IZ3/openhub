@@ -29,7 +29,7 @@ languages and Likes.
 
 ---
 
-### 3.1 Search posts and people (F35) — M
+### 3.1 Search posts and people (F35) — M (done)
 
 - **Schema:**
   - `posts.searchText` (optional): the body, then each source's
@@ -51,6 +51,11 @@ languages and Likes.
 
 **Done when:** tests show that removed, held and blocked content never
 appears, that suspended people are hidden, and that replies are found.
+
+*As built:* `searchText` also lists the owner and repo as separate words,
+so a repository name matches on its own. A query that looks like a
+repository search (`owner/repo`, or `language:`, `topic:`, `stars:`,
+`user:` or `org:`) opens on the Repositories tab.
 
 ### 3.2 Richer profiles (F46, part) — M
 

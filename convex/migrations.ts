@@ -3,6 +3,7 @@ import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import { quietInternalMutation } from "./functions";
 import { emptyReactionCounts, postSources } from "./model";
+import { postSearchText, userSearchText } from "../lib/source";
 
 /**
  * Data migrations, run through `quietInternalMutation` so the triggers keep
@@ -110,9 +111,29 @@ export const usersToV3 = migrations.define({
   },
 });
 
+/** Phase 3: post search text for posts written before search. */
+export const postsSearchText = migrations.define({
+  table: "posts",
+  migrateOne: async (_ctx, post) => {
+    if (post.searchText !== undefined) return;
+    return { searchText: postSearchText(post.body, postSources(post)) };
+  },
+});
+
+/** Phase 3: people search text for accounts that haven't signed in since. */
+export const usersSearchText = migrations.define({
+  table: "users",
+  migrateOne: async (_ctx, user) => {
+    if (user.searchText !== undefined) return;
+    return { searchText: userSearchText(user.login, user.name) };
+  },
+});
+
 export const runAll = migrations.runner([
   internal.migrations.postsToV3,
   internal.migrations.commentsToReplies,
   internal.migrations.likesToReactions,
   internal.migrations.usersToV3,
+  internal.migrations.postsSearchText,
+  internal.migrations.usersSearchText,
 ]);

@@ -193,6 +193,10 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 - **Post menu** ("…" in a post's header, signed in): Delete on your own
   posts; on others', Mute @x, Mute owner/repo (when it quotes code), and in
   danger red Block @x (which asks to confirm) and Report post.
+- **Explore search:** one box ("Search posts, people, repositories") in
+  Explore and the right rail. With a query, tabs Posts, People and
+  Repositories sit under it; a repository-style query opens on
+  Repositories. People rows are the avatar, name and @login.
 - **Library** (`/snippets`, `components/snippets/`; "Library" with a stack
   glyph in the side nav, and a stack button on your own profile on phones):
   newest first, with repository chips once there are two. Each card is a

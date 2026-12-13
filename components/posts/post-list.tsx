@@ -15,7 +15,8 @@ type Source =
   | { kind: "bookmarks" }
   | { kind: "folder"; folderId: Id<"bookmarkFolders"> }
   | { kind: "following" }
-  | { kind: "quotes"; postId: Id<"posts"> };
+  | { kind: "quotes"; postId: Id<"posts"> }
+  | { kind: "search"; q: string };
 
 type Entry = { post: PostView; context: FeedContext | null };
 
@@ -56,6 +57,9 @@ function usePosts(source: Source) {
     source.kind === "folder" ? { folderId: source.folderId } : "skip",
     { initialNumItems: PAGE },
   );
+  const search = usePaginatedQuery(api.search.posts, source.kind === "search" ? { q: source.q } : "skip", {
+    initialNumItems: PAGE,
+  });
   const following = usePaginatedQuery(
     api.feeds.following,
     source.kind === "following" ? {} : "skip",
@@ -82,7 +86,7 @@ function usePosts(source: Source) {
       })),
     };
   }
-  const list = { feed, repo, questions, author, bookmarks, folder, quotes }[source.kind];
+  const list = { feed, repo, questions, author, bookmarks, folder, quotes, search }[source.kind];
   return {
     ...list,
     results: list.results.map((post): Entry => ({ post, context: null })),

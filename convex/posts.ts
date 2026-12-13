@@ -19,6 +19,7 @@ import {
   MAX_POST_LINES,
   MAX_POST_SOURCES,
   MAX_SNIPPET_LINES,
+  postSearchText,
   repoKey,
   totalLines,
 } from "../lib/source";
@@ -278,6 +279,7 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     removedAt: null,
     removedReason: null,
     heldAt: held ? Date.now() : null,
+    searchText: postSearchText(body, input.sources),
     ...(threadIndex === null ? {} : { threadIndex }),
     ...(input.anchor ? { anchor: input.anchor } : {}),
     ...(input.question ? { kind: "question" as const } : {}),

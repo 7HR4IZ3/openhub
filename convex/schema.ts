@@ -147,10 +147,19 @@ export default defineSchema({
     /** Kept by the follows trigger. Absent means 0. */
     followerCount: v.optional(v.number()),
     followingCount: v.optional(v.number()),
+    /** The login and name, for people search. Written at sign-in. */
+    searchText: v.optional(v.string()),
+    /** Plain text, up to 160 characters. */
+    bio: v.optional(v.union(v.string(), v.null())),
+    /** An https URL. */
+    website: v.optional(v.union(v.string(), v.null())),
+    /** One of their own top-level posts, shown first on their profile. */
+    pinnedPostId: v.optional(v.union(v.id("posts"), v.null())),
   })
     .index("by_githubId", ["githubId"])
     .index("by_login", ["login"])
-    .index("by_login_lower", ["loginLower"]),
+    .index("by_login_lower", ["loginLower"])
+    .searchIndex("search_text", { searchField: "searchText" }),
 
   /**
    * Top-level posts and replies. Fields marked "v3" are optional only until
@@ -183,6 +192,8 @@ export default defineSchema({
      * links): only its author sees it, and it isn't fanned out until approved.
      */
     heldAt: v.optional(v.union(v.number(), v.null())),
+    /** The body, then each source's owner/repo and path, for post search. */
+    searchText: v.optional(v.string()),
     /**
      * A thread is a top-level post followed by its author's own replies, each
      * to the one before: those continuations are numbered 1, 2, 3…, and the
@@ -214,7 +225,8 @@ export default defineSchema({
     .index("by_quote_of", ["quoteOfId"])
     .index("by_root_thread", ["rootId", "threadIndex"])
     .index("by_repo_post_kind", ["repoKey", "kind"])
-    .index("by_anchor", ["replyToId", "anchor.sourceIndex", "anchor.startLine", "anchor.endLine"]),
+    .index("by_anchor", ["replyToId", "anchor.sourceIndex", "anchor.startLine", "anchor.endLine"])
+    .searchIndex("search_text", { searchField: "searchText" }),
 
   /** One reaction per person per post. */
   reactions: defineTable({

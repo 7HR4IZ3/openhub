@@ -7,6 +7,7 @@ import { vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { emptyReactionCounts } from "@/convex/model";
 import schema from "@/convex/schema";
+import { userSearchText } from "@/lib/source";
 
 const modules = import.meta.glob("../convex/**/*.*s");
 
@@ -36,6 +37,7 @@ export async function makeUser(
       name: fields.name ?? null,
       avatarUrl: null,
       loginLower: (fields.login ?? `user${n}`).toLowerCase(),
+      searchText: userSearchText(fields.login ?? `user${n}`, fields.name ?? null),
       role: fields.role ?? "user",
       suspendedAt: fields.suspendedAt ?? null,
     }),

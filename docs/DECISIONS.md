@@ -49,6 +49,14 @@ The roadmap grows to 52 features (F1–F52) in five phases; see
 | **Convex components over hand-rolled infrastructure** | Triggers (convex-helpers), rate limiter, workpool, migrations, aggregate and sharded counter. All run inside Convex, so no new service is added. |
 | **First admin** | `ADMIN_GITHUB_LOGINS=7HR4IZ3`. |
 
+## Phase 3: discovery (December 2026)
+
+| Decision | Why |
+| --- | --- |
+| **Search on Convex search indexes** | Posts and people are searched with Convex's built-in full-text indexes (`search_text` on `posts` and `users`). No search service is added; results stay reactive and pass the same visibility rules as every list. Repository search stays on GitHub. |
+| **Trending as a Convex cron** | Trending is the same for everyone, so it is computed every 30 minutes and stored in a table rather than per request. No queue or cache service is added. |
+| **Topics from GitHub** | Posts are tagged with their repository's GitHub topics and primary language when published. OpenHub doesn't invent its own taxonomy. |
+
 ## Open questions
 
 1. GitHub App instead of an OAuth app, once private repositories return?

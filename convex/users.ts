@@ -8,6 +8,7 @@ import { vPublicUser, toPublicUser } from "./model";
 import { vRole } from "./schema";
 import { hasMute } from "./visibility";
 import { listedCount } from "./collections";
+import { userSearchText } from "../lib/source";
 
 const vMethod = v.object({ name: v.literal("github"), profile: vGithubProfile });
 
@@ -27,6 +28,7 @@ export const createUser = internalMutation({
       loginLower: p.login.toLowerCase(),
       name: p.name ?? null,
       avatarUrl: p.avatarUrl ?? null,
+      searchText: userSearchText(p.login, p.name ?? null),
       role: isListedAdmin(p.login) ? "admin" : "user",
       suspendedAt: null,
     });
@@ -48,6 +50,7 @@ export const onSignIn = internalMutation({
       loginLower: p.login.toLowerCase(),
       name: p.name ?? null,
       avatarUrl: p.avatarUrl ?? null,
+      searchText: userSearchText(p.login, p.name ?? null),
       ...(isListedAdmin(p.login) ? { role: "admin" as const } : {}),
     });
     return null;
