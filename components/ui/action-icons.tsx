@@ -25,6 +25,22 @@ function Svg({ active, className, children }: IconProps & { children: React.Reac
   );
 }
 
+export function HashIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M9.5 4l-2 16M16.5 4l-2 16M5 9h15M4 15h15" />
+    </Svg>
+  );
+}
+
+export function CodeIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5" />
+    </Svg>
+  );
+}
+
 export function TrendingIcon(p: IconProps) {
   return (
     <Svg {...p}>

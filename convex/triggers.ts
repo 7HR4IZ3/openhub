@@ -5,6 +5,7 @@ import type { MutationCtx } from "./_generated/server";
 import { extractMentions } from "../lib/source";
 import { emptyReactionCounts } from "./model";
 import { addCodeRefs, deleteCodeRefs } from "./codeRefs";
+import { addPostTags, deletePostTags } from "./tagWrite";
 import type { Anchor, AnchorCount } from "./schema";
 import { notify } from "./notify";
 import { addFeedItem } from "./feedWrite";
@@ -95,6 +96,7 @@ triggers.register("posts", async (ctx, change) => {
     if (threadIndex && rootId) await bump(ctx, rootId, "threadCount", 1);
     // Held and removed posts are filtered when read, so every post's code is recorded.
     await addCodeRefs(ctx, change.id, change.newDoc);
+    await addPostTags(ctx, change.id, change.newDoc);
     // A held post is counted, notified and fanned out once it is approved.
     if (!change.newDoc.heldAt) await publish(ctx, change.id, change.newDoc);
   } else if (change.operation === "update") {
@@ -112,6 +114,7 @@ triggers.register("posts", async (ctx, change) => {
     }
     if (post.quoteOfId && !post.heldAt) await bump(ctx, post.quoteOfId, "quoteCount", -1);
     await deleteCodeRefs(ctx, change.id);
+    await deletePostTags(ctx, change.id);
     await unaccept(ctx, post, change.id);
     // Only the last continuation can be deleted outright (earlier ones have a reply), so numbers stay 1…n.
     if (post.threadIndex && post.rootId) await bump(ctx, post.rootId, "threadCount", -1);

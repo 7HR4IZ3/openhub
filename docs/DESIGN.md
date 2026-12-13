@@ -205,6 +205,14 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   name in semibold, and the week's post count with a reply glyph on the
   right. Both hide when empty. The starting points and GitHub's "New this
   week" come after.
+- **Topics and languages** (`components/discovery/tags.tsx`): `/t/<topic>`
+  and `/lang/<language>` have a back button, the name after an accent
+  outline glyph (a hash for topics, `<>` for languages) and a subtitle
+  "42 posts · 30d", then the posts. Tag chips are 28px outline pills with
+  the glyph and the lowercased name, accent on hover. They sit under the
+  repository header's stats (from GitHub's topics; one sideways-scrolling
+  row on phones, wrapping from `sm` up) and under a top-level post on its
+  page. The repository's language in the header links to its page.
 - **Library** (`/snippets`, `components/snippets/`; "Library" with a stack
   glyph in the side nav, and a stack button on your own profile on phones):
   newest first, with repository chips once there are two. Each card is a

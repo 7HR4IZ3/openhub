@@ -15,6 +15,8 @@ import {
   languageFromPath,
   MAX_SNIPPET_CHARS,
   MAX_SNIPPET_LINES,
+  repoKey,
+  repoTagsFrom,
   sliceLines,
 } from "../lib/source";
 
@@ -94,6 +96,11 @@ export async function fetchSources(ctx: ActionCtx, userId: Id<"users">, refs: So
   ]);
   const files = new Map([...firstOfFile.keys()].map((k, i) => [k, texts[i]!]));
   const metas = new Map([...firstOfRepo.keys()].map((k, i) => [k, metaList[i] ?? null]));
+  // Remember each public repository's topics and language, so the post can be tagged.
+  const repoTags = metaList
+    .filter((m) => m !== null && !m.private)
+    .map((m) => ({ repoKey: repoKey(m!.owner, m!.repo), tags: repoTagsFrom(m!.topics, m!.language) }));
+  if (repoTags.length > 0) await ctx.runMutation(internal.tags.saveRepoTags, { repos: repoTags });
 
   const out: PostSource[] = [];
   for (const r of refs) {

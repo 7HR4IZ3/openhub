@@ -135,7 +135,7 @@ A repository row keeps the owner and name as the newest post spells them.
 `trending.get` also drops repositories the viewer has muted. The headings
 are "Trending" and "Most discussed", and More is a chevron with a count.
 
-### 3.5 Topic and language pages (F36) — M
+### 3.5 Topic and language pages (F36) — M (done)
 
 - **Data:**
   - `fetchRepoMeta` also returns `topics` and `language`.
@@ -153,6 +153,15 @@ are "Trending" and "Most discussed", and More is a chevron with a count.
 
 **Done when:** tests cover tagging on publish, deletion, and that tag pages
 follow the visibility rules.
+
+*As built:* `fetchSources` saves each repository's tags in a small
+`repoTags` table, and the posts trigger copies them onto the new post, so
+every publishing path tags posts without passing tags around. `postTags`
+also stores `at`, the post's time, so backfilled tags sort with the rest
+(index `by_tag ["tag", "at"]`). Only top-level posts are tagged. The
+trigger's helpers live in `convex/tagWrite.ts` to avoid an import cycle.
+The header count is "N posts · 30d". The repository header's language links
+to its page.
 
 ---
 
@@ -190,7 +199,7 @@ Done and pushed to `main`:
 3.3 was finished in the next session: build, visual check at 390, 768
 and 1440px in light and dark (with a temporary `zz-preview` page), and docs.
 
-3.4 Trending is done. Next: 3.5 Topics, then the UI pass, as specified above.
+3.4 Trending and 3.5 Topics are done. Next: the UI pass, as specified below.
 
 The UI pass follows the owner's request: "a sleek feel, using texts only
 when absolutely necessary, else predominantly buttons and icons, or icons

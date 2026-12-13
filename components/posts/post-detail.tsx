@@ -4,6 +4,7 @@ import { useQuery } from "convex/react";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { PostTags } from "@/components/discovery/tags";
 import { PageHeader } from "@/components/shell/page-header";
 import { PostCard } from "./post-card";
 import { PostSkeletons } from "./post-list";
@@ -29,6 +30,7 @@ export function PostDetail({ postId }: { postId: string }) {
         <LineReplyProvider key={post._id}>
           {post.isReply && <Ancestors postId={post._id} />}
           <PostCard post={post} variant="detail" />
+          {!post.isReply && !post.removed && <PostTags postId={post._id} />}
           {!post.isReply && post.threadCount > 0 && <ThreadParts postId={post._id} />}
           <Replies key={post._id} post={post} />
         </LineReplyProvider>

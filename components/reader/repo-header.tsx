@@ -1,49 +1,35 @@
-import {
-  ExternalLinkIcon,
-  GitHubLogoIcon,
-  StarIcon,
-} from "@radix-ui/react-icons";
+import { ExternalLinkIcon, GitHubLogoIcon, StarIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
 import type { RepoSummary } from "@/lib/github";
-import { readerTreeUrl } from "@/lib/source";
+import { isValidTopic, languageTag, readerTreeUrl, tagHref, topicTag } from "@/lib/source";
+import { TagChips } from "@/components/discovery/tags";
 import { Avatar } from "@/components/ui/avatar";
 import { RepoFollowButton } from "@/components/repos/repo-follow-button";
 import { formatCount, timeAgo } from "@/lib/utils";
 
 export function RepoHeader({ repo }: { repo: RepoSummary }) {
+  const topics = repo.topics.filter((t) => isValidTopic(t)).map(topicTag);
   return (
     <header className="border-b border-line px-4 pt-4 pb-4 md:px-6 md:pt-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <Avatar
-              src={repo.ownerAvatar}
-              name={repo.owner}
-              size={28}
-              className="shrink-0 rounded-md"
-            />
+            <Avatar src={repo.ownerAvatar} name={repo.owner} size={28} className="shrink-0 rounded-md" />
             <h1 className="min-w-0 truncate font-serif text-[22px] leading-tight tracking-[-0.015em] sm:text-[28px]">
               <span className="text-ink-2">
                 {repo.owner}
                 <span className="text-ink-3"> / </span>
               </span>
-              <Link
-                href={readerTreeUrl(repo.owner, repo.name)}
-                className="font-semibold hover:underline"
-              >
+              <Link href={readerTreeUrl(repo.owner, repo.name)} className="font-semibold hover:underline">
                 {repo.name}
               </Link>
             </h1>
             {repo.archived && (
-              <span className="rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium text-ink-2">
-                Archived
-              </span>
+              <span className="rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium text-ink-2">Archived</span>
             )}
           </div>
           {repo.description && (
-            <p className="mt-2 max-w-[70ch] text-[14px] text-ink-2 sm:text-[15px]">
-              {repo.description}
-            </p>
+            <p className="mt-2 max-w-[70ch] text-[14px] text-ink-2 sm:text-[15px]">{repo.description}</p>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -70,7 +56,11 @@ export function RepoHeader({ repo }: { repo: RepoSummary }) {
         {repo.language && (
           <div>
             <dt className="sr-only">Language</dt>
-            <dd>{repo.language}</dd>
+            <dd>
+              <Link href={tagHref(languageTag(repo.language))} className="hover:text-accent hover:underline">
+                {repo.language}
+              </Link>
+            </dd>
           </div>
         )}
         {repo.license && (
@@ -84,6 +74,12 @@ export function RepoHeader({ repo }: { repo: RepoSummary }) {
           <dd>Updated {timeAgo(new Date(repo.pushedAt).getTime())}</dd>
         </div>
       </dl>
+      {topics.length > 0 && (
+        <TagChips
+          tags={topics}
+          className="mt-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:no-scrollbar max-sm:-mx-4 max-sm:px-4"
+        />
+      )}
     </header>
   );
 }

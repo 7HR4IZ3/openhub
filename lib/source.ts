@@ -132,28 +132,102 @@ export function readerTreeUrl(owner: string, repo: string, ref?: string, path?: 
 }
 
 const EXTENSION_LANGS: Record<string, string> = {
-  ts: "typescript", mts: "typescript", cts: "typescript", tsx: "tsx",
-  js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "jsx",
-  py: "python", pyi: "python", rb: "ruby", rs: "rust", go: "go",
-  java: "java", kt: "kotlin", kts: "kotlin", scala: "scala", swift: "swift",
-  c: "c", h: "c", cc: "cpp", cpp: "cpp", cxx: "cpp", hpp: "cpp", hh: "cpp",
-  cs: "csharp", fs: "fsharp", php: "php", lua: "lua", r: "r", jl: "julia",
-  ex: "elixir", exs: "elixir", erl: "erlang", hs: "haskell", ml: "ocaml",
-  clj: "clojure", dart: "dart", zig: "zig", nim: "nim", v: "v",
-  sh: "shellscript", bash: "shellscript", zsh: "shellscript", fish: "fish", ps1: "powershell",
-  sql: "sql", graphql: "graphql", gql: "graphql", proto: "proto",
-  html: "html", htm: "html", vue: "vue", svelte: "svelte", astro: "astro",
-  css: "css", scss: "scss", sass: "sass", less: "less",
-  json: "json", jsonc: "jsonc", json5: "json5", yaml: "yaml", yml: "yaml",
-  toml: "toml", xml: "xml", svg: "xml", ini: "ini", md: "markdown", mdx: "mdx",
-  tex: "latex", diff: "diff", patch: "diff", tf: "hcl", hcl: "hcl", nix: "nix",
-  sol: "solidity", wasm: "wasm", vim: "viml", dockerfile: "docker", prisma: "prisma",
+  ts: "typescript",
+  mts: "typescript",
+  cts: "typescript",
+  tsx: "tsx",
+  js: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  jsx: "jsx",
+  py: "python",
+  pyi: "python",
+  rb: "ruby",
+  rs: "rust",
+  go: "go",
+  java: "java",
+  kt: "kotlin",
+  kts: "kotlin",
+  scala: "scala",
+  swift: "swift",
+  c: "c",
+  h: "c",
+  cc: "cpp",
+  cpp: "cpp",
+  cxx: "cpp",
+  hpp: "cpp",
+  hh: "cpp",
+  cs: "csharp",
+  fs: "fsharp",
+  php: "php",
+  lua: "lua",
+  r: "r",
+  jl: "julia",
+  ex: "elixir",
+  exs: "elixir",
+  erl: "erlang",
+  hs: "haskell",
+  ml: "ocaml",
+  clj: "clojure",
+  dart: "dart",
+  zig: "zig",
+  nim: "nim",
+  v: "v",
+  sh: "shellscript",
+  bash: "shellscript",
+  zsh: "shellscript",
+  fish: "fish",
+  ps1: "powershell",
+  sql: "sql",
+  graphql: "graphql",
+  gql: "graphql",
+  proto: "proto",
+  html: "html",
+  htm: "html",
+  vue: "vue",
+  svelte: "svelte",
+  astro: "astro",
+  css: "css",
+  scss: "scss",
+  sass: "sass",
+  less: "less",
+  json: "json",
+  jsonc: "jsonc",
+  json5: "json5",
+  yaml: "yaml",
+  yml: "yaml",
+  toml: "toml",
+  xml: "xml",
+  svg: "xml",
+  ini: "ini",
+  md: "markdown",
+  mdx: "mdx",
+  tex: "latex",
+  diff: "diff",
+  patch: "diff",
+  tf: "hcl",
+  hcl: "hcl",
+  nix: "nix",
+  sol: "solidity",
+  wasm: "wasm",
+  vim: "viml",
+  dockerfile: "docker",
+  prisma: "prisma",
 };
 
 const FILENAME_LANGS: Record<string, string> = {
-  dockerfile: "docker", makefile: "make", gnumakefile: "make", cmakelists: "cmake",
-  "cmakelists.txt": "cmake", gemfile: "ruby", rakefile: "ruby", justfile: "just",
-  ".bashrc": "shellscript", ".zshrc": "shellscript", ".gitignore": "ini", ".env": "dotenv",
+  dockerfile: "docker",
+  makefile: "make",
+  gnumakefile: "make",
+  cmakelists: "cmake",
+  "cmakelists.txt": "cmake",
+  gemfile: "ruby",
+  rakefile: "ruby",
+  justfile: "just",
+  ".bashrc": "shellscript",
+  ".zshrc": "shellscript",
+  ".gitignore": "ini",
+  ".env": "dotenv",
 };
 
 /** Best-effort language id (a Shiki language name) from a file path. */
@@ -401,4 +475,60 @@ export function composeSearch(target: {
   if (target.replyTo) q.set("replyTo", target.replyTo);
   if (target.quote) q.set("quote", target.quote);
   return q.toString();
+}
+
+/*
+ * Topic and language tags. A post about code is tagged with its first
+ * repository's GitHub topics (`t:<topic>`) and primary language
+ * (`l:<language>`), lowercased, at most `MAX_POST_TAGS` in all.
+ */
+
+export const MAX_POST_TAGS = 10;
+
+const TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,49}$/;
+const LANGUAGE_RE = /^[a-z0-9][a-z0-9+#. -]{0,39}$/;
+
+export type TagKind = "topic" | "language";
+
+export function isValidTopic(topic: string): boolean {
+  return TOPIC_RE.test(topic);
+}
+
+export function isValidLanguage(language: string): boolean {
+  return LANGUAGE_RE.test(language);
+}
+
+export function topicTag(topic: string): string {
+  return `t:${topic.toLowerCase()}`;
+}
+
+export function languageTag(language: string): string {
+  return `l:${language.toLowerCase()}`;
+}
+
+/** The tags a repository gives its posts: the language first, then topics. */
+export function repoTagsFrom(topics: readonly string[], language: string | null): string[] {
+  const tags: string[] = [];
+  if (language && isValidLanguage(language.toLowerCase())) tags.push(languageTag(language));
+  for (const t of topics) {
+    if (tags.length >= MAX_POST_TAGS) break;
+    const tag = topicTag(t);
+    if (isValidTopic(t.toLowerCase()) && !tags.includes(tag)) tags.push(tag);
+  }
+  return tags;
+}
+
+/** `t:rust` → `{ kind: "topic", name: "rust" }`; null if malformed. */
+export function parseTag(tag: string): { kind: TagKind; name: string } | null {
+  const name = tag.slice(2);
+  if (tag.startsWith("t:") && isValidTopic(name)) return { kind: "topic", name };
+  if (tag.startsWith("l:") && isValidLanguage(name)) return { kind: "language", name };
+  return null;
+}
+
+/** The page for a tag: `/t/<topic>` or `/lang/<language>`. */
+export function tagHref(tag: string): string {
+  const parsed = parseTag(tag);
+  if (!parsed) return "/explore";
+  return parsed.kind === "topic" ? `/t/${parsed.name}` : `/lang/${encodeURIComponent(parsed.name)}`;
 }

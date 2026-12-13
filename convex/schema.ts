@@ -261,6 +261,28 @@ export default defineSchema({
     posts: v.optional(v.number()),
   }).index("by_kind_rank", ["kind", "rank"]),
 
+  /**
+   * A repository's tags (`t:<topic>`, `l:<language>`), as GitHub last
+   * reported them. Saved whenever a post quotes the repository.
+   */
+  repoTags: defineTable({
+    repoKey: v.string(),
+    tags: v.array(v.string()),
+    fetchedAt: v.number(),
+  }).index("by_repo", ["repoKey"]),
+
+  /**
+   * A top-level post's tags, from its first repository. Written by the posts
+   * trigger; `at` is the post's time, so tag pages list newest first.
+   */
+  postTags: defineTable({
+    tag: v.string(),
+    postId: v.id("posts"),
+    at: v.number(),
+  })
+    .index("by_tag", ["tag", "at"])
+    .index("by_post", ["postId"]),
+
   /** One reaction per person per post. */
   reactions: defineTable({
     postId: v.id("posts"),

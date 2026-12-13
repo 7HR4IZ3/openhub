@@ -122,6 +122,11 @@ after a deploy that touches it.
 - [ ] Topic and language pages (`/t/<topic>`, `/lang/<language>`) list
       posts about matching repositories; topic chips on a repository and on
       a post link there.
+- [ ] Quote code from a repository with GitHub topics: the new post's page
+      shows its language and topic chips at once. A reply with code has
+      none.
+- [ ] After `tags:backfill`, an older post about a tagged repository shows
+      on that topic's page.
 
 ## Known gaps
 

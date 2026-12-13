@@ -93,9 +93,14 @@ export const SHA = "a".repeat(40);
 /**
  * Stubs `fetch` with a fake GitHub: `files` maps `owner/repo/path` (at any
  * commit) to its text, and `privateRepos` lists `owner/repo`s the API calls
- * private. Returns the URLs requested, to count fetches.
+ * private, and `meta` gives repositories topics and a language. Returns the
+ * URLs requested, to count fetches.
  */
-export function stubGitHub(files: Record<string, string>, privateRepos: string[] = []) {
+export function stubGitHub(
+  files: Record<string, string>,
+  privateRepos: string[] = [],
+  meta: Record<string, { topics?: string[]; language?: string | null }> = {},
+) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (input: string | URL) => {
     const url = String(input);
@@ -112,6 +117,7 @@ export function stubGitHub(files: Record<string, string>, privateRepos: string[]
         owner: { login: api[1] },
         private: privateRepos.includes(`${api[1]}/${api[2]}`),
         license: { spdx_id: "MIT" },
+        ...meta[`${api[1]}/${api[2]}`],
       });
     }
     return new Response("", { status: 404 });
