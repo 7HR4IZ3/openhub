@@ -1,31 +1,101 @@
 # Roadmap
 
-## v2.0: the core loop (this rewrite)
+Features are numbered **F1–F52** so plans, issues and commits can refer to
+them. The plan for each phase, with the data model and the build order, is in
+[`docs/plans/`](plans/README.md).
+
+## v2.0: the core loop (shipped)
 
 - [x] GitHub sign-in (Convex Auth, identity only)
 - [x] Repository search, trending this week, open-by-link
-- [x] Code reader: directory listing, README rendering, syntax-highlighted files, commit-pinned views
+- [x] Code reader: persistent file tree, README rendering, syntax-highlighted files, commit-pinned views
 - [x] Line selection with shareable `#L10-L24` permalinks
 - [x] Posts about code: server-verified excerpts pinned to a commit
 - [x] Text posts with a small Markdown subset
 - [x] Home feed, profile feed, per-repository discussion
 - [x] Likes and comments, live via Convex
 - [x] Responsive layout (phone, tablet, desktop) and light/dark themes
-- [ ] Production Convex deployment, GitHub OAuth app and Vercel environment variables (see `docs/SETUP.md`)
-- [ ] End-to-end check of sign-in → post → comment on the deployed app
+- [x] Production deployment on Vercel and Convex with GitHub sign-in
 
-## Next
+## v3: a social network for code
 
-1. **Notifications** for comments and likes on your posts.
-2. **Follows** for people and repositories, with a Following feed.
-3. **Discussion on a file.** In the reader, show the posts that quote the
-   open file next to the lines they quote.
-4. **AI explanations.** Explain a selection or a file with cited lines, using
-   `@convex-dev/agent`. Answers are read-only and never posted automatically.
-5. **Quote posts and bookmarks.**
-6. **Safety:** report, block, mute, and rate limiting with `@convex-dev/rate-limiter`.
+### Phase 0: foundations
 
-## Later
+Not user-facing. Phase 0 makes the rest safe to build: posts schema v3,
+replies as posts, write triggers for counts, rate limiting, background
+fan-out, a visibility check shared by every read, and moderator roles. See
+[`plans/phase-0-1.md`](plans/phase-0-1.md).
 
-Communities and lists, private repositories through a GitHub App, more
-providers, repository signals, maintainer tools.
+### Phase 1: social core
+
+- [ ] **F1 Follow people.** Follow and unfollow, follower and following counts and lists.
+- [ ] **F2 Follow repositories.** Posts about followed repositories reach your feed.
+- [ ] **F3 Feed tabs.** *Following* (chronological) and *For you* (ranked by engagement and your reading).
+- [ ] **F6 Mute and block.** Mute users, repositories and words. Blocking hides both ways and stops interaction.
+- [ ] **F8 Reposts and quote posts.** Repost to followers; a quote post embeds the original card with its code.
+- [ ] **F19 Bookmarks.** Private saves and a Bookmarks page.
+- [ ] **F21 Threaded replies.** Replies are posts: they can be liked and carry their own code.
+- [ ] **F49 Notifications.** Likes, replies, reposts, quotes, follows and mentions, grouped, live, with unread counts.
+- [ ] **F51 Reports and moderation.** Report posts and users, a moderation queue, spam limits for new accounts.
+
+### Phase 2: conversation and snippets
+
+- [ ] **F10 Several snippets in one post.** Compare implementations side by side.
+- [ ] **F11 Threads.** Chain your own posts into a walkthrough, each with its own snippet.
+- [ ] **F20 Bookmark folders.** Organise bookmarks into named folders.
+- [ ] **F22 Line comments on posts.** Reply about specific lines of a post's snippet.
+- [ ] **F24 "Answered" for questions.** Mark a question post and accept the reply that answered it.
+- [ ] **F26 Save snippets.** Save a selection from the reader to your library without posting.
+- [ ] **F27 Snippet collections.** Public or private collections with their own pages.
+- [ ] **F28 Notes on snippets.** A private Markdown note on each saved snippet.
+- [ ] **F33 Fork a snippet.** Start a new snippet from someone else's, credited to the original.
+
+### Phase 3: discovery
+
+- [ ] **F4 Follow topics and languages.** Mapped from repositories' GitHub topics and language.
+- [ ] **F5 Suggested people.** Maintainers of what you read, and authors you engage with.
+- [ ] **F34 Trending on OpenHub.** Most-discussed repositories and posts over 24 hours and 7 days.
+- [ ] **F35 Search posts and people.** Full-text search beside repository search.
+- [ ] **F36 Topic and language pages.** `/t/rust`: top posts, active repositories, people.
+- [ ] **F37 Explore filters.** Language, stars, recently active, has discussion, good first read.
+- [ ] **F39 Repository hub.** Top posts, most-discussed files (a heatmap on the tree), active people, followers.
+- [ ] **F40 Readable picks.** Small, well-structured repositories for learners.
+- [ ] **F41 Discussion markers in the reader.** Lines that posts quote are marked in the gutter; open the thread in place.
+- [ ] **F46 Richer profiles.** Bio, links, pinned post, top languages, and Posts, Replies, Snippets, Collections and Likes tabs.
+
+### Phase 4: rich posts and reach
+
+- [ ] **F9 Image and video attachments.** Up to four images or one short clip, alt text required.
+- [ ] **F12 Diff posts.** Quote a commit or a comparison between two refs as a diff.
+- [ ] **F13 Suggested-change posts.** "Here's how I'd write it", side by side with the original lines.
+- [ ] **F14 Drafts and scheduling.** Autosaved drafts and scheduled publishing.
+- [ ] **F15 Edit window.** Edit text for 10 minutes, marked as edited; quoted code never changes.
+- [ ] **F16 Polls.** With an optional snippet per option.
+- [ ] **F17 Mentions and hashtags.** `@login` notifies, `#topic` links, `owner/repo` auto-links.
+- [ ] **F18 Writing aids.** Markdown preview, and a quick picker to quote another file.
+- [ ] **F31 Snippet images.** "Copy as image": a styled PNG of a snippet.
+- [ ] **F32 Embeds.** Embed a pinned snippet or post card in blogs and docs.
+- [ ] **F52 Share cards, RSS and extension.** Open Graph images, RSS feeds, and a browser extension that adds "Discuss on OpenHub" to GitHub.
+
+### Phase 5: depth and retention
+
+- [ ] **F7 Feed tuning.** Hide someone's reposts; see less of a repository.
+- [ ] **F23 Reactions.** A small code-flavoured set (TIL, bug?, clean) beside likes.
+- [ ] **F25 View counts.** Reach for authors only.
+- [ ] **F29 "This code changed" alerts.** Saved snippets compare against the branch's latest version.
+- [ ] **F30 Original snippets.** Gist-style code that isn't from a repository, clearly labelled.
+- [ ] **F38 Curated tours.** "How Redis works in 6 files": ordered files with notes.
+- [ ] **F42 Quick file finder.** Press `t` to jump to any file.
+- [ ] **F43 Symbol outline.** Functions and types in the open file.
+- [ ] **F44 History and blame.** Who last changed these lines, quotable as a diff post.
+- [ ] **F45 Branch and tag picker.** Switch refs from the file tree.
+- [ ] **F47 Maintainer badges.** Verified maintainers and top contributors of a repository.
+- [ ] **F48 Reading activity.** Opt-in "recently read" on your profile.
+- [ ] **F50 Watch alerts and digest.** New discussion on followed repositories; a weekly email digest.
+
+## Carried over
+
+- **AI explanations.** Explain a selection or a file with cited lines, using
+  `@convex-dev/agent`. Answers are read-only and never posted automatically.
+- Communities and lists, private repositories through a GitHub App, more
+  providers (GitLab, Codeberg), maintainer analytics.
