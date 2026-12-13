@@ -18,6 +18,8 @@ export type Draft = {
   draftId?: string;
   /** Suggested changes, by `part:index` of the excerpt they replace. Kept in the tab only. */
   proposals?: Record<string, string>;
+  /** Set by Write's file picker on its way to the reader, so the reader offers "Add to post". */
+  picking?: boolean;
 };
 
 const KEY = "openhub:draft";
@@ -34,7 +36,15 @@ function parse(raw: string | null): Draft | null {
       d.proposals && typeof d.proposals === "object"
         ? Object.fromEntries(Object.entries(d.proposals).filter(([, v]) => typeof v === "string"))
         : undefined;
-    return { bodies: d.bodies, search: d.search, context: d.context, partSources, draftId, proposals };
+    return {
+      bodies: d.bodies,
+      search: d.search,
+      context: d.context,
+      partSources,
+      draftId,
+      proposals,
+      picking: d.picking === true,
+    };
   } catch {
     return null;
   }

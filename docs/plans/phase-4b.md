@@ -170,6 +170,19 @@ playing from Convex storage, and seeking in particular, wasn't tried.
 **Done when:** tests cover the ranking helper, and the route refuses bad
 names and private repositories.
 
+**As built:** `components/posts/file-picker.tsx`, `getFileList` in
+`lib/github.ts`, `rankPaths` in `lib/source.ts`, `tests/file-picker.test.ts`.
+The route takes `?ref=` (a full SHA from the post's code, or nothing for
+the default branch). The find icon sits on the last part only, since the
+reader's "Add to post" adds to the last part. Choosing a file marks the
+tab's draft `picking`, so the reader offers "Add to post" even before the
+post has code. The route's private-repository refusal is `getRepo`'s, as
+for the tree's listings, and wasn't covered by a new test (the tests don't
+run Next.js routes). Checked at 390, 768 and 1440px in light and dark
+against a local GitHub fixture (`GITHUB_API_URL`), including the keyboard
+flow; a GitHub listing over 2 MB won't fit Next.js's fetch cache and is
+fetched each time.
+
 ### 4b.6 A snippet per poll option (F16, rest) — M
 
 - **Schema:** each `poll.options[]` may carry `source`, a fetched excerpt.

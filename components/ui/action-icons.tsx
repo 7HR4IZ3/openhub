@@ -360,3 +360,14 @@ export function EmbedIcon(p: IconProps) {
     </Svg>
   );
 }
+
+export function FindFileIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M13 3.5H7A2.5 2.5 0 0 0 4.5 6v12A2.5 2.5 0 0 0 7 20.5h4" />
+      <path d="M13 3.5 18.5 9v2" />
+      <circle cx="16" cy="16" r="3" />
+      <path d="m18.2 18.2 2.3 2.3" />
+    </Svg>
+  );
+}

@@ -288,3 +288,24 @@ export async function getChange(
     })),
   };
 }
+
+/** The file picker lists at most this many files (F18). */
+export const MAX_TREE_FILES = 20_000;
+
+/**
+ * Every file in a repository at a commit, from the git trees API
+ * (recursive). Commit-addressed, so cached indefinitely. `truncated` when
+ * GitHub or this cap cut the list.
+ */
+export async function getFileList(
+  owner: string,
+  repo: string,
+  sha: string,
+): Promise<{ paths: string[]; truncated: boolean }> {
+  assertRepo(owner, repo);
+  if (!isFullSha(sha)) throw new GitHubError("Not found on GitHub.", 404, "not_found");
+  const res = await gh(`/repos/${owner}/${repo}/git/trees/${sha}?recursive=1`, { revalidate: false });
+  const data = (await res.json()) as { tree?: { path: string; type: string }[]; truncated?: boolean };
+  const paths = (data.tree ?? []).filter((e) => e.type === "blob").map((e) => e.path);
+  return { paths: paths.slice(0, MAX_TREE_FILES), truncated: !!data.truncated || paths.length > MAX_TREE_FILES };
+}

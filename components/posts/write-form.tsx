@@ -17,6 +17,7 @@ import {
   PencilIcon,
   PollIcon,
   QuestionIcon,
+  FindFileIcon,
 } from "@/components/ui/action-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import {
   MAX_POST_SOURCES,
   MAX_SCHEDULE_MS,
   MIN_SCHEDULE_MS,
+  readerBlobUrl,
   type SourceParam,
 } from "@/lib/source";
 import { cn } from "@/lib/utils";
@@ -38,6 +40,7 @@ import { DiffCard, type DiffView } from "./diff-card";
 import { ChangeField } from "./change-field";
 import { canAddMedia, IMAGE_ACCEPT, ImageFields, imagesReady, useImageUploads, type DraftImage } from "./image-fields";
 import { PostImages } from "./post-images";
+import { FilePicker, type PickerRepo } from "./file-picker";
 import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
 /**
@@ -81,6 +84,7 @@ export function WriteForm({
 
   const [bodies, setBodies] = useState<string[]>(() => Array.from({ length: Math.max(parts.length, 1) }, () => ""));
   const [adding, setAdding] = useState<number | null>(null);
+  const [finding, setFinding] = useState(false);
   const [changing, setChanging] = useState(false);
   const [question, setQuestion] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -308,223 +312,268 @@ export function WriteForm({
     }
   }
 
-  return (
-    <form
-      onSubmit={(e) => {
+  // The repositories the post quotes, for the file picker.
+  const pickerRepos: PickerRepo[] = [];
+  for (const s of pinned.flat()) {
+    if (
+      !pickerRepos.some(
+        (r) => r.owner.toLowerCase() === s.owner.toLowerCase() && r.repo.toLowerCase() === s.repo.toLowerCase(),
+      )
+    )
+      pickerRepos.push({ owner: s.owner, repo: s.repo, sha: s.sha });
+  }
+  const canFind = !previewing && !diff && (pinned[bodies.length - 1]?.length ?? 0) < MAX_POST_SOURCES;
+
+  // ⌘K / Ctrl+K opens the file picker.
+  useEffect(() => {
+    if (!canFind) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        void submit();
-      }}
-    >
-      <ol>
-        {bodies.map((body, i) => (
-          <Part
-            key={i}
-            index={i}
-            count={bodies.length}
-            body={body}
-            preview={previewing}
-            proposals={(parts[i] ?? []).map((_, j) => proposals[`${i}:${j}`])}
-            onPropose={(j, text) =>
-              setProposals((all) => {
-                const next = { ...all };
-                if (text === null) delete next[`${i}:${j}`];
-                else next[`${i}:${j}`] = text;
-                return next;
-              })
-            }
-            sources={parts[i] ?? []}
-            avatar={viewer ? { src: viewer.avatarUrl, name: viewer.login } : null}
-            adding={adding === i}
-            canAddCode={!diff && (parts[i]?.length ?? 0) < MAX_POST_SOURCES}
-            onChange={(text) => setBodies((b) => b.map((x, j) => (j === i ? text : x)))}
-            onSubmitShortcut={() => void submit()}
-            onToggleAdd={() => {
-              setAdding((a) => (a === i ? null : i));
-              setChanging(false);
-            }}
-            change={
-              i === 0 && !thread && !diff
-                ? {
-                    open: changing,
-                    toggle: () => {
-                      setChanging((c) => !c);
-                      setAdding(null);
-                    },
-                    repo: parts[0]?.[0] ? `${parts[0][0].owner}/${parts[0][0].repo}` : "",
-                    compare: (repo, base, head) =>
-                      go(pinned, bodies, new URLSearchParams({ compare: repo, base, head }).toString()),
-                    edit: (link) => go(pinned, bodies, new URLSearchParams({ link, part: "0", edit: "1" }).toString()),
-                  }
-                : null
-            }
-            onAddLink={(link) => go(pinned, bodies, new URLSearchParams({ link, part: String(i) }).toString())}
-            onRemoveSource={(j) => removeSource(i, j)}
-            onRemove={i > 0 ? () => removePart(i) : undefined}
-            question={
-              i === 0 && !replyToId
-                ? {
-                    on: question,
-                    toggle: () => {
-                      setQuestion((q) => !q);
-                      setPoll(null);
-                    },
-                  }
-                : null
-            }
-            images={
-              i === 0 && !thread
-                ? {
-                    list: uploads.images,
-                    canAdd: !poll && canAddMedia(uploads.images),
-                    add: (files) => void uploads.add(files),
-                    remove: uploads.remove,
-                  }
-                : null
-            }
-            poll={
-              i === 0 && !replyToId && !thread && !hasImages
-                ? {
-                    draft: poll,
-                    toggle: () => {
-                      setPoll((p) => (p ? null : newPollDraft()));
-                      setQuestion(false);
-                    },
-                    change: setPoll,
-                  }
-                : null
-            }
-            attachment={
-              i === 0 && (quoted || diff) ? (
-                <>
-                  {diff &&
-                    (previewing ? (
-                      <DiffCard diff={diff.view} />
-                    ) : (
-                      <DiffCard
-                        diff={diff.view}
-                        collapseAfter={30}
-                        actions={
-                          <button
-                            type="button"
-                            onClick={() => go(pinned, bodies, "", proposals, false)}
-                            aria-label="Remove the change"
-                            title="Remove"
-                            className={CARD_ACTION}
-                          >
-                            <Cross2Icon />
-                          </button>
-                        }
-                      />
-                    ))}
-                  {quoted && <QuotedPost quoted={quoted} className={diff ? "mt-3" : undefined} />}
-                </>
-              ) : null
-            }
-          />
-        ))}
-      </ol>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          {error}
-        </p>
-      )}
-      {schedule && (
-        <div className="mt-2 flex items-center gap-2 rounded-xl border border-line px-3 py-2">
-          <ClockIcon className="size-[18px] shrink-0 text-accent" />
-          <label htmlFor={`${formId}-at`} className="sr-only">
-            Publish at
-          </label>
-          <input
-            id={`${formId}-at`}
-            type="datetime-local"
-            value={schedule.value}
-            min={schedule.min}
-            max={schedule.max}
-            required
-            onChange={(e) => setSchedule({ ...schedule, value: e.target.value })}
-            className="min-w-0 flex-1 bg-transparent text-[15px] tabular-nums focus:outline-none"
-          />
-        </div>
-      )}
-      <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-3">
-        <div className="-ml-1.5 flex items-center gap-1">
-          {!replyToId && !diff && !hasImages && bodies.length < MAX_COMPOSE_PARTS && !previewing && !poll && (
+        setFinding(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canFind]);
+
+  return (
+    <>
+      <FilePicker
+        repos={pickerRepos}
+        open={finding}
+        onClose={() => setFinding(false)}
+        onPick={(r, path) => {
+          // The reader offers "Add to post" for this draft, even before it has code.
+          const saved = readDraft();
+          if (saved) writeDraft({ ...saved, picking: true });
+          setFinding(false);
+          router.push(readerBlobUrl(r.owner, r.repo, r.sha, path));
+        }}
+      />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <ol>
+          {bodies.map((body, i) => (
+            <Part
+              key={i}
+              index={i}
+              count={bodies.length}
+              body={body}
+              preview={previewing}
+              proposals={(parts[i] ?? []).map((_, j) => proposals[`${i}:${j}`])}
+              onPropose={(j, text) =>
+                setProposals((all) => {
+                  const next = { ...all };
+                  if (text === null) delete next[`${i}:${j}`];
+                  else next[`${i}:${j}`] = text;
+                  return next;
+                })
+              }
+              sources={parts[i] ?? []}
+              avatar={viewer ? { src: viewer.avatarUrl, name: viewer.login } : null}
+              adding={adding === i}
+              canAddCode={!diff && (parts[i]?.length ?? 0) < MAX_POST_SOURCES}
+              onChange={(text) => setBodies((b) => b.map((x, j) => (j === i ? text : x)))}
+              onSubmitShortcut={() => void submit()}
+              onToggleAdd={() => {
+                setAdding((a) => (a === i ? null : i));
+                setChanging(false);
+              }}
+              onFind={
+                i === bodies.length - 1 && !diff && (parts[i]?.length ?? 0) < MAX_POST_SOURCES
+                  ? () => setFinding(true)
+                  : null
+              }
+              change={
+                i === 0 && !thread && !diff
+                  ? {
+                      open: changing,
+                      toggle: () => {
+                        setChanging((c) => !c);
+                        setAdding(null);
+                      },
+                      repo: parts[0]?.[0] ? `${parts[0][0].owner}/${parts[0][0].repo}` : "",
+                      compare: (repo, base, head) =>
+                        go(pinned, bodies, new URLSearchParams({ compare: repo, base, head }).toString()),
+                      edit: (link) =>
+                        go(pinned, bodies, new URLSearchParams({ link, part: "0", edit: "1" }).toString()),
+                    }
+                  : null
+              }
+              onAddLink={(link) => go(pinned, bodies, new URLSearchParams({ link, part: String(i) }).toString())}
+              onRemoveSource={(j) => removeSource(i, j)}
+              onRemove={i > 0 ? () => removePart(i) : undefined}
+              question={
+                i === 0 && !replyToId
+                  ? {
+                      on: question,
+                      toggle: () => {
+                        setQuestion((q) => !q);
+                        setPoll(null);
+                      },
+                    }
+                  : null
+              }
+              images={
+                i === 0 && !thread
+                  ? {
+                      list: uploads.images,
+                      canAdd: !poll && canAddMedia(uploads.images),
+                      add: (files) => void uploads.add(files),
+                      remove: uploads.remove,
+                    }
+                  : null
+              }
+              poll={
+                i === 0 && !replyToId && !thread && !hasImages
+                  ? {
+                      draft: poll,
+                      toggle: () => {
+                        setPoll((p) => (p ? null : newPollDraft()));
+                        setQuestion(false);
+                      },
+                      change: setPoll,
+                    }
+                  : null
+              }
+              attachment={
+                i === 0 && (quoted || diff) ? (
+                  <>
+                    {diff &&
+                      (previewing ? (
+                        <DiffCard diff={diff.view} />
+                      ) : (
+                        <DiffCard
+                          diff={diff.view}
+                          collapseAfter={30}
+                          actions={
+                            <button
+                              type="button"
+                              onClick={() => go(pinned, bodies, "", proposals, false)}
+                              aria-label="Remove the change"
+                              title="Remove"
+                              className={CARD_ACTION}
+                            >
+                              <Cross2Icon />
+                            </button>
+                          }
+                        />
+                      ))}
+                    {quoted && <QuotedPost quoted={quoted} className={diff ? "mt-3" : undefined} />}
+                  </>
+                ) : null
+              }
+            />
+          ))}
+        </ol>
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            {error}
+          </p>
+        )}
+        {schedule && (
+          <div className="mt-2 flex items-center gap-2 rounded-xl border border-line px-3 py-2">
+            <ClockIcon className="size-[18px] shrink-0 text-accent" />
+            <label htmlFor={`${formId}-at`} className="sr-only">
+              Publish at
+            </label>
+            <input
+              id={`${formId}-at`}
+              type="datetime-local"
+              value={schedule.value}
+              min={schedule.min}
+              max={schedule.max}
+              required
+              onChange={(e) => setSchedule({ ...schedule, value: e.target.value })}
+              className="min-w-0 flex-1 bg-transparent text-[15px] tabular-nums focus:outline-none"
+            />
+          </div>
+        )}
+        <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-3">
+          <div className="-ml-1.5 flex items-center gap-1">
+            {!replyToId && !diff && !hasImages && bodies.length < MAX_COMPOSE_PARTS && !previewing && !poll && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBodies((b) => [...b, ""]);
+                  setAdding(null);
+                }}
+                aria-label="Add another post to this thread"
+                title="Add to thread"
+                className="grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent"
+              >
+                <PlusIcon className="size-[18px]" />
+              </button>
+            )}
+            {!replyToId && !diff && !hasImages && (
+              <button
+                type="button"
+                onClick={() => {
+                  const now = Date.now();
+                  // An hour ahead, on a five-minute mark.
+                  const start = Math.ceil((now + 60 * 60 * 1000) / 300_000) * 300_000;
+                  setSchedule((s) =>
+                    s
+                      ? null
+                      : {
+                          value: toLocalInput(start),
+                          min: toLocalInput(now + MIN_SCHEDULE_MS),
+                          max: toLocalInput(now + MAX_SCHEDULE_MS),
+                        },
+                  );
+                }}
+                aria-pressed={schedule !== null}
+                aria-label="Schedule"
+                title={schedule ? "Post now instead" : "Schedule"}
+                className={cn(
+                  "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
+                  schedule && "text-accent",
+                )}
+              >
+                <ClockIcon active={schedule !== null} className="size-[19px]" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
-                setBodies((b) => [...b, ""]);
+                setPreviewing((p) => !p);
                 setAdding(null);
               }}
-              aria-label="Add another post to this thread"
-              title="Add to thread"
-              className="grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent"
-            >
-              <PlusIcon className="size-[18px]" />
-            </button>
-          )}
-          {!replyToId && !diff && !hasImages && (
-            <button
-              type="button"
-              onClick={() => {
-                const now = Date.now();
-                // An hour ahead, on a five-minute mark.
-                const start = Math.ceil((now + 60 * 60 * 1000) / 300_000) * 300_000;
-                setSchedule((s) =>
-                  s
-                    ? null
-                    : {
-                        value: toLocalInput(start),
-                        min: toLocalInput(now + MIN_SCHEDULE_MS),
-                        max: toLocalInput(now + MAX_SCHEDULE_MS),
-                      },
-                );
-              }}
-              aria-pressed={schedule !== null}
-              aria-label="Schedule"
-              title={schedule ? "Post now instead" : "Schedule"}
+              aria-pressed={previewing}
+              aria-label="Preview"
+              title={previewing ? "Back to editing" : "Preview"}
               className={cn(
                 "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
-                schedule && "text-accent",
+                previewing && "text-accent",
               )}
             >
-              <ClockIcon active={schedule !== null} className="size-[19px]" />
+              <EyeIcon active={previewing} className="size-[19px]" />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setPreviewing((p) => !p);
-              setAdding(null);
-            }}
-            aria-pressed={previewing}
-            aria-label="Preview"
-            title={previewing ? "Back to editing" : "Preview"}
-            className={cn(
-              "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
-              previewing && "text-accent",
-            )}
-          >
-            <EyeIcon active={previewing} className="size-[19px]" />
-          </button>
+          </div>
+          <p className="text-xs text-ink-3 max-sm:hidden">Markdown works. ⌘/Ctrl + Enter to post.</p>
+          <Button type="submit" size="sm" disabled={!canPost} className="ml-auto">
+            {schedule
+              ? pending
+                ? "Scheduling…"
+                : "Schedule"
+              : pending
+                ? diff || parts.some((p) => p.length > 0)
+                  ? "Checking source…"
+                  : "Posting…"
+                : thread
+                  ? "Post all"
+                  : replyToId
+                    ? "Reply"
+                    : "Post"}
+          </Button>
         </div>
-        <p className="text-xs text-ink-3 max-sm:hidden">Markdown works. ⌘/Ctrl + Enter to post.</p>
-        <Button type="submit" size="sm" disabled={!canPost} className="ml-auto">
-          {schedule
-            ? pending
-              ? "Scheduling…"
-              : "Schedule"
-            : pending
-              ? diff || parts.some((p) => p.length > 0)
-                ? "Checking source…"
-                : "Posting…"
-              : thread
-                ? "Post all"
-                : replyToId
-                  ? "Reply"
-                  : "Post"}
-        </Button>
-      </div>
-    </form>
+      </form>
+    </>
   );
 }
 
@@ -542,6 +591,7 @@ function Part({
   onChange,
   onSubmitShortcut,
   onToggleAdd,
+  onFind,
   onAddLink,
   onRemoveSource,
   onRemove,
@@ -585,6 +635,8 @@ function Part({
   onChange: (text: string) => void;
   onSubmitShortcut: () => void;
   onToggleAdd: () => void;
+  /** Opens the file picker; on the last part only, where the reader adds code. */
+  onFind: (() => void) | null;
   onAddLink: (link: string) => void;
   onRemoveSource: (index: number) => void;
   onRemove?: () => void;
@@ -736,6 +788,20 @@ function Part({
                 )}
               >
                 <AddCodeIcon active={adding} className="size-[19px]" />
+              </button>
+            )}
+            {onFind && (
+              <button
+                type="button"
+                onClick={onFind}
+                aria-label="Find a file to quote"
+                title="Find a file (⌘K)"
+                className={cn(
+                  "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
+                  !canAddCode && "-ml-1.5",
+                )}
+              >
+                <FindFileIcon className="size-[19px]" />
               </button>
             )}
             {change && (

@@ -228,6 +228,16 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   button (a plus; the label hides on phones) beside Discuss, which brings
   the selection back to Write's last part. The text is kept in the tab
   meanwhile.
+- **File picker** (`components/posts/file-picker.tsx`): ⌘K (Ctrl+K) in
+  Write, or the find icon (a page with a magnifier) after the add-code icon
+  on the last part, opens a native dialog 12vh from the top, up to 560px
+  wide: chips of the repositories the post quotes (when it quotes several,
+  the chosen one accent), or an `owner/repo` field when it quotes none,
+  then a borderless search field with a magnifier and ×, then up to 50
+  files in Geist Mono: a file icon, the name in ink and its folder in ink-3,
+  both truncating. Arrow keys move the sunken highlight; Enter or a click
+  opens the file in the reader at the same commit. Loading shows four
+  pulsing bars; "No files match." when nothing does.
 - **Line comments** (`components/posts/line-comments.tsx`): on a post's
   own page, its code's line numbers are clickable like the reader's (click,
   shift-click to extend). A selection shows a small pill under the code:

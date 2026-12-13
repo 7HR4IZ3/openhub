@@ -31,6 +31,7 @@ small, pinned code excerpts that posts quote.
 | `app/(social)/` | Feed-style pages that share the three-column shell: home, explore, compose, post (with its reactions and quotes), profile, bookmarks, notifications, privacy settings |
 | `app/(reader)/repos/...` | The code reader (wide shell, no right rail). The repository layout keeps the header and file tree; the page renders the path bar and content |
 | `app/api/repos/.../contents` | Folder listings for the file tree (public repositories only) |
+| `app/api/repos/.../files` | Every file path at a commit, for Write's file picker (`getFileList`: the git trees API, recursive, at most 20,000) |
 | `app/auth/*` | Convex Auth route handlers (sign-in proxy, refresh, sign-out) |
 | `app/signin` | GitHub sign-in page |
 | `components/shell` | Navigation, account menu, page frame |
@@ -273,6 +274,15 @@ to commits once the page has resolved them, and keeps the text in
 `sessionStorage` (`components/posts/draft.ts`) while code is added from the
 reader or by link. The previews on Write are fetched by the Next.js server
 for display only; publishing sends coordinates and Convex fetches again.
+
+Write's file picker (F18, `components/posts/file-picker.tsx`) lists a
+repository's files through `/api/repos/<owner>/<repo>/files?ref=`, which
+refuses private repositories (`getRepo`), pins the ref (or the default
+branch) to a commit and caches the listing by SHA; the browser keeps each
+listing for the tab. `rankPaths` (`lib/source.ts`) filters it. Choosing a
+file sets `picking` on the tab's draft and opens the reader at the same
+commit, whose selection toolbar then offers "Add to post" even before the
+draft has code; Write clears the flag when it saves the draft again.
 
 ### Writes and triggers
 

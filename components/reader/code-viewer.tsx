@@ -65,7 +65,7 @@ export function CodeViewer({
   // Selections join the draft's last part, while it has room for more code.
   const saved = useDraft();
   const lastPart = saved ? saved.bodies.length - 1 : 0;
-  const hasCode = saved ? saved.partSources.some((n) => n > 0) || saved.bodies.length > 1 : false;
+  const hasCode = saved ? saved.partSources.some((n) => n > 0) || saved.bodies.length > 1 || !!saved.picking : false;
   const draft = saved && hasCode && (saved.partSources[lastPart] ?? 0) < MAX_POST_SOURCES ? saved : null;
   const gutterCh = String(lineCount).length;
 

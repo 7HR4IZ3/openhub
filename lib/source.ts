@@ -915,3 +915,49 @@ export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"
 export function isImageType(type: string | null | undefined): boolean {
   return !!type && (IMAGE_TYPES as readonly string[]).includes(type.toLowerCase());
 }
+
+/*
+ * The file picker's ranking (F18). A query matches a path when it is a
+ * substring of it, or failing that a subsequence of its characters. Matches
+ * in the file name beat matches in folders, earlier beats later, and
+ * shorter paths win ties.
+ */
+function pathScore(path: string, q: string): number | null {
+  const lower = path.toLowerCase();
+  const slash = lower.lastIndexOf("/");
+  const base = lower.slice(slash + 1);
+  if (base === q) return 10_000;
+  if (base.startsWith(q)) return 8_000 - base.length;
+  const inBase = base.indexOf(q);
+  if (inBase >= 0) return 6_000 - inBase;
+  const inPath = lower.indexOf(q);
+  if (inPath >= 0) return 4_000 - inPath;
+  // Subsequence: every character in order; fewer gaps score higher.
+  let at = -1;
+  let gaps = 0;
+  for (const ch of q) {
+    const next = lower.indexOf(ch, at + 1);
+    if (next < 0) return null;
+    if (at >= 0 && next > at + 1) gaps++;
+    at = next;
+  }
+  return 2_000 - gaps * 20 - (at <= slash ? 500 : 0);
+}
+
+/** The best `limit` paths for a query; with no query, the shallowest first. */
+export function rankPaths(paths: readonly string[], query: string, limit = 50): string[] {
+  const q = query.trim().toLowerCase().replace(/\s+/g, "");
+  const depth = (p: string) => p.split("/").length;
+  if (!q) {
+    return [...paths].sort((a, b) => depth(a) - depth(b) || a.localeCompare(b)).slice(0, limit);
+  }
+  const scored: { path: string; score: number }[] = [];
+  for (const path of paths) {
+    const score = pathScore(path, q);
+    if (score !== null) scored.push({ path, score });
+  }
+  return scored
+    .sort((a, b) => b.score - a.score || a.path.length - b.path.length || a.path.localeCompare(b.path))
+    .slice(0, limit)
+    .map((s) => s.path);
+}

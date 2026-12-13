@@ -234,6 +234,13 @@ after a deploy that touches it.
       video, or a .mov is refused with a message. An embed of the post
       plays the video too.
 
+- [ ] In Write with code from a repository, press ⌘K (Ctrl+K): the
+      repository's files list; type part of a name, press Enter, select
+      lines in the reader and tap "Add to post": Write comes back with the
+      text and both excerpts. With no code yet, the picker asks for
+      `owner/repo` first, and "Add to post" still shows in the reader. A
+      private repository answers "Not found on GitHub".
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the
