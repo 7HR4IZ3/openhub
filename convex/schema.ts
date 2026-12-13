@@ -364,6 +364,31 @@ export default defineSchema({
     .index("by_tag", ["tag", "at"])
     .index("by_post", ["postId"]),
 
+  /**
+   * A person's own GitHub token, used for their own GitHub requests so they
+   * get GitHub's per-person limits. Encrypted with `GITHUB_TOKEN_KEY`
+   * (`convex/githubTokens.ts`); only tokens without repository scopes are kept.
+   */
+  githubTokens: defineTable({
+    userId: v.id("users"),
+    ciphertext: v.string(),
+    iv: v.string(),
+    /** The scopes GitHub reported for the token, comma-separated. */
+    scopes: v.string(),
+    updatedAt: v.number(),
+  }).index("by_user", ["userId"]),
+
+  /** A pending "connect GitHub" round trip, claimed once by its callback. */
+  githubConnects: defineTable({
+    userId: v.id("users"),
+    stateHash: v.string(),
+    codeVerifier: v.string(),
+    redirectTo: v.string(),
+    expiresAt: v.number(),
+  })
+    .index("by_state", ["stateHash"])
+    .index("by_user", ["userId"]),
+
   /** One reaction per person per post. */
   /** Write's drafts on the server, newest first, at most `MAX_DRAFTS` per person. Text and coordinates only. */
   drafts: defineTable({

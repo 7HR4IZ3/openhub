@@ -2,9 +2,9 @@
 
 import { useOauth, useSignInWithGithub } from "@convex-dev/auth/methods/github/react";
 import { GitHubLogoIcon } from "@radix-ui/react-icons";
-import { useConvexAuth } from "convex/react";
+import { useAction, useConvexAuth } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 
@@ -22,9 +22,20 @@ export function SignInPanel({ next }: { next: string | null }) {
   const [error, setError] = useState<string | null>(null);
   const target = safeNext(next);
 
+  const startConnect = useAction(api.githubTokens.startConnect);
+  const leaving = useRef(false);
+
   useEffect(() => {
-    if (isAuthenticated) router.replace(target);
-  }, [isAuthenticated, router, target]);
+    if (!isAuthenticated || leaving.current) return;
+    leaving.current = true;
+    // Once signed in, pass through GitHub once more to keep your own token
+    // (convex/githubTokens.ts). GitHub has already approved the same scopes,
+    // so it comes straight back. Without it, or if anything fails, go on.
+    const back = new URL(target, window.location.origin).toString();
+    startConnect({ redirectTo: back, onlyIfMissing: true })
+      .then((url) => (url ? window.location.assign(url) : router.replace(target)))
+      .catch(() => router.replace(target));
+  }, [isAuthenticated, router, target, startConnect]);
 
   const shownError = error ?? (flowError ? "GitHub sign-in didn't complete. Try again." : null);
 

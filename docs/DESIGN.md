@@ -438,7 +438,11 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   with one line on what it does. People rows have an outline Unblock or
   Unmute pill (text, because an icon would be ambiguous there); repository
   and word rows have an × icon. Words has a field and a Mute button on top.
-  Reached from the account menu, and on phones from a gear on your own
+  Where the deployment keeps people's own GitHub tokens, a fifth tab,
+  GitHub, says what the token is for and shows one row: the GitHub mark,
+  "Connected" (with an accent check) or "Not connected", and an outline
+  Connect or Disconnect pill. Signing in passes through GitHub a second time
+  with nothing to click. Reached from the account menu, and on phones from a gear on your own
   profile.
 - **Notifications:** one row per group, with the kind's icon in a 40px
   column, up to three overlapping avatars, "Ana and 4 others reacted to your

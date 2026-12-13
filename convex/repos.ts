@@ -5,6 +5,7 @@ import { internal } from "./_generated/api";
 import { action, internalQuery, query } from "./_generated/server";
 import { internalMutation, mutation } from "./functions";
 import { fetchRepoMeta } from "./github";
+import { userToken } from "./githubTokens";
 import { requireUser, requireWriterById } from "./guards";
 import { enforceLimit } from "./limits";
 import { isValidRepoPart, repoKey } from "../lib/source";
@@ -34,7 +35,7 @@ export const follow = action({
     const key = repoKey(owner, repo);
     let names = { owner, repo };
     if (!(await ctx.runQuery(internal.repos.knownRepo, { repoKey: key }))) {
-      const meta = await fetchRepoMeta(owner, repo);
+      const meta = await fetchRepoMeta(owner, repo, await userToken(ctx, userId));
       if (meta === null || meta.private) {
         throw new ConvexError("Only public repositories can be followed. If this one is public, try again shortly.");
       }

@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
 import { fetchChangedFile, fetchRepoMeta } from "./github";
+import { userToken } from "./githubTokens";
 import { internalMutation } from "./functions";
 import { requireWriterById } from "./guards";
 import { enforceLimit } from "./limits";
@@ -106,9 +107,11 @@ export async function fetchSources(ctx: ActionCtx, userId: Id<"users">, refs: So
   }
   if (firstOfFile.size === 0) return [];
   await ctx.runMutation(internal.quote.spendFetch, { userId, count: firstOfFile.size });
+  // Files come from raw.githubusercontent.com without any token, so only public files can be read.
+  const user = await userToken(ctx, userId);
   const [texts, metaList] = await Promise.all([
     Promise.all([...firstOfFile.values()].map((r) => fetchFile(r.owner, r.repo, r.commitSha, r.path))),
-    Promise.all([...firstOfRepo.values()].map((r) => fetchRepoMeta(r.owner, r.repo))),
+    Promise.all([...firstOfRepo.values()].map((r) => fetchRepoMeta(r.owner, r.repo, user))),
   ]);
   const files = new Map([...firstOfFile.keys()].map((k, i) => [k, texts[i]!]));
   const metas = new Map([...firstOfRepo.keys()].map((k, i) => [k, metaList[i] ?? null]));
@@ -170,11 +173,12 @@ export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRe
   const { owner, repo, baseSha, headSha, path } = ref;
   const fork = ref.fork ?? null;
   await ctx.runMutation(internal.quote.spendFetch, { userId, count: 1 });
-  const meta = await fetchRepoMeta(owner, repo);
+  const user = await userToken(ctx, userId);
+  const meta = await fetchRepoMeta(owner, repo, user);
   if (meta === null) throw new ConvexError("That repository isn't available.");
   if (meta.private) throw new ConvexError("Only public repositories can be quoted.");
   // The head's fork must be public too: its commits are what the diff shows.
-  const forkMeta = fork ? await fetchRepoMeta(fork.owner, fork.repo) : null;
+  const forkMeta = fork ? await fetchRepoMeta(fork.owner, fork.repo, user) : null;
   if (fork && forkMeta === null) throw new ConvexError("That fork isn't available.");
   if (forkMeta?.private) throw new ConvexError("Only public repositories can be quoted.");
   const change = await fetchChangedFile(
@@ -184,6 +188,7 @@ export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRe
     headSha.toLowerCase(),
     path,
     forkMeta ? { owner: forkMeta.owner, repo: forkMeta.repo } : null,
+    user,
   );
   if (change.patch.split("\n").length > MAX_DIFF_LINES) {
     throw new ConvexError(`That change is too long to post: ${MAX_DIFF_LINES} lines at most.`);

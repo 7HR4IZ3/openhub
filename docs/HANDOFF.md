@@ -32,6 +32,9 @@ each working session.
   tags as they're typed (`components/ui/suggest-input.tsx`), and every part
   of a thread takes what a single post takes (code, a change, images or a
   video, a poll with option code), like separate posts stitched together.
+  People's own GitHub tokens (public data only) are used for their GitHub
+  requests once `GITHUB_TOKEN_KEY` is set; see DECISIONS and LAUNCH, which
+  lists the OAuth callback URL change it needs first.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

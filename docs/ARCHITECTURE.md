@@ -427,10 +427,26 @@ only skips blocked pairs, to keep feeds dense.
 - **Private code can't be posted.** That raw URL serves only public
   repositories without credentials. The action also checks the repo's
   `private` flag when GitHub metadata is available.
-- **No user GitHub tokens.** Sign-in asks GitHub for `read:user` and
-  `user:email` only. The reader uses an optional server credential,
-  `GITHUB_API_TOKEN`, for rate limits on public data. It never reaches the
-  browser.
+- **People's own GitHub tokens, public data only.** Sign-in asks GitHub for
+  `read:user` and `user:email` only. With `GITHUB_TOKEN_KEY` set, the sign-in
+  page then sends the browser through GitHub's authorize page once more (same
+  app and scopes, so no prompt) to `<CONVEX_SITE_URL>/oauth/connect/github`
+  (`convex/http.ts`, `convex/githubTokens.ts`). The callback claims the
+  pending row by its state hash, exchanges the code with PKCE, and keeps the
+  token (`githubTokens`, encrypted, the user id as additional data) only if
+  `/user` returns the signed-in account and `X-OAuth-Scopes` has nothing
+  beyond those two scopes. Convex actions (`fetchSources`, `fetchDiff`,
+  following a repository) call the API with it first (`githubApi` in
+  `convex/github.ts`), and with `GITHUB_API_TOKEN` when GitHub rejects it
+  (then it is deleted) or rate-limits it. Raw file fetches never carry a
+  token. The Next.js server (`lib/github.ts`) uses `GITHUB_API_TOKEN` first,
+  so the shared cache keeps working, and the person's token when that is
+  rate-limited, or first for repository search (`callWithFallback` in
+  `lib/github-fallback.ts`). It gets the token from
+  `githubTokens.forServer`, which answers only with `OPENHUB_SERVER_SECRET`
+  and the person's session (`lib/github-user.ts`). No token ever reaches a
+  browser. The privacy page's GitHub tab connects or disconnects it;
+  signing out disconnects it and asks GitHub to revoke it.
 - **Authorization.** Every mutation resolves the user with `getAuthUserId`
   through `convex/guards.ts`. Suspended users can read, delete their own
   posts, and undo things (unfollow, undo a repost, block, mute), nothing

@@ -22,6 +22,7 @@ npm run dev             # in a second terminal, http://localhost:3000
 | `NEXT_PUBLIC_CONVEX_URL` | yes | Convex deployment URL |
 | `GITHUB_API_TOKEN` | recommended | Server token for public GitHub reads. Without it the reader gets 60 GitHub API requests an hour per server IP. Use a fine-grained token with no repository permissions. |
 | `GITHUB_API_URL` | no | Override the API base, for GitHub Enterprise or a local fixture server |
+| `OPENHUB_SERVER_SECRET` | with `GITHUB_TOKEN_KEY` | The same value as in Convex. Lets this server ask Convex for the signed-in person's own GitHub token. Never prefix it with `NEXT_PUBLIC_`. |
 
 **Convex** (`npx convex env set NAME value`):
 
@@ -31,13 +32,18 @@ npm run dev             # in a second terminal, http://localhost:3000
 | `AUTH_GITHUB_CLIENT_SECRET` | yes | GitHub OAuth app secret |
 | `SITE_URL` | yes in production | Comma-separated origins sign-in may return to, for example `https://openhub.example,http://localhost:3000` |
 | `GITHUB_API_TOKEN` | recommended | Same kind of token, used when verifying quoted code |
+| `GITHUB_TOKEN_KEY` | no | Any long random string. Turns on people's own GitHub tokens (see DECISIONS) and encrypts them. Changing it forgets every kept token; people reconnect at their next sign-in. Needs the OAuth app's callback URL changed (below). |
+| `OPENHUB_SERVER_SECRET` | with `GITHUB_TOKEN_KEY` | A second long random string, also set on the Next.js server |
 
 ### GitHub OAuth app
 
 1. Create an OAuth app at GitHub → Settings → Developer settings → OAuth Apps.
 2. **Authorization callback URL:** `<CONVEX_SITE_URL>/oauth/github/callback`.
    Find the site URL with `npx convex env get CONVEX_SITE_URL`. It ends in
-   `.convex.site`.
+   `.convex.site`. With `GITHUB_TOKEN_KEY` set, use `<CONVEX_SITE_URL>/oauth`
+   instead: GitHub accepts any callback under it, and both sign-in
+   (`/oauth/github/callback`) and connecting a token (`/oauth/connect/github`)
+   are.
 3. Set the client ID and secret on the Convex deployment as shown above.
 
 Each Convex deployment (dev and prod) has its own site URL, so use one OAuth

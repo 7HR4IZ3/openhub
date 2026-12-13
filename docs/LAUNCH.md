@@ -16,6 +16,12 @@ setting, a manual step or a hand check adds a line here.
 - [ ] `GITHUB_API_TOKEN`: a fine-grained token with no repository
       permissions. Without it, quoting code shares GitHub's 60 requests an
       hour.
+- [ ] `GITHUB_TOKEN_KEY` and `OPENHUB_SERVER_SECRET`: two long random
+      strings (`openssl rand -base64 32`), for people's own GitHub tokens.
+      **First** change the OAuth app's callback URL to `<CONVEX_SITE_URL>/oauth`
+      (GitHub → Settings → Developer settings → OAuth Apps), or connecting
+      fails at GitHub with a redirect error. Leave both unset to keep using
+      only the server token.
 - [ ] `ADMIN_GITHUB_LOGINS=7HR4IZ3`. The account becomes admin at its next
       sign-in (sign out and in again if it already exists).
 
@@ -25,6 +31,8 @@ setting, a manual step or a hand check adds a line here.
       every Vercel build deploys the Convex functions first.
 - [ ] `CONVEX_DEPLOY_KEY` (Preview), or `NEXT_PUBLIC_CONVEX_URL` for Preview.
 - [ ] `GITHUB_API_TOKEN`: same kind of token, for the reader.
+- [ ] `OPENHUB_SERVER_SECRET`: the same value as in Convex (Production and
+      Preview), if you set `GITHUB_TOKEN_KEY`.
 
 ## After each deploy
 
@@ -45,7 +53,7 @@ setting, a manual step or a hand check adds a line here.
 | Phase 3 (search, reader markers)                                            | `migrations:runAll --prod` fills `searchText` on older posts and people, and `codeRefs` for older posts                                                                                                           | run once after the Phase 3 deploy |
 | Phase 3 (topics)                                                            | `npx convex run tags:backfill --prod` tags older posts with their repositories' GitHub topics and language                                                                                                        | run once, after the migrations    |
 | Phase 4 (edits, hashtags, polls, drafts, scheduling, diffs, images)         | nothing: optional fields and new `pollVotes`, `drafts`, `scheduledPosts` and `uploads` tables. Older text posts' hashtags aren't backfilled. The daily "delete unused image uploads" cron starts with the deploy. | —                                 |
-| Phase 4b (videos, poll options' code, thread parts)                        | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`, `scheduledPosts.parts[].diff` and `.poll`)                                                                                                     | —                                 |
+| Phase 4b (videos, poll options' code, thread parts, own GitHub tokens)     | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`, `scheduledPosts.parts[].diff` and `.poll`), and new `githubTokens` and `githubConnects` tables                                                                                                     | —                                 |
 
 ### Scheduled jobs (Convex dashboard → Crons)
 
@@ -264,6 +272,17 @@ after a deploy that touches it.
       the first thread (without images) a few minutes ahead: it publishes
       the same way. A part with both a poll and images, or code and a
       change, is refused.
+
+- [ ] With `GITHUB_TOKEN_KEY` set, sign out and sign in: after GitHub, the
+      browser passes through GitHub a second time without a prompt and
+      lands where it started. Settings → Privacy → GitHub says Connected.
+      In the Convex dashboard, `githubTokens` has one row whose ciphertext
+      isn't the token. Publish a post with code: the Logs show no GitHub
+      errors. Disconnect: the row goes, and GitHub → Settings →
+      Applications → Authorized OAuth Apps still lists OpenHub (only the
+      token was revoked). Connect again from the same tab. Revoke OpenHub on
+      GitHub, then publish: it still works (server token), and the row is
+      gone.
 
 ## Known gaps
 

@@ -3,12 +3,38 @@ import { env } from "./_generated/server";
 import { compareHeadSpec, type ForkRef } from "../lib/source";
 
 /**
- * GitHub calls made from Convex actions. Only public metadata, with the
- * optional server token for rate limits; never a user's token.
+ * GitHub calls made from Convex actions: public metadata and changes only.
+ * Each uses the person's own token when they have one (`convex/githubTokens.ts`;
+ * it carries no repository scope), else the optional server token.
  */
+
+/** A signed-in person's own GitHub token, and how to forget it when GitHub rejects it. */
+export type UserToken = { value: string; drop: () => Promise<void> };
+
+const BASE_HEADERS = { Accept: "application/vnd.github+json", "User-Agent": "openhub" };
+
+function rateLimited(res: Response): boolean {
+  return (res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0";
+}
+
+/**
+ * Calls the GitHub API with the person's token first. A rejected token is
+ * forgotten; a rejected or rate-limited one falls back to the server token.
+ */
+export async function githubApi(url: string, user: UserToken | null = null): Promise<Response> {
+  if (user) {
+    const res = await fetch(url, { headers: { ...BASE_HEADERS, Authorization: `Bearer ${user.value}` } });
+    if (res.status === 401) await user.drop();
+    else if (!rateLimited(res)) return res;
+  }
+  const server = env.GITHUB_API_TOKEN;
+  return fetch(url, { headers: server ? { ...BASE_HEADERS, Authorization: `Bearer ${server}` } : BASE_HEADERS });
+}
+
 export async function fetchRepoMeta(
   owner: string,
   repo: string,
+  user: UserToken | null = null,
 ): Promise<{
   owner: string;
   repo: string;
@@ -17,13 +43,8 @@ export async function fetchRepoMeta(
   topics: string[];
   language: string | null;
 } | null> {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "User-Agent": "openhub",
-  };
-  if (env.GITHUB_API_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_API_TOKEN}`;
   try {
-    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers });
+    const res = await githubApi(`https://api.github.com/repos/${owner}/${repo}`, user);
     if (!res.ok) return null;
     const data = (await res.json()) as {
       name: string;
@@ -60,18 +81,14 @@ export async function fetchChangedFile(
   head: string,
   path: string,
   fork: ForkRef | null = null,
+  user: UserToken | null = null,
 ): Promise<{ patch: string; additions: number; deletions: number }> {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "User-Agent": "openhub",
-  };
-  if (env.GITHUB_API_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_API_TOKEN}`;
   const url = base
     ? `https://api.github.com/repos/${owner}/${repo}/compare/${base}...${compareHeadSpec(repo, head, fork)}`
     : `https://api.github.com/repos/${owner}/${repo}/commits/${head}`;
   let res: Response;
   try {
-    res = await fetch(url, { headers });
+    res = await githubApi(url, user);
   } catch {
     throw new ConvexError("GitHub couldn't be reached. Try again shortly.");
   }

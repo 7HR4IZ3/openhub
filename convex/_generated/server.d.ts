@@ -34,6 +34,8 @@ type Env = {
   readonly AUTH_GITHUB_CLIENT_ID: string;
   readonly AUTH_GITHUB_CLIENT_SECRET: string;
   readonly GITHUB_API_TOKEN: string | undefined;
+  readonly GITHUB_TOKEN_KEY: string | undefined;
+  readonly OPENHUB_SERVER_SECRET: string | undefined;
   readonly SITE_URL: string | undefined;
 };
 

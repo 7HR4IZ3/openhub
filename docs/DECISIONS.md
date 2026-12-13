@@ -64,6 +64,12 @@ The roadmap grows to 52 features (F1–F52) in five phases; see
 | **Images in Convex file storage** | Images (F9) need an object store. Convex's built-in file storage is part of the deployment already in use: uploads go straight from the browser to an upload URL that a rate-limited mutation hands out, metadata (type, size) is readable in mutations, URLs come out of the same queries that apply visibility, and deleting a post deletes its files in the same system. A separate store (S3, R2, Vercel Blob) would add credentials, a second permission model and a way for files to outlive their posts. PNG, JPEG, GIF and WebP only, up to 8 MB; SVG is refused because it can carry script. |
 | **Diffs stored on the post** | A diff post keeps the one file's patch it shows (`posts.diff`), fetched at full SHAs by the server, rather than a new source kind, so everything that treats `sources` as quoted lines stays as it is. |
 
+## After Phase 4b (December 2026)
+
+| Decision | Why |
+| --- | --- |
+| **Each person's own GitHub token** | Everyone sharing one server token meant one rate limit for all of them, and GitHub's search allows only 30 requests a minute per token, which Compare's suggestions would use up. After sign-in, the browser passes through GitHub's authorize page once more, with the same app and the same scopes (`read:user`, `user:email`), so GitHub doesn't ask again; the callback (`convex/githubTokens.ts`) keeps the token only if it belongs to the account that signed in and reaches no repository. It is stored AES-GCM encrypted with `GITHUB_TOKEN_KEY`, bound to the user's id, deleted on sign-out or when GitHub rejects it, and never sent to a browser: Convex actions read it directly, and the Next.js server asks for it with `OPENHUB_SERVER_SECRET`. Raw file fetches stay anonymous, so private code still can't be quoted. This partly reverses "Public repositories only", which avoided any token store; repositories stay public-only. Without `GITHUB_TOKEN_KEY` nothing changes. |
+
 ## Open questions
 
 1. GitHub App instead of an OAuth app, once private repositories return?

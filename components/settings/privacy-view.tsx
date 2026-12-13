@@ -2,7 +2,7 @@
 
 import { ShowMore } from "@/components/ui/show-more";
 import { Cross2Icon } from "@radix-ui/react-icons";
-import { useMutation, usePaginatedQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
@@ -10,6 +10,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import type { PublicUser } from "@/convex/model";
 import type { MuteKind } from "@/convex/schema";
 import { errorMessage } from "@/components/posts/composer";
+import { GitHubTokenPanel } from "@/components/settings/github-token";
 import { PeopleSkeleton } from "@/components/people/people-list";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
@@ -17,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { MAX_MUTE_WORD_CHARS, readerTreeUrl } from "@/lib/source";
 
-type Tab = "blocked" | MuteKind;
+type Tab = "blocked" | MuteKind | "github";
 const PAGE = 40;
 
 const TABS: { key: Tab; label: string }[] = [
@@ -25,17 +26,21 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "user", label: "Muted" },
   { key: "repo", label: "Repositories" },
   { key: "word", label: "Words" },
+  { key: "github", label: "GitHub" },
 ];
 
 /** Who you block, and the accounts, repositories and words you mute. */
 export function PrivacyView() {
   const [tab, setTab] = useState<Tab>("blocked");
+  const github = useQuery(api.githubTokens.status, {});
+  // The GitHub tab only exists where the deployment keeps people's tokens.
+  const tabs = github?.enabled ? TABS : TABS.filter((t) => t.key !== "github");
   return (
     <>
       <PageHeader title="Privacy" back="/">
         <Tabs
           label="Privacy lists"
-          items={TABS.map((t) => ({
+          items={tabs.map((t) => ({
             key: t.key,
             label: t.label,
             active: tab === t.key,
@@ -44,7 +49,13 @@ export function PrivacyView() {
         />
       </PageHeader>
       <p className="border-b border-line px-4 py-3 text-[14px] text-ink-2">{INTRO[tab]}</p>
-      {tab === "blocked" ? <BlockedList /> : <MuteList key={tab} kind={tab} />}
+      {tab === "blocked" ? (
+        <BlockedList />
+      ) : tab === "github" ? (
+        github && <GitHubTokenPanel connected={github.connected} />
+      ) : (
+        <MuteList key={tab} kind={tab} />
+      )}
     </>
   );
 }
@@ -55,6 +66,8 @@ const INTRO: Record<Tab, string> = {
   user: "Posts and reposts by muted accounts stay out of your feeds and notifications. Their profiles still show them.",
   repo: "Posts about muted repositories stay out of your feeds. The repository's own discussion still shows them.",
   word: "Posts that contain a muted word or phrase, as a whole word in any case, stay out of your feeds and notifications.",
+  github:
+    "OpenHub can make your GitHub requests with your own GitHub token, so you get GitHub's limits rather than a share of OpenHub's. It reads public data and your profile only, never your repositories, and is removed when you sign out.",
 };
 
 function BlockedList() {

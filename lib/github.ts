@@ -1,10 +1,14 @@
 import "server-only";
+import { callWithFallback } from "./github-fallback";
+import { dropUserGithubToken, userGithubToken } from "./github-user";
 import { compareHeadSpec, encodePath, isFullSha, isSafeRepoPath, isValidRepoPart, type ForkRef } from "./source";
 
 /**
- * Server-only adapter for public GitHub data. Every call is anonymous or uses
- * GITHUB_API_TOKEN, a server credential that must only grant public read access.
- * Nothing here ever handles a user's own GitHub token.
+ * Server-only adapter for public GitHub data. Calls use GITHUB_API_TOKEN, a
+ * server credential that must only grant public read access, or the
+ * signed-in person's own token (`lib/github-user.ts`), which has no
+ * repository scope: see `callWithFallback` for which. Tokens never leave the
+ * server.
  */
 
 // Overridable for GitHub Enterprise or a local fixture server.
@@ -20,20 +24,27 @@ export class GitHubError extends Error {
   }
 }
 
-type FetchOpts = { revalidate: number | false; accept?: string };
+type FetchOpts = { revalidate: number | false; accept?: string; userFirst?: boolean };
 
-async function gh(path: string, { revalidate, accept }: FetchOpts): Promise<Response> {
-  const headers: Record<string, string> = {
-    Accept: accept ?? "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": "openhub",
+async function gh(path: string, { revalidate, accept, userFirst }: FetchOpts): Promise<Response> {
+  const call = (token: string | null) => {
+    const headers: Record<string, string> = {
+      Accept: accept ?? "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "openhub",
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return fetch(`${API}${path}`, {
+      headers,
+      next: { revalidate },
+      ...(revalidate === false ? { cache: "force-cache" as const } : {}),
+    });
   };
-  const token = process.env.GITHUB_API_TOKEN;
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${API}${path}`, {
-    headers,
-    next: { revalidate },
-    ...(revalidate === false ? { cache: "force-cache" as const } : {}),
+  const res = await callWithFallback(call, {
+    server: process.env.GITHUB_API_TOKEN ?? null,
+    user: userGithubToken,
+    dropUser: dropUserGithubToken,
+    userFirst,
   });
   if (res.ok) return res;
   if (res.status === 404 || res.status === 451) {
@@ -214,7 +225,10 @@ export async function getReadme(
 export async function searchRepos(query: string): Promise<RepoSummary[]> {
   const q = query.trim().slice(0, 200);
   if (!q) return [];
-  const res = await gh(`/search/repositories?q=${encodeURIComponent(q)}&per_page=20`, { revalidate: 600 });
+  const res = await gh(`/search/repositories?q=${encodeURIComponent(q)}&per_page=20`, {
+    revalidate: 600,
+    userFirst: true,
+  });
   const data = (await res.json()) as { items: RawRepo[] };
   return data.items.filter((r) => !r.private).map(toSummary);
 }
@@ -259,6 +273,7 @@ export async function suggestRepos(input: string, limit = 8): Promise<RepoSummar
   }
   const res = await gh(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=${limit}`, {
     revalidate: 600,
+    userFirst: true,
   });
   const data = (await res.json()) as { items: RawRepo[] };
   return data.items.filter((r) => !r.private).map(toSummary);

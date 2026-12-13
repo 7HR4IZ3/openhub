@@ -2,8 +2,15 @@
 
 import { useAuthActions } from "@convex-dev/auth/react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { DotsHorizontalIcon, ExitIcon, GearIcon, GitHubLogoIcon, LockClosedIcon, PersonIcon } from "@radix-ui/react-icons";
-import { useConvexAuth, useQuery } from "convex/react";
+import {
+  DotsHorizontalIcon,
+  ExitIcon,
+  GearIcon,
+  GitHubLogoIcon,
+  LockClosedIcon,
+  PersonIcon,
+} from "@radix-ui/react-icons";
+import { useAction, useConvexAuth, useQuery } from "convex/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/convex/_generated/api";
@@ -30,11 +37,13 @@ export function SignInLink({ className, label = "Sign in with GitHub" }: { class
   );
 }
 
-/** Signs out and refreshes server-rendered pages. */
+/** Forgets your GitHub token, signs out and refreshes server-rendered pages. */
 export function useSignOut() {
   const { signOut } = useAuthActions();
+  const disconnect = useAction(api.githubTokens.disconnect);
   const router = useRouter();
   return async () => {
+    await disconnect({}).catch(() => null);
     await signOut();
     router.refresh();
   };
@@ -43,8 +52,7 @@ export function useSignOut() {
 /** Account control at the bottom of the desktop sidebar. */
 export function AccountControl({ collapsed }: { collapsed?: boolean }) {
   const { loading, viewer } = useViewer();
-  const { signOut } = useAuthActions();
-  const router = useRouter();
+  const signOut = useSignOut();
 
   if (loading) return <div className="h-12 animate-pulse rounded-lg bg-sunken" aria-hidden />;
   if (!viewer) {
@@ -113,10 +121,7 @@ export function AccountControl({ collapsed }: { collapsed?: boolean }) {
             </Menu.Item>
           )}
           <Menu.Item
-            onSelect={async () => {
-              await signOut();
-              router.refresh();
-            }}
+            onSelect={signOut}
             className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-sunken"
           >
             <ExitIcon /> Sign out

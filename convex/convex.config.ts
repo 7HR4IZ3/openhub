@@ -8,14 +8,22 @@ import workpool from "@convex-dev/workpool/convex.config.js";
 
 const app = defineApp({
   env: {
-    // GitHub OAuth app. Callback: <CONVEX_SITE_URL>/oauth/github/callback
+    // GitHub OAuth app. Callback: <CONVEX_SITE_URL>/oauth/github/callback, or
+    // <CONVEX_SITE_URL>/oauth once GITHUB_TOKEN_KEY is set.
     AUTH_GITHUB_CLIENT_ID: v.string(),
     AUTH_GITHUB_CLIENT_SECRET: v.string(),
     // Comma-separated frontend origins the sign-in flow may return to.
     SITE_URL: v.optional(v.string()),
-    // Optional token for GitHub API calls made while verifying code posts.
-    // Public-repo read access only; never a user's token.
+    // Optional token for GitHub API calls made while verifying code posts,
+    // when the person has no token of their own. Public-repo read access only.
     GITHUB_API_TOKEN: v.optional(v.string()),
+    // Turns on people's own GitHub tokens (`convex/githubTokens.ts`): any long
+    // random string, used to encrypt them. Needs the OAuth app's callback URL
+    // to be <CONVEX_SITE_URL>/oauth so both callbacks are under it.
+    GITHUB_TOKEN_KEY: v.optional(v.string()),
+    // Shared with the Next.js server (same name there), which uses it to ask
+    // for the signed-in person's token. Never sent to a browser.
+    OPENHUB_SERVER_SECRET: v.optional(v.string()),
     // Comma-separated GitHub logins made admins when they sign in.
     ADMIN_GITHUB_LOGINS: v.optional(v.string()),
   },
