@@ -1,5 +1,6 @@
 "use client";
 
+import { ShowMore } from "@/components/ui/show-more";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { useState } from "react";
@@ -86,13 +87,7 @@ function Queue() {
       {results.map((item) => (
         <QueueCard key={item._id} item={item} />
       ))}
-      {status === "CanLoadMore" && (
-        <div className="flex justify-center py-4">
-          <Button variant="ghost" size="sm" onClick={() => loadMore(PAGE)}>
-            Show more
-          </Button>
-        </div>
-      )}
+      {status === "CanLoadMore" && <ShowMore onClick={() => loadMore(PAGE)} />}
     </>
   );
 }
@@ -357,13 +352,7 @@ function Log() {
           </li>
         ))}
       </ol>
-      {status === "CanLoadMore" && (
-        <div className="flex justify-center py-4">
-          <Button variant="ghost" size="sm" onClick={() => loadMore(PAGE)}>
-            Show more
-          </Button>
-        </div>
-      )}
+      {status === "CanLoadMore" && <ShowMore onClick={() => loadMore(PAGE)} />}
     </>
   );
 }

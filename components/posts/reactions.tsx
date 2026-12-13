@@ -19,17 +19,25 @@ export const REACTIONS: Reaction[] = [
   { kind: "like", label: "Like", Icon: HeartIcon, on: "text-like", hover: "hover:bg-like/10 hover:text-like" },
   { kind: "til", label: "Learned something", Icon: BulbIcon, on: "text-til", hover: "hover:bg-til/10 hover:text-til" },
   { kind: "bug", label: "Looks like a bug", Icon: BugIcon, on: "text-bug", hover: "hover:bg-bug/10 hover:text-bug" },
-  { kind: "clean", label: "Clean code", Icon: SparkleIcon, on: "text-clean", hover: "hover:bg-clean/10 hover:text-clean" },
+  {
+    kind: "clean",
+    label: "Clean code",
+    Icon: SparkleIcon,
+    on: "text-clean",
+    hover: "hover:bg-clean/10 hover:text-clean",
+  },
   { kind: "wow", label: "Mind-blown", Icon: ZapIcon, on: "text-wow", hover: "hover:bg-wow/10 hover:text-wow" },
 ];
 
 /**
- * Every button in a post's action row. On phones they are 32px wide with no
- * side padding so nine fit across a 390px screen; from 640px, 36px.
+ * Every button in a post's action rows: at least 36px, and wider with a
+ * count. The rows have room, so nothing is squeezed.
  */
 export const ACTION_BUTTON =
-  "group flex h-9 min-w-8 items-center justify-center gap-0.5 rounded-full px-0.5 transition-colors sm:min-w-9 sm:gap-1 sm:px-1.5";
-export const ACTION_ICON = "size-[18px] transition-transform group-active:scale-90";
+  "group flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-1.5 transition-colors";
+export const ACTION_ICON = "size-[18px] shrink-0 transition-transform group-active:scale-90";
+/** The count beside an action icon. */
+export const ACTION_COUNT = "text-[13px] whitespace-nowrap tabular-nums";
 
 export const reactionMeta = (kind: ReactionKind) => REACTIONS.find((r) => r.kind === kind)!;
 
@@ -62,7 +70,7 @@ export function ReactionButtons({
             className={cn(ACTION_BUTTON, r.hover, chosen && r.on)}
           >
             <r.Icon active={chosen} className={ACTION_ICON} />
-            {n > 0 && <span className="text-[13px] tabular-nums">{formatCount(n)}</span>}
+            {n > 0 && <span className={ACTION_COUNT}>{formatCount(n)}</span>}
           </button>
         );
       })}

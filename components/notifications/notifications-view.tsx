@@ -1,5 +1,6 @@
 "use client";
 
+import { ShowMore } from "@/components/ui/show-more";
 import { PersonIcon } from "@radix-ui/react-icons";
 import { AnsweredIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon } from "@/components/ui/action-icons";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -10,7 +11,6 @@ import { api } from "@/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { timeAgo } from "@/lib/utils";
 
@@ -70,13 +70,7 @@ function NotificationList({ mentions }: { mentions: boolean }) {
           <NotificationRow key={n._id} n={n} />
         ))}
       </ol>
-      {status === "CanLoadMore" && (
-        <div className="flex justify-center py-4">
-          <Button variant="ghost" size="sm" onClick={() => loadMore(PAGE)}>
-            Show more
-          </Button>
-        </div>
-      )}
+      {status === "CanLoadMore" && <ShowMore onClick={() => loadMore(PAGE)} />}
     </>
   );
 }
@@ -134,9 +128,7 @@ function KindIcon({ kind }: { kind: Row["kind"] }) {
 function NotificationRow({ n }: { n: Row }) {
   const router = useRouter();
   // A quote group is about your post; its quotes are what's new.
-  const href = n.post
-    ? `/posts/${n.post._id}${n.kind === "quote" ? "/quotes" : ""}`
-    : `/u/${n.actors[0]!.login}`;
+  const href = n.post ? `/posts/${n.post._id}${n.kind === "quote" ? "/quotes" : ""}` : `/u/${n.actors[0]!.login}`;
   return (
     <li
       className="relative flex cursor-pointer gap-3 border-b border-line px-4 py-3.5 transition-colors hover:bg-surface/60"

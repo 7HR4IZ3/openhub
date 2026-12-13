@@ -7,6 +7,8 @@ import { RepoRow } from "@/components/discovery/repo-row";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
 import { PeopleResults, PostResults } from "@/components/discovery/search-results";
 import { Trending } from "@/components/discovery/trending";
+import { HashIcon, RepoIcon, SparkleIcon } from "@/components/ui/action-icons";
+import { SectionTitle } from "@/components/ui/section-title";
 import { Tabs } from "@/components/ui/tabs";
 import { searchRepos, trendingRepos, type RepoSummary } from "@/lib/github";
 import { isValidRepoPart, parseGitHubBlobUrl, readerBlobUrl } from "@/lib/source";
@@ -97,24 +99,24 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           href={`/repos/${slash[1]}/${slash[2]}`}
           className="block border-b border-line px-4 py-3 text-sm hover:bg-surface/60"
         >
-          Open <span className="font-semibold">{q}</span> in the reader →
+          <span className="inline-flex items-center gap-2">
+            <RepoIcon className="size-4 text-accent" />
+            <span className="font-semibold">{q}</span>
+          </span>
         </Link>
       )}
 
       {!q && <Trending />}
 
       {!q && (
-        <section className="border-b border-line px-4 py-5">
-          <h2 className="font-serif text-[22px] font-semibold tracking-tight">Find something to read</h2>
-          <p className="mt-1 text-sm text-ink-2">
-            Search by name, or paste a GitHub link to open it here. Some places to start:
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
+        <section aria-label="Starting points" className="border-b border-line">
+          <SectionTitle icon={<HashIcon className="size-[18px]" />}>Start here</SectionTitle>
+          <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-4 sm:flex-wrap">
             {STARTING_POINTS.map((s) => (
               <Link
                 key={s}
                 href={`/explore?q=${encodeURIComponent(s)}`}
-                className="rounded-md border border-line bg-surface px-2.5 py-1.5 font-mono text-[12px] text-ink-2 hover:border-line-strong hover:text-ink"
+                className="shrink-0 rounded-full border border-line px-3 py-1.5 font-mono text-[12px] text-ink-2 transition-colors hover:border-accent hover:text-accent"
               >
                 {s}
               </Link>
@@ -127,7 +129,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <GitHubErrorNote error={error} />
       ) : (
         <section aria-label={q ? "Search results" : "New repositories this week"}>
-          {!q && <h2 className="px-4 pt-5 pb-1 font-serif text-[19px] font-semibold tracking-tight">New this week</h2>}
+          {!q && <SectionTitle icon={<SparkleIcon className="size-[18px]" />}>New this week</SectionTitle>}
           {repos.length === 0 ? (
             <p className="px-4 py-12 text-center text-sm text-ink-2">No repositories matched “{q}”.</p>
           ) : (

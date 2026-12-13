@@ -17,7 +17,13 @@ for concentrating, so it is quiet and dense.
   there is one. Text stays where an icon would be ambiguous: tab names,
   "Follow" on a person, empty states, errors and confirmations.
 - **Outline icons only.** Icons are outlined in every state. Active is shown
-  with colour and a heavier stroke (2.25 instead of 1.75), never a fill.
+  with colour and a heavier stroke (2.25 instead of 1.75), never a fill. The
+  GitHub mark and the OpenHub wordmark are logos, not icons, and stay solid.
+- **Lists load more with a chevron.** Paginated lists end in an accent
+  chevron (`components/ui/show-more.tsx`), not a "Show more" label. Inline
+  editors cancel with an × and save with a solid check. Feed sections open
+  with an accent glyph and a short serif title
+  (`components/ui/section-title.tsx`).
 - **Honest states.** Loading shows skeletons. Empty states say what to do next.
   Errors say what happened ("GitHub's rate limit was reached").
 - **Everything pinned shows where it came from.** Every excerpt shows its
@@ -57,8 +63,9 @@ The theme follows the system setting (`prefers-color-scheme`).
 - **Tablet (768–1279px):** icon-only navigation (76px). The right rail appears from 1024px.
 - **Phone (<768px):** no global top bar. Each page has one compact sticky
   header (`components/shell/page-header.tsx`): the avatar or a back button, the
-  title, and optional actions. A bottom tab bar holds Home, Explore,
-  Notifications and your profile (or Home, Explore and Sign in). Bookmarks
+  title, and optional actions. A bottom tab bar of icons, without labels,
+  holds Home, Explore, Notifications and your profile (or Home, Explore and
+  Sign in); the open one is accent with a heavier stroke. Bookmarks
   are in the side navigation, and on phones a button on your own profile. Signed-in users get a floating Write button on Home,
   Explore and profiles. The page header and the tab bar slide away while
   scrolling down and come back on any scroll up
@@ -93,7 +100,8 @@ actions, the GitHub link in the repository header) are fully rounded. Cards
 use 12px corners and a 1px `line` border. Menus, the floating Write button and
 the selection toolbar are the only elements with a soft shadow. Interface
 icons are Radix Icons. The navigation uses its own 24px glyphs
-(`components/ui/nav-icons.tsx`), which are filled when active. Post actions,
+(`components/ui/nav-icons.tsx`): outlined, with a 2.4 stroke and the
+accent when active (the side navigation's label also turns semibold). Post actions,
 reactions and follow states use the outline set in
 `components/ui/action-icons.tsx` (24px grid, 1.75 stroke, drawn at 18px). Touch targets
 are at least 36px, and 44px in the mobile navigation. Route-level
@@ -101,12 +109,12 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 
 ### Social components
 
-- **Post actions** (`components/posts/post-card.tsx`): one row of outline
-  icons spread across the card like X: Reply, Repost, the five reactions,
-  Bookmark, Share. Counts sit beside icons only when above zero. On phones
-  each button is 32px wide with no side padding, so all nine fit across a
-  390px screen with counts; from 640px they are 36px
-  (`ACTION_BUTTON` in `components/posts/reactions.tsx`). Share opens the
+- **Post actions** (`components/posts/post-card.tsx`): two rows of outline
+  icons. The first holds the five reactions, aligned left. The second has
+  Reply and Repost on the left, and Bookmark and Share on the right. Counts
+  sit beside icons only when above zero. Each button is at least 36px and
+  grows with its count (`ACTION_BUTTON` in
+  `components/posts/reactions.tsx`), so nothing is squeezed on a phone. Share opens the
   system share sheet on touch devices and copies the link elsewhere (the
   icon turns into a check). On a post's own page, a line under the row
   shows the reaction kinds used and the total (opening the list of who
@@ -203,8 +211,12 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   count shows the rest (up to 30). "Most discussed" follows, with a reply
   glyph: numbered rows with a repository glyph, `owner/` in `ink-2`, the
   name in semibold, and the week's post count with a reply glyph on the
-  right. Both hide when empty. The starting points and GitHub's "New this
-  week" come after.
+  right. Both hide when empty. "Start here" (a hash glyph) follows: the
+  starting-point searches as mono pills, one sideways-scrolling row on
+  phones. Then GitHub's "New this week" (a sparkle glyph). An `owner/repo`
+  query offers the repository with a repository glyph above the results.
+  The right rail's "New this week" has the same glyph and a chevron to
+  Explore.
 - **Topics and languages** (`components/discovery/tags.tsx`): `/t/<topic>`
   and `/lang/<language>` have a back button, the name after an accent
   outline glyph (a hash for topics, `<>` for languages) and a subtitle

@@ -33,8 +33,7 @@ type Item = {
 
 function useItems(): { items: Item[]; loading: boolean } {
   const { viewer, loading } = useViewer();
-  const unread =
-    useQuery(api.notifications.unreadCount, viewer ? {} : "skip") ?? 0;
+  const unread = useQuery(api.notifications.unreadCount, viewer ? {} : "skip") ?? 0;
   const items: Item[] = [
     {
       href: "/",
@@ -75,8 +74,7 @@ function useItems(): { items: Item[]; loading: boolean } {
       href: `/u/${viewer.login}`,
       label: "Profile",
       icon: PersonGlyph,
-      match: (p) =>
-        p === `/u/${viewer.login}` || p.startsWith(`/u/${viewer.login}/`),
+      match: (p) => p === `/u/${viewer.login}` || p.startsWith(`/u/${viewer.login}/`),
     });
   } else if (!loading) {
     items.push({
@@ -120,10 +118,7 @@ export function SideNav({ compact = false }: { compact?: boolean }) {
       <div className="flex flex-col gap-0.5">
         <Link
           href="/"
-          className={cn(
-            "mb-3 flex h-12 items-center rounded-lg px-3 hover:bg-sunken",
-            c.center,
-          )}
+          className={cn("mb-3 flex h-12 items-center rounded-lg px-3 hover:bg-sunken", c.center)}
           aria-label="OpenHub home"
         >
           <Wordmark className={c.full} />
@@ -139,21 +134,19 @@ export function SideNav({ compact = false }: { compact?: boolean }) {
                 aria-current={active ? "page" : undefined}
                 title={item.label}
                 className={cn(
-                  "group flex h-12 items-center gap-4 rounded-full px-3 text-[17px] text-ink transition-colors hover:bg-sunken",
+                  "group flex h-12 items-center gap-4 rounded-full px-3 text-[17px] text-ink-2 transition-colors hover:bg-sunken hover:text-ink",
                   c.center,
                   !compact && "xl:pr-6",
-                  active && "font-semibold",
+                  active && "font-semibold text-ink",
                 )}
               >
-                <span className="relative shrink-0">
+                <span className={cn("relative shrink-0", active && "text-accent")}>
                   <item.icon active={active} className="size-[26px]" />
                   <Badge count={item.badge} />
                 </span>
                 <span className={c.label}>
                   {item.label}
-                  {item.badge ? (
-                    <span className="sr-only">, {item.badge} unread</span>
-                  ) : null}
+                  {item.badge ? <span className="sr-only">, {item.badge} unread</span> : null}
                 </span>
               </Link>
             );
@@ -196,8 +189,7 @@ function Badge({ count }: { count?: number }) {
 }
 
 const HIDE_TABS = ["/compose", "/signin"];
-const FAB_ROUTES = (p: string) =>
-  p === "/" || p.startsWith("/u/") || p.startsWith("/explore");
+const FAB_ROUTES = (p: string) => p === "/" || p.startsWith("/u/") || p.startsWith("/explore");
 
 /** Phone tab bar and floating Write button. Both slide away while scrolling down. */
 export function MobileTabBar() {
@@ -240,18 +232,16 @@ export function MobileTabBar() {
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative flex h-full flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-ink-3 transition-colors active:text-ink",
-                      active && "text-ink",
+                      "relative flex h-full items-center justify-center text-ink-2 transition-colors active:text-ink",
+                      active && "text-accent",
                     )}
                   >
                     <span className="relative">
-                      <item.icon active={active} className="size-6" />
+                      <item.icon active={active} className="size-[26px]" />
                       <Badge count={item.badge} />
                     </span>
-                    {item.label}
-                    {item.badge ? (
-                      <span className="sr-only">, {item.badge} unread</span>
-                    ) : null}
+                    <span className="sr-only">{item.label}</span>
+                    {item.badge ? <span className="sr-only">, {item.badge} unread</span> : null}
                   </Link>
                 </li>
               );

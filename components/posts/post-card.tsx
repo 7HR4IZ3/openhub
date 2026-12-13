@@ -42,7 +42,7 @@ import { cn, formatCount, timeAgo } from "@/lib/utils";
 import { ReportDialog } from "@/components/moderation/report-dialog";
 import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
-import { ACTION_BUTTON, ACTION_ICON, REACTIONS, ReactionButtons } from "./reactions";
+import { ACTION_BUTTON, ACTION_COUNT, ACTION_ICON, REACTIONS, ReactionButtons } from "./reactions";
 import { QuotedPost } from "./quoted-post";
 import { AnchorExcerpt, CommentableSources } from "./line-comments";
 import { SourceCard, SourceTabs } from "./source-card";
@@ -200,6 +200,10 @@ export function PostCard({
   );
 }
 
+/**
+ * A post's actions in two rows: the five reactions, aligned left; then Reply
+ * and Repost on the left, Bookmark and Share on the right.
+ */
 function PostActions({ post, href, detail }: { post: PostView; href: string; detail: boolean }) {
   const { isAuthenticated } = useConvexAuth();
   const router = useRouter();
@@ -252,48 +256,55 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
 
   return (
     <div className="mt-1.5 -ml-1.5">
-      <div className="flex max-w-[460px] items-center justify-between text-ink-3">
-        <Link
-          href={`${href}#reply`}
-          className={cn(btn, "hover:bg-accent-soft hover:text-accent")}
-          aria-label={`Reply${post.replyCount > 0 ? `, ${post.replyCount}` : ""}`}
-          title="Reply"
-        >
-          <ReplyIcon className={icon} />
-          {post.replyCount > 0 && <span className="text-[13px] tabular-nums">{formatCount(post.replyCount)}</span>}
-        </Link>
-        <RepostButton post={post} onSignIn={requireSignIn} onError={setError} />
+      {/* Reactions on their own line, then the conversation actions left and saving and sharing right. */}
+      <div className="flex flex-wrap items-center gap-1 text-ink-3">
         <ReactionButtons reaction={reaction} counts={counts} onReact={(k) => void choose(k)} />
-        <button
-          type="button"
-          aria-pressed={bookmarked}
-          aria-label="Bookmark"
-          title="Bookmark"
-          onClick={async () => {
-            if (requireSignIn()) return;
-            setSaved(!bookmarked);
-            setError(null);
-            try {
-              await setBookmark({ postId: post._id, saved: !bookmarked });
-            } catch (e) {
-              setError(errorMessage(e));
-            } finally {
-              setSaved(null);
-            }
-          }}
-          className={cn(btn, "hover:bg-accent-soft hover:text-accent", bookmarked && "text-accent")}
-        >
-          <BookmarkIcon active={bookmarked} className={icon} />
-        </button>
-        <button
-          type="button"
-          onClick={() => void share()}
-          className={cn(btn, "hover:bg-sunken hover:text-ink", copied && "text-accent")}
-          aria-label={copied ? "Link copied" : "Share"}
-          title="Share"
-        >
-          {copied ? <CheckIcon active className={icon} /> : <ShareIcon className={icon} />}
-        </button>
+      </div>
+      <div className="-mr-1.5 flex items-center justify-between text-ink-3">
+        <div className="flex items-center gap-1">
+          <Link
+            href={`${href}#reply`}
+            className={cn(btn, "hover:bg-accent-soft hover:text-accent")}
+            aria-label={`Reply${post.replyCount > 0 ? `, ${post.replyCount}` : ""}`}
+            title="Reply"
+          >
+            <ReplyIcon className={icon} />
+            {post.replyCount > 0 && <span className={ACTION_COUNT}>{formatCount(post.replyCount)}</span>}
+          </Link>
+          <RepostButton post={post} onSignIn={requireSignIn} onError={setError} />
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-pressed={bookmarked}
+            aria-label="Bookmark"
+            title="Bookmark"
+            onClick={async () => {
+              if (requireSignIn()) return;
+              setSaved(!bookmarked);
+              setError(null);
+              try {
+                await setBookmark({ postId: post._id, saved: !bookmarked });
+              } catch (e) {
+                setError(errorMessage(e));
+              } finally {
+                setSaved(null);
+              }
+            }}
+            className={cn(btn, "hover:bg-accent-soft hover:text-accent", bookmarked && "text-accent")}
+          >
+            <BookmarkIcon active={bookmarked} className={icon} />
+          </button>
+          <button
+            type="button"
+            onClick={() => void share()}
+            className={cn(btn, "hover:bg-sunken hover:text-ink", copied && "text-accent")}
+            aria-label={copied ? "Link copied" : "Share"}
+            title="Share"
+          >
+            {copied ? <CheckIcon active className={icon} /> : <ShareIcon className={icon} />}
+          </button>
+        </div>
       </div>
       {detail && (total > 0 || post.quoteCount > 0) && (
         <div className="mt-1 ml-1.5 flex items-center gap-4 text-[13px] text-ink-3">
@@ -359,7 +370,7 @@ function RepostButton({
   const content = (
     <>
       <RepostIcon active={reposted} className={ACTION_ICON} />
-      {count > 0 && <span className="text-[13px] tabular-nums">{formatCount(count)}</span>}
+      {count > 0 && <span className={ACTION_COUNT}>{formatCount(count)}</span>}
     </>
   );
 

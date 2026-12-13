@@ -132,7 +132,13 @@ export function WriteForm({
           question,
         });
       } else if (refs[0]!.length > 0) {
-        postId = await publish({ body: bodies[0]!, sources: refs[0]!, replyToId, quoteOfId, question: !replyToId && question });
+        postId = await publish({
+          body: bodies[0]!,
+          sources: refs[0]!,
+          replyToId,
+          quoteOfId,
+          question: !replyToId && question,
+        });
       } else if (replyToId) {
         postId = await reply({ postId: replyToId, body: bodies[0]! });
       } else {
@@ -167,9 +173,7 @@ export function WriteForm({
             onChange={(text) => setBodies((b) => b.map((x, j) => (j === i ? text : x)))}
             onSubmitShortcut={() => void submit()}
             onToggleAdd={() => setAdding((a) => (a === i ? null : i))}
-            onAddLink={(link) =>
-              go(pinned, bodies, new URLSearchParams({ link, part: String(i) }).toString())
-            }
+            onAddLink={(link) => go(pinned, bodies, new URLSearchParams({ link, part: String(i) }).toString())}
             onRemoveSource={(j) => removeSource(i, j)}
             onRemove={i > 0 ? () => removePart(i) : undefined}
             question={i === 0 && !replyToId ? { on: question, toggle: () => setQuestion((q) => !q) } : null}
@@ -282,7 +286,11 @@ function Part({
         )}
         <div className="flex items-start gap-1">
           <label htmlFor={id} className="sr-only">
-            {thread ? `Post ${index + 1} of ${count}` : sources.length > 0 ? "What do you want to say about this code?" : "Write a post"}
+            {thread
+              ? `Post ${index + 1} of ${count}`
+              : sources.length > 0
+                ? "What do you want to say about this code?"
+                : "Write a post"}
           </label>
           <textarea
             id={id}
@@ -304,11 +312,11 @@ function Part({
                 ? "Add another post"
                 : question?.on
                   ? "What do you want to know?"
-                : sources.length > 0
-                  ? "What's interesting about this code?"
-                  : attachment
-                    ? "Add a comment"
-                    : "What are you reading?"
+                  : sources.length > 0
+                    ? "What's interesting about this code?"
+                    : attachment
+                      ? "Add a comment"
+                      : "What are you reading?"
             }
             className="block min-w-0 flex-1 resize-none bg-transparent py-2 font-serif text-[19px] leading-relaxed placeholder:text-ink-3 focus:outline-none"
           />
@@ -392,8 +400,17 @@ function AddCodeField({ onAdd, onCancel }: { onAdd: (link: string) => void; onCa
         placeholder="https://github.com/owner/repo/blob/main/file.ts#L10-L24"
         className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]"
       />
-      <Button type="button" size="sm" variant="outline" disabled={!link.trim()} onClick={() => onAdd(link.trim())}>
-        Add
+      <Button
+        type="button"
+        size="icon"
+        variant="outline"
+        className="size-9"
+        disabled={!link.trim()}
+        onClick={() => onAdd(link.trim())}
+        aria-label="Add"
+        title="Add"
+      >
+        <PlusIcon />
       </Button>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { ShowMore } from "@/components/ui/show-more";
 import { Cross2Icon, Link2Icon } from "@radix-ui/react-icons";
 import { useConvexAuth, usePaginatedQuery } from "convex/react";
 import Link from "next/link";
@@ -75,7 +76,12 @@ export function CommentableSources({ post }: { post: PostView }) {
     const s = start.current;
     if (extend && s && s.sourceIndex === sourceIndex) {
       setSelection({ sourceIndex, startLine: Math.min(s.line, line), endLine: Math.max(s.line, line) });
-    } else if (selection && selection.sourceIndex === sourceIndex && selection.startLine === line && selection.endLine === line) {
+    } else if (
+      selection &&
+      selection.sourceIndex === sourceIndex &&
+      selection.startLine === line &&
+      selection.endLine === line
+    ) {
       start.current = null;
       setSelection(null);
     } else {
@@ -257,9 +263,11 @@ function AnchorReplies({
           <button
             type="button"
             onClick={onReply}
-            className="ml-auto rounded-full px-2.5 py-1 text-[13px] font-medium text-accent hover:bg-accent-soft"
+            aria-label="Reply to these lines"
+            title="Reply to these lines"
+            className="ml-auto grid size-8 place-items-center rounded-full text-accent hover:bg-accent-soft"
           >
-            Reply
+            <ReplyIcon className="size-[18px]" />
           </button>
         )}
         <button
@@ -287,15 +295,7 @@ function AnchorReplies({
           ))}
         </ol>
       )}
-      {status === "CanLoadMore" && (
-        <button
-          type="button"
-          onClick={() => loadMore(PAGE)}
-          className="w-full border-t border-line py-2 text-[13px] font-medium text-ink-2 hover:bg-sunken hover:text-ink"
-        >
-          Show more
-        </button>
-      )}
+      {status === "CanLoadMore" && <ShowMore onClick={() => loadMore(PAGE)} className="border-t border-line py-1" />}
     </section>
   );
 }

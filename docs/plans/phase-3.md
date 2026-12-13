@@ -199,7 +199,7 @@ Done and pushed to `main`:
 3.3 was finished in the next session: build, visual check at 390, 768
 and 1440px in light and dark (with a temporary `zz-preview` page), and docs.
 
-3.4 Trending and 3.5 Topics are done. Next: the UI pass, as specified below.
+3.4 Trending, 3.5 Topics and the UI pass are done (see "UI pass" below).
 
 The UI pass follows the owner's request: "a sleek feel, using texts only
 when absolutely necessary, else predominantly buttons and icons, or icons
@@ -220,3 +220,22 @@ Notes for the next session:
 - Commit with a focused message. Push to the working branch and to `main`.
 - Don't open PRs or run production migrations. The owner runs those (see
   `docs/LAUNCH.md`).
+
+## UI pass (done)
+
+- Navigation glyphs stay outlined: active is the accent and a 2.4 stroke,
+  not a fill. The phone tab bar is icons only. The file tree's folder lost
+  its tinted fill.
+- Every "Show more" / "Load more" is one accent chevron (`ShowMore`).
+- Inline snippet editors cancel with × and save with a check; the link
+  field in Write adds with +; the line-comment panel replies with an icon.
+- "Explore repositories" buttons are a search glyph and "Explore".
+- Explore: the intro paragraph is gone; "Start here" pills, "New this week"
+  and Trending all use `SectionTitle` (accent glyph, serif title).
+- Post actions: at the owner's request, two rows instead of one packed
+  row. Reactions first, aligned left; then Reply and Repost on the left,
+  Bookmark and Share on the right. Buttons are at least 36px.
+- Kept as text, because an icon would be ambiguous: tab names, Follow,
+  Discuss, dialog actions (Cancel / Save / Report), moderation actions,
+  Unblock / Unmute, and empty states.
+

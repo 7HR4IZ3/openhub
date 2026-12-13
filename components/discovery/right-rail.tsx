@@ -1,5 +1,6 @@
-import { MagnifyingGlassIcon } from "@radix-ui/react-icons";
+import { ChevronRightIcon, MagnifyingGlassIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
+import { SparkleIcon } from "@/components/ui/action-icons";
 import { Suspense } from "react";
 import { trendingRepos } from "@/lib/github";
 import { RepoRow } from "./repo-row";
@@ -45,12 +46,21 @@ export function RightRail() {
     <>
       <SearchBox />
       <section aria-labelledby="trending-heading">
-        <div className="mb-2 flex items-baseline justify-between">
-          <h2 id="trending-heading" className="font-serif text-[19px] font-semibold tracking-tight">
+        <div className="mb-2 flex items-center justify-between">
+          <h2
+            id="trending-heading"
+            className="flex items-center gap-2 font-serif text-[19px] font-semibold tracking-tight"
+          >
+            <SparkleIcon className="size-[18px] text-accent" />
             New this week
           </h2>
-          <Link href="/explore" className="text-[13px] text-ink-3 hover:text-ink">
-            More
+          <Link
+            href="/explore"
+            className="grid size-8 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink"
+            aria-label="More new repositories"
+            title="More"
+          >
+            <ChevronRightIcon className="size-4" />
           </Link>
         </div>
         <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-sunken" />}>

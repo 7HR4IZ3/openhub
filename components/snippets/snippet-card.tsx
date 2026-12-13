@@ -1,7 +1,7 @@
 "use client";
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { DotsHorizontalIcon, Pencil1Icon, TrashIcon } from "@radix-ui/react-icons";
+import { Cross2Icon, DotsHorizontalIcon, Pencil1Icon, TrashIcon } from "@radix-ui/react-icons";
 import { useAction, useMutation } from "convex/react";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -11,7 +11,7 @@ import { autoGrow, errorMessage, Remaining } from "@/components/posts/composer";
 import { PostBody } from "@/components/posts/post-body";
 import { SourceCard } from "@/components/posts/source-card";
 import { useAddToCollection } from "@/components/collections/add-to-collection";
-import { ForkIcon, ShareIcon } from "@/components/ui/action-icons";
+import { CheckIcon, ForkIcon, ShareIcon } from "@/components/ui/action-icons";
 import { Button } from "@/components/ui/button";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import { composeSearch, MAX_SNIPPET_NOTE } from "@/lib/source";
@@ -210,12 +210,7 @@ function NoteEditor({ snippet, onDone }: { snippet: SnippetView; onDone: () => v
       )}
       <div className="mt-2 flex items-center justify-end gap-2">
         <Remaining length={text.length} max={MAX_SNIPPET_NOTE} />
-        <Button type="button" size="sm" variant="ghost" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" size="sm" disabled={busy || text.length > MAX_SNIPPET_NOTE}>
-          Save
-        </Button>
+        <EditActions onCancel={onDone} disabled={busy || text.length > MAX_SNIPPET_NOTE} />
       </div>
     </form>
   );
@@ -275,13 +270,8 @@ function LinesEditor({ snippet, onDone }: { snippet: SnippetView; onDone: () => 
           aria-label="Last line"
           className={input}
         />
-        <div className="ml-auto flex gap-2">
-          <Button type="button" size="sm" variant="ghost" onClick={onDone}>
-            Cancel
-          </Button>
-          <Button type="submit" size="sm" disabled={busy || !valid}>
-            {busy ? "Fetching…" : "Save"}
-          </Button>
+        <div className="ml-auto">
+          <EditActions onCancel={onDone} disabled={busy || !valid} />
         </div>
       </div>
       {error && (
@@ -290,5 +280,27 @@ function LinesEditor({ snippet, onDone }: { snippet: SnippetView; onDone: () => 
         </p>
       )}
     </form>
+  );
+}
+
+/** Cancel and save for an inline editor: an × and a solid check. */
+function EditActions({ onCancel, disabled }: { onCancel: () => void; disabled: boolean }) {
+  return (
+    <span className="flex items-center gap-1">
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        className="size-8"
+        onClick={onCancel}
+        aria-label="Cancel"
+        title="Cancel"
+      >
+        <Cross2Icon />
+      </Button>
+      <Button type="submit" size="icon" className="size-8" disabled={disabled} aria-label="Save" title="Save">
+        <CheckIcon className="size-4" active />
+      </Button>
+    </span>
   );
 }

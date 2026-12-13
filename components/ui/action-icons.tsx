@@ -25,6 +25,14 @@ function Svg({ active, className, children }: IconProps & { children: React.Reac
   );
 }
 
+export function ChevronDownIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M6 9.5l6 6 6-6" />
+    </Svg>
+  );
+}
+
 export function HashIcon(p: IconProps) {
   return (
     <Svg {...p}>

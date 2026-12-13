@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { PostView } from "@/convex/model";
+import { ShowMore } from "@/components/ui/show-more";
 import { PostCard, type FeedContext } from "./post-card";
 
 type Source =
@@ -128,17 +129,7 @@ export function PostList({
       ))}
       <div ref={sentinel} />
       {status === "LoadingMore" && <PostSkeletons count={1} />}
-      {status === "CanLoadMore" && (
-        <div className="flex justify-center py-4">
-          <button
-            type="button"
-            onClick={() => loadMore(PAGE)}
-            className="rounded-md px-3 py-2 text-sm text-ink-2 hover:bg-sunken"
-          >
-            Load more
-          </button>
-        </div>
-      )}
+      {status === "CanLoadMore" && <ShowMore onClick={() => loadMore(PAGE)} />}
     </div>
   );
 }

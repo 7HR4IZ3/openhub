@@ -128,6 +128,16 @@ after a deploy that touches it.
 - [ ] After `tags:backfill`, an older post about a tagged repository shows
       on that topic's page.
 
+### UI pass
+
+- [ ] Post actions are two rows: reactions on the left above; Reply and
+      Repost on the left, Bookmark and Share on the right below. A post with
+      large counts still fits at 390px.
+- [ ] The bottom tab bar shows icons only; the open tab is blue with a
+      heavier stroke. No icon is filled anywhere.
+- [ ] Long lists (replies, notifications, people, collections) end in a
+      chevron that loads more.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

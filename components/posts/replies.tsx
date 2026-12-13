@@ -1,12 +1,12 @@
 "use client";
 
+import { ShowMore } from "@/components/ui/show-more";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { PostView } from "@/convex/model";
 import { AnsweredIcon } from "@/components/ui/action-icons";
-import { Button } from "@/components/ui/button";
 import { SignInLink, useViewer } from "@/components/shell/account";
 import { formatCount } from "@/lib/utils";
 import { Composer } from "./composer";
@@ -37,7 +37,9 @@ export function Replies({ post }: { post: PostView }) {
       {status === "LoadingFirstPage" ? (
         <PostSkeletons count={2} />
       ) : listed.length === 0 ? (
-        post.removed || accepted ? null : <p className="px-4 py-10 text-center text-sm text-ink-3">No replies yet.</p>
+        post.removed || accepted ? null : (
+          <p className="px-4 py-10 text-center text-sm text-ink-3">No replies yet.</p>
+        )
       ) : (
         <ol>
           {listed.map((reply) => (
@@ -57,13 +59,7 @@ export function Replies({ post }: { post: PostView }) {
           ))}
         </ol>
       )}
-      {status === "CanLoadMore" && (
-        <div className="flex justify-center py-4">
-          <Button variant="ghost" size="sm" onClick={() => loadMore(PAGE)}>
-            Show more replies
-          </Button>
-        </div>
-      )}
+      {status === "CanLoadMore" && <ShowMore onClick={() => loadMore(PAGE)} label="Show more replies" />}
     </section>
   );
 }

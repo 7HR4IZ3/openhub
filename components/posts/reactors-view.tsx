@@ -1,5 +1,6 @@
 "use client";
 
+import { ShowMore } from "@/components/ui/show-more";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useState } from "react";
@@ -9,7 +10,6 @@ import type { ReactionKind } from "@/convex/schema";
 import { PeopleSkeleton } from "@/components/people/people-list";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { cn, formatCount } from "@/lib/utils";
 import { REACTIONS, reactionMeta } from "./reactions";
@@ -44,7 +44,12 @@ export function ReactorsView({ postId }: { postId: string }) {
         <Tabs
           label="Reaction kinds"
           items={[
-            { key: "all", label: `All ${formatCount(post.reactionTotal)}`, active: kind === null, onSelect: () => setKind(null) },
+            {
+              key: "all",
+              label: `All ${formatCount(post.reactionTotal)}`,
+              active: kind === null,
+              onSelect: () => setKind(null),
+            },
             ...used.map((r) => ({
               key: r.kind,
               label: (
@@ -91,13 +96,7 @@ function Reactors({ postId, kind }: { postId: Id<"posts">; kind: ReactionKind | 
           </li>
         ))}
       </ul>
-      {status === "CanLoadMore" && (
-        <div className="flex justify-center py-4">
-          <Button variant="ghost" size="sm" onClick={() => loadMore(PAGE)}>
-            Show more
-          </Button>
-        </div>
-      )}
+      {status === "CanLoadMore" && <ShowMore onClick={() => loadMore(PAGE)} />}
     </>
   );
 }

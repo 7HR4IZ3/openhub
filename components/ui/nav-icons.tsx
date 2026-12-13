@@ -1,6 +1,7 @@
 /**
- * Navigation glyphs with outline (idle) and filled (active) forms, drawn on a
- * 24px grid with a 1.75 stroke so they sit evenly beside Geist.
+ * Navigation glyphs, drawn on a 24px grid with a 1.75 stroke so they sit
+ * evenly beside Geist. They stay outlined: the active form is a heavier
+ * stroke (the nav adds the colour), never a fill.
  */
 
 type GlyphProps = { active?: boolean; className?: string };
@@ -17,20 +18,19 @@ const base = {
   "aria-hidden": true,
 };
 
+const stroke = (active?: boolean) => (active ? 2.4 : 1.75);
+
 export function HomeGlyph({ active, className }: GlyphProps) {
   return (
-    <svg {...base} className={className}>
-      <path
-        d="M4 10.2 12 4l8 6.2V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"
-        fill={active ? "currentColor" : "none"}
-      />
+    <svg {...base} className={className} strokeWidth={stroke(active)}>
+      <path d="M4 10.2 12 4l8 6.2V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
     </svg>
   );
 }
 
 export function SearchGlyph({ active, className }: GlyphProps) {
   return (
-    <svg {...base} className={className} strokeWidth={active ? 2.4 : 1.75}>
+    <svg {...base} className={className} strokeWidth={stroke(active)}>
       <circle cx="10.5" cy="10.5" r="6.25" />
       <path d="m15.25 15.25 4.5 4.5" />
     </svg>
@@ -39,9 +39,9 @@ export function SearchGlyph({ active, className }: GlyphProps) {
 
 export function PersonGlyph({ active, className }: GlyphProps) {
   return (
-    <svg {...base} className={className}>
-      <circle cx="12" cy="8.5" r="3.75" fill={active ? "currentColor" : "none"} />
-      <path d="M4.75 19.5c.9-3.4 3.8-5.25 7.25-5.25s6.35 1.85 7.25 5.25" fill={active ? "currentColor" : "none"} />
+    <svg {...base} className={className} strokeWidth={stroke(active)}>
+      <circle cx="12" cy="8.5" r="3.75" />
+      <path d="M4.75 19.5c.9-3.4 3.8-5.25 7.25-5.25s6.35 1.85 7.25 5.25" />
     </svg>
   );
 }
@@ -68,11 +68,8 @@ export function GitHubGlyph({ className }: GlyphProps) {
 
 export function BellGlyph({ active, className }: GlyphProps) {
   return (
-    <svg {...base} className={className}>
-      <path
-        d="M6.25 16.5V10.5a5.75 5.75 0 0 1 11.5 0v6l1.5 2H4.75z"
-        fill={active ? "currentColor" : "none"}
-      />
+    <svg {...base} className={className} strokeWidth={stroke(active)}>
+      <path d="M6.25 16.5V10.5a5.75 5.75 0 0 1 11.5 0v6l1.5 2H4.75z" />
       <path d="M10 20.5a2.1 2.1 0 0 0 4 0" />
     </svg>
   );
@@ -81,7 +78,7 @@ export function BellGlyph({ active, className }: GlyphProps) {
 /** The snippet library: a stack of cards. Active is a heavier stroke. */
 export function LibraryGlyph({ active, className }: GlyphProps) {
   return (
-    <svg {...base} className={className} strokeWidth={active ? 2.4 : 1.75}>
+    <svg {...base} className={className} strokeWidth={stroke(active)}>
       <rect x="4" y="9" width="16" height="11" rx="2" />
       <path d="M6.5 6h11M9 3h6" />
     </svg>
@@ -90,8 +87,8 @@ export function LibraryGlyph({ active, className }: GlyphProps) {
 
 export function BookmarkGlyph({ active, className }: GlyphProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M6.5 4.75h11v15l-5.5-3.75-5.5 3.75z" fill={active ? "currentColor" : "none"} />
+    <svg {...base} className={className} strokeWidth={stroke(active)}>
+      <path d="M6.5 4.75h11v15l-5.5-3.75-5.5 3.75z" />
     </svg>
   );
 }

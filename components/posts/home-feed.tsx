@@ -2,6 +2,7 @@
 
 import { useQuery } from "convex/react";
 import Link from "next/link";
+import { SearchGlyph } from "@/components/ui/nav-icons";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { bucketOf } from "@/convex/ranking";
@@ -82,16 +83,14 @@ function ForYou() {
   const [shown, setShown] = useState(result);
   if (result !== undefined && result !== shown) setShown(result);
   const sentinel = useRef<HTMLDivElement>(null);
-  const canMore =
-    shown?.hasMore === true && limit < MAX && result !== undefined;
+  const canMore = shown?.hasMore === true && limit < MAX && result !== undefined;
 
   useEffect(() => {
     const el = sentinel.current;
     if (!el || !canMore) return;
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting))
-          setLimit((n) => Math.min(MAX, n + STEP));
+        if (entries.some((e) => e.isIntersecting)) setLimit((n) => Math.min(MAX, n + STEP));
       },
       { rootMargin: "600px" },
     );
@@ -111,7 +110,10 @@ function ForYou() {
       {shown.hasMore && limit >= MAX && (
         <div className="flex justify-center py-6">
           <Button asChild variant="ghost" size="sm">
-            <Link href="/explore">Explore repositories</Link>
+            <Link href="/explore">
+              <SearchGlyph className="size-4" />
+              Explore
+            </Link>
           </Button>
         </div>
       )}
@@ -128,9 +130,10 @@ function NoPosts() {
       </p>
       <Link
         href="/explore"
-        className="mt-4 inline-block text-sm font-medium text-accent hover:underline"
+        className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"
       >
-        Explore repositories
+        <SearchGlyph className="size-4" />
+        Explore
       </Link>
     </div>
   );
@@ -144,7 +147,10 @@ function FollowingEmpty() {
         Follow people and repositories to see their posts here, newest first.
       </p>
       <Button asChild variant="outline" className="mt-5">
-        <Link href="/explore">Explore repositories</Link>
+        <Link href="/explore">
+          <SearchGlyph className="size-4" />
+          Explore
+        </Link>
       </Button>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { ShowMore } from "@/components/ui/show-more";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   ArrowDownIcon,
@@ -119,13 +120,7 @@ function CollectionBody({ collection }: { collection: Collection }) {
       ) : (
         <ItemList items={results} owner={collection.viewerIsOwner} />
       )}
-      {status === "CanLoadMore" && (
-        <div className="flex justify-center py-4">
-          <Button variant="ghost" size="sm" onClick={() => loadMore(PAGE)}>
-            Show more
-          </Button>
-        </div>
-      )}
+      {status === "CanLoadMore" && <ShowMore onClick={() => loadMore(PAGE)} />}
     </>
   );
 }

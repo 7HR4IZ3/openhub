@@ -7,7 +7,13 @@ import { cn } from "@/lib/utils";
 export function FolderGlyph({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 15 15" width="15" height="15" aria-hidden className={className}>
-      <path d="M1.5 3.5h4l1.5 1.5h6.5v7.5h-12z" fill="currentColor" opacity="0.18" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" />
+      <path
+        d="M1.5 3.5h4l1.5 1.5h6.5v7.5h-12z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -51,7 +57,10 @@ export function FileList({
         <li>
           <Link
             href={readerTreeUrl(owner, repo, refName, parent)}
-            className={cn("flex items-center gap-2.5 text-ink-2 hover:bg-sunken", dense ? "rounded-md px-2 py-1.5" : "px-4 py-2.5")}
+            className={cn(
+              "flex items-center gap-2.5 text-ink-2 hover:bg-sunken",
+              dense ? "rounded-md px-2 py-1.5" : "px-4 py-2.5",
+            )}
           >
             <span className="w-[15px] text-center font-mono text-[13px]">..</span>
             <span className="sr-only">Parent directory</span>

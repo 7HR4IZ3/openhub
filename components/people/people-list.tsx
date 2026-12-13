@@ -1,11 +1,11 @@
 "use client";
 
+import { ShowMore } from "@/components/ui/show-more";
 import { usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { FollowButton } from "./follow-button";
 
 const PAGE = 30;
@@ -33,7 +33,9 @@ export function PeopleList({ userId, which }: { userId: Id<"users">; which: "fol
             <Link href={`/u/${user.login}`} className="flex min-w-0 flex-1 items-center gap-3">
               <Avatar src={user.avatarUrl} name={user.login} size={40} />
               <span className="min-w-0">
-                <span className="block truncate text-[15px] font-semibold hover:underline">{user.name ?? user.login}</span>
+                <span className="block truncate text-[15px] font-semibold hover:underline">
+                  {user.name ?? user.login}
+                </span>
                 <span className="block truncate text-[14px] text-ink-3">@{user.login}</span>
               </span>
             </Link>
@@ -41,13 +43,7 @@ export function PeopleList({ userId, which }: { userId: Id<"users">; which: "fol
           </li>
         ))}
       </ul>
-      {status === "CanLoadMore" && (
-        <div className="flex justify-center py-4">
-          <Button variant="ghost" size="sm" onClick={() => loadMore(PAGE)}>
-            Show more
-          </Button>
-        </div>
-      )}
+      {status === "CanLoadMore" && <ShowMore onClick={() => loadMore(PAGE)} />}
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ShowMore } from "@/components/ui/show-more";
 import { Cross2Icon } from "@radix-ui/react-icons";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import Link from "next/link";
@@ -34,7 +35,12 @@ export function PrivacyView() {
       <PageHeader title="Privacy" back="/">
         <Tabs
           label="Privacy lists"
-          items={TABS.map((t) => ({ key: t.key, label: t.label, active: tab === t.key, onSelect: () => setTab(t.key) }))}
+          items={TABS.map((t) => ({
+            key: t.key,
+            label: t.label,
+            active: tab === t.key,
+            onSelect: () => setTab(t.key),
+          }))}
         />
       </PageHeader>
       <p className="border-b border-line px-4 py-3 text-[14px] text-ink-2">{INTRO[tab]}</p>
@@ -44,7 +50,8 @@ export function PrivacyView() {
 }
 
 const INTRO: Record<Tab, string> = {
-  blocked: "You and the people you block don't see each other's posts, and can't follow, reply to, quote or mention each other.",
+  blocked:
+    "You and the people you block don't see each other's posts, and can't follow, reply to, quote or mention each other.",
   user: "Posts and reposts by muted accounts stay out of your feeds and notifications. Their profiles still show them.",
   repo: "Posts about muted repositories stay out of your feeds. The repository's own discussion still shows them.",
   word: "Posts that contain a muted word or phrase, as a whole word in any case, stay out of your feeds and notifications.",
@@ -59,7 +66,12 @@ function BlockedList() {
     <List more={status === "CanLoadMore" ? () => loadMore(PAGE) : null}>
       {results.map((user) => (
         <PersonRow key={user._id} user={user}>
-          <Button variant="outline" size="sm" className="rounded-full" onClick={() => void unblock({ userId: user._id })}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full"
+            onClick={() => void unblock({ userId: user._id })}
+          >
             Unblock
           </Button>
         </PersonRow>
@@ -78,7 +90,15 @@ function MuteList({ kind }: { kind: MuteKind }) {
       {status === "LoadingFirstPage" ? (
         <PeopleSkeleton />
       ) : results.length === 0 ? (
-        <Empty text={kind === "user" ? "You haven't muted anyone." : kind === "repo" ? "No muted repositories." : "No muted words."} />
+        <Empty
+          text={
+            kind === "user"
+              ? "You haven't muted anyone."
+              : kind === "repo"
+                ? "No muted repositories."
+                : "No muted words."
+          }
+        />
       ) : (
         <List more={status === "CanLoadMore" ? () => loadMore(PAGE) : null}>
           {results.map((m) =>
@@ -186,13 +206,7 @@ function List({ children, more }: { children: React.ReactNode; more: (() => void
   return (
     <>
       <ul>{children}</ul>
-      {more && (
-        <div className="flex justify-center py-4">
-          <Button variant="ghost" size="sm" onClick={more}>
-            Show more
-          </Button>
-        </div>
-      )}
+      {more && <ShowMore onClick={more} />}
     </>
   );
 }

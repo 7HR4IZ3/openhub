@@ -1,12 +1,12 @@
 "use client";
 
-import { ChevronDownIcon } from "@radix-ui/react-icons";
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { PostCard } from "@/components/posts/post-card";
-import { ReplyIcon, RepoIcon, TrendingIcon } from "@/components/ui/action-icons";
+import { ChevronDownIcon, ReplyIcon, RepoIcon, TrendingIcon } from "@/components/ui/action-icons";
+import { SectionTitle } from "@/components/ui/section-title";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCount } from "@/lib/utils";
 
@@ -50,7 +50,7 @@ export function Trending() {
               className="flex w-full items-center justify-center gap-1 py-3 text-[14px] font-medium text-accent hover:bg-sunken/60"
               aria-label="Show more trending posts"
             >
-              <ChevronDownIcon className="size-4" />
+              <ChevronDownIcon className="size-[18px]" />
               {formatCount(data.posts.length - FIRST)}
             </button>
           )}
@@ -88,14 +88,5 @@ export function Trending() {
         </section>
       )}
     </>
-  );
-}
-
-function SectionTitle({ id, icon, children }: { id: string; icon: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <h2 id={id} className="flex items-center gap-2 px-4 pt-5 pb-2 font-serif text-[19px] font-semibold tracking-tight">
-      <span className="text-accent">{icon}</span>
-      {children}
-    </h2>
   );
 }

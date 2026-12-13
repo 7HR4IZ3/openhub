@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SearchGlyph } from "@/components/ui/nav-icons";
 import { Button } from "@/components/ui/button";
 import { SignInLink, useViewer } from "@/components/shell/account";
 import { Composer } from "./composer";
@@ -22,13 +23,16 @@ export function HomeIntro() {
         Read code. Talk about it.
       </h2>
       <p className="mt-3 max-w-[46ch] text-[15px] leading-relaxed text-ink-2">
-        Find open-source projects, read their source, and discuss specific lines with the people who build them.
-        Every post about code is pinned to the exact commit it quotes.
+        Find open-source projects, read their source, and discuss specific lines with the people who build them. Every
+        post about code is pinned to the exact commit it quotes.
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
         <SignInLink />
         <Button asChild variant="outline">
-          <Link href="/explore">Explore repositories</Link>
+          <Link href="/explore">
+            <SearchGlyph className="size-4" />
+            Explore
+          </Link>
         </Button>
       </div>
     </section>
