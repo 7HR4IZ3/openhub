@@ -38,6 +38,8 @@ export const vDiffRef = v.object({
   repo: v.string(),
   baseSha: v.union(v.string(), v.null()),
   headSha: v.string(),
+  /** A comparison whose head is in a fork. */
+  fork: v.optional(v.union(v.object({ owner: v.string(), repo: v.string() }), v.null())),
   path: v.string(),
 });
 export type DiffRef = Infer<typeof vDiffRef>;

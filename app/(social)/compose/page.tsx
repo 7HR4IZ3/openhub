@@ -15,6 +15,9 @@ import { FileTextIcon } from "@radix-ui/react-icons";
 import {
   formatChangeParam,
   MAX_DIFF_LINES,
+  MAX_SUGGESTION_LINES,
+  parseCompareInput,
+  type ChangeLink,
   parseChangeParam,
   parseGitHubChangeUrl,
   parsePatch,
@@ -80,6 +83,32 @@ async function loadQuoteTarget(id: string | undefined): Promise<Extract<QuotedPo
 const QUOTE_GONE = "The post you were quoting isn't available any more.";
 const CODE_OR_CHANGE = "A post can show code or a change, not both. Remove the code first.";
 
+/** `?suggest=` as a `part:index` key; the reader's `1` means the first excerpt. */
+function suggestKey(value: string | undefined): string | null {
+  if (value === "1") return "0:0";
+  return value && /^\d{1,2}:\d{1,2}$/.test(value) ? value : null;
+}
+
+/** Resolves both ends of a change to commits, checking every repository involved is public. */
+async function pinChange(change: ChangeLink): Promise<ChangeLink> {
+  const [meta, forkMeta] = await Promise.all([
+    getRepo(change.owner, change.repo),
+    change.fork ? getRepo(change.fork.owner, change.fork.repo) : Promise.resolve(null),
+  ]);
+  const headRepo = forkMeta ?? meta;
+  const [base, head] = await Promise.all([
+    change.base ? resolveCommit(meta.owner, meta.name, change.base) : Promise.resolve(null),
+    resolveCommit(headRepo.owner, headRepo.name, change.head),
+  ]);
+  return {
+    owner: meta.owner,
+    repo: meta.name,
+    base,
+    head,
+    fork: forkMeta ? { owner: forkMeta.owner, repo: forkMeta.name } : null,
+  };
+}
+
 function githubMessage(e: unknown): string {
   return e instanceof GitHubError ? e.message : "GitHub couldn't be reached. Try again.";
 }
@@ -97,7 +126,7 @@ function ChooseFile({
   const parsed = parseChangeParam(change);
   const label = parsed
     ? parsed.base
-      ? `${parsed.base.slice(0, 7)}…${parsed.head.slice(0, 7)}`
+      ? `${parsed.base.slice(0, 7)}…${parsed.fork ? `${parsed.fork.owner}:` : ""}${parsed.head.slice(0, 7)}`
       : parsed.head.slice(0, 7)
     : "";
   return (
@@ -280,34 +309,46 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     );
   }
 
+  // Write's Compare form: a repository, a base and a head (perhaps in a fork).
+  const compareParam = one(sp.compare);
   const linkParam = one(sp.link);
-  if (linkParam) {
-    const part = Math.min(Math.max(0, Math.trunc(Number(one(sp.part) ?? 0)) || 0), MAX_COMPOSE_PARTS - 1);
+  const part = Math.min(Math.max(0, Math.trunc(Number(one(sp.part) ?? 0)) || 0), MAX_COMPOSE_PARTS - 1);
+  const incoming = compareParam
+    ? (parseCompareInput(compareParam, one(sp.base) ?? "", one(sp.head) ?? "") ?? "bad")
+    : linkParam
+      ? parseGitHubChangeUrl(linkParam)
+      : null;
+  if (incoming) {
     const back = href(raw);
-    const change = parseGitHubChangeUrl(linkParam);
-    if (change) {
-      if (raw.some((values) => values.length > 0)) {
-        return <Problem back={back} title="Can't add that change" message={CODE_OR_CHANGE} />;
-      }
-      if (part > 0) {
-        return (
-          <Problem back={back} title="Can't add that change" message="A change goes on a single post, not a thread." />
-        );
-      }
-      // Pin both ends to commits, so the change in the post never moves.
-      let pinned: string;
-      try {
-        const [base, head] = await Promise.all([
-          change.base ? resolveCommit(change.owner, change.repo, change.base) : Promise.resolve(null),
-          resolveCommit(change.owner, change.repo, change.head),
-        ]);
-        const meta = await getRepo(change.owner, change.repo);
-        pinned = formatChangeParam({ owner: meta.owner, repo: meta.name, base, head });
-      } catch (e) {
-        return <Problem back={back} title="Can't add that change" message={githubMessage(e)} />;
-      }
-      redirect(href(raw, { change: pinned }));
+    if (incoming === "bad") {
+      return (
+        <Problem
+          back={back}
+          title="Can't compare those"
+          message="Give a repository as owner/repo, and a branch, tag or commit for each side. A fork's branch is written fork-owner:branch."
+        />
+      );
     }
+    if (raw.some((values) => values.length > 0)) {
+      return <Problem back={back} title="Can't add that change" message={CODE_OR_CHANGE} />;
+    }
+    if (part > 0) {
+      return (
+        <Problem back={back} title="Can't add that change" message="A change goes on a single post, not a thread." />
+      );
+    }
+    // Pin both ends to commits, so the change in the post never moves.
+    let pinned: string;
+    try {
+      pinned = formatChangeParam(await pinChange(incoming));
+    } catch (e) {
+      return <Problem back={back} title="Can't add that change" message={githubMessage(e)} />;
+    }
+    redirect(href(raw, { change: pinned }));
+  }
+
+  if (linkParam) {
+    const back = href(raw);
     const link = parseGitHubBlobUrl(linkParam);
     if (!link) {
       return (
@@ -325,20 +366,32 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         />
       );
     }
-    redirect(
-      withAdded(
-        part,
-        formatSourceParam({
-          owner: link.owner,
-          repo: link.repo,
-          sha: null,
-          ref: link.ref,
-          path: link.path,
-          start: link.range.start,
-          end: link.range.end,
-        }),
-      ),
+    const added = withAdded(
+      part,
+      formatSourceParam({
+        owner: link.owner,
+        repo: link.repo,
+        sha: null,
+        ref: link.ref,
+        path: link.path,
+        start: link.range.start,
+        end: link.range.end,
+      }),
     );
+    // From Write's Edit form: open the new excerpt's editor, so the change becomes a diff.
+    if (one(sp.edit) === "1") {
+      if (link.range.end - link.range.start + 1 > MAX_SUGGESTION_LINES) {
+        return (
+          <Problem
+            back={back}
+            title="Can't edit that much"
+            message={`Choose ${MAX_SUGGESTION_LINES} lines or fewer to edit.`}
+          />
+        );
+      }
+      redirect(`${added}&suggest=${part}:${raw[part]?.length ?? 0}`);
+    }
+    redirect(added);
   }
 
   if (changeParam) {
@@ -350,7 +403,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     }
     let loadedChange: Awaited<ReturnType<typeof getChange>>;
     try {
-      loadedChange = await getChange(change.owner, change.repo, change.base, change.head);
+      loadedChange = await getChange(change.owner, change.repo, change.base, change.head, change.fork);
     } catch (e) {
       return <Problem back={back} title="Can't add that change" message={githubMessage(e)} />;
     }
@@ -392,6 +445,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       repo: loadedChange.repo.name,
       baseSha: loadedChange.baseSha,
       headSha: loadedChange.headSha,
+      ...(loadedChange.fork ? { fork: loadedChange.fork } : {}),
       path: file.filename,
       patch: file.patch,
       additions: file.additions,
@@ -480,7 +534,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
           pinned={previews.map((p) => p.map(toParam))}
           replyToId={replyTo?.id ?? null}
           quoted={quote}
-          suggest={one(sp.suggest) === "1"}
+          suggest={suggestKey(one(sp.suggest))}
         />
       </div>
       {empty && (

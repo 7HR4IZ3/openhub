@@ -13,7 +13,7 @@ export type DiffView = Omit<PostDiff, "provider">;
 
 function githubChangeUrl(d: DiffView): string {
   return d.baseSha
-    ? `https://github.com/${d.owner}/${d.repo}/compare/${d.baseSha}...${d.headSha}`
+    ? `https://github.com/${d.owner}/${d.repo}/compare/${d.baseSha}...${d.fork ? `${d.fork.owner}:${d.fork.repo}:` : ""}${d.headSha}`
     : `https://github.com/${d.owner}/${d.repo}/commit/${d.headSha}`;
 }
 
@@ -50,7 +50,8 @@ export function DiffCard({
           </Link>
           <span className="text-ink-3"> · </span>
           <Link
-            href={readerBlobUrl(diff.owner, diff.repo, diff.headSha, diff.path)}
+            // The new version lives in the fork when the head is one.
+            href={readerBlobUrl(diff.fork?.owner ?? diff.owner, diff.fork?.repo ?? diff.repo, diff.headSha, diff.path)}
             className="text-ink-2 hover:text-ink hover:underline"
             title={diff.path}
           >
@@ -106,7 +107,9 @@ export function DiffCard({
       {collapsed && <ShowMore onClick={() => setExpanded(true)} label="Show the whole change" className="py-1" />}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-1.5 font-mono text-[11px] text-ink-3">
         <span title={diff.baseSha ? `${diff.baseSha}...${diff.headSha}` : diff.headSha}>
-          {diff.baseSha ? `${shortSha(diff.baseSha)}…${shortSha(diff.headSha)}` : `@ ${shortSha(diff.headSha)}`}
+          {diff.baseSha
+            ? `${shortSha(diff.baseSha)}…${diff.fork ? `${diff.fork.owner}:` : ""}${shortSha(diff.headSha)}`
+            : `@ ${shortSha(diff.headSha)}`}
         </span>
         {diff.license && <span>{diff.license}</span>}
       </div>

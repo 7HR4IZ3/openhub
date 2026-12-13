@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { composeSearch, formatChangeParam, parseChangeParam, parseGitHubChangeUrl, parsePatch } from "@/lib/source";
+import {
+  composeSearch,
+  formatChangeParam,
+  parseChangeParam,
+  parseCompareInput,
+  parseGitHubChangeUrl,
+  parsePatch,
+} from "@/lib/source";
 import { asUser, makeUser, setup, stubGitHub, type T } from "./helpers";
 
 const A = "a".repeat(40);
@@ -15,19 +22,52 @@ describe("change links and patches", () => {
       repo: "lib",
       base: null,
       head: A,
+      fork: null,
     });
     expect(parseGitHubChangeUrl("https://github.com/acme/lib/compare/v1.0...release/2.0")).toEqual({
       owner: "acme",
       repo: "lib",
       base: "v1.0",
       head: "release/2.0",
+      fork: null,
     });
     expect(parseGitHubChangeUrl("https://github.com/acme/lib/pull/3")).toBeNull();
+    expect(parseGitHubChangeUrl("https://github.com/acme/lib/compare/main...ben:lib-fork:fix")).toEqual({
+      owner: "acme",
+      repo: "lib",
+      base: "main",
+      head: "fix",
+      fork: { owner: "ben", repo: "lib-fork" },
+    });
+  });
+
+  it("reads Write's Compare form, forks included", () => {
+    expect(parseCompareInput("acme/lib", "main", "feature")).toEqual({
+      owner: "acme",
+      repo: "lib",
+      base: "main",
+      head: "feature",
+      fork: null,
+    });
+    expect(parseCompareInput("https://github.com/acme/lib/tree/main", "v1.0", "ben:fix")).toMatchObject({
+      owner: "acme",
+      repo: "lib",
+      head: "fix",
+      fork: { owner: "ben", repo: "lib" },
+    });
+    // The base repository's own owner isn't a fork.
+    expect(parseCompareInput("acme/lib", "main", "acme:fix")!.fork).toBeNull();
+    expect(parseCompareInput("acme", "main", "fix")).toBeNull();
+    expect(parseCompareInput("acme/lib", "main", "a b")).toBeNull();
+    expect(parseCompareInput("acme/lib", "main", "x:y:z:w")).toBeNull();
+
+    const pinned = { owner: "acme", repo: "lib", base: A, head: B, fork: { owner: "ben", repo: "lib-fork" } };
+    expect(parseChangeParam(formatChangeParam(pinned))).toEqual(pinned);
   });
 
   it("carries a pinned change through Write's address", () => {
     const change = formatChangeParam({ owner: "acme", repo: "lib", base: A, head: B });
-    expect(parseChangeParam(change)).toEqual({ owner: "acme", repo: "lib", base: A, head: B });
+    expect(parseChangeParam(change)).toEqual({ owner: "acme", repo: "lib", base: A, head: B, fork: null });
     // Only full commits: a branch could move under the post.
     expect(parseChangeParam("acme/lib/main")).toBeNull();
     expect(parseChangeParam(`acme/lib/v1...${B}`)).toBeNull();
@@ -53,7 +93,7 @@ describe("diff posts", () => {
     vi.useFakeTimers();
     stubGitHub(
       {},
-      ["acme/secret"],
+      ["acme/secret", "dee/lib"],
       {},
       {
         [`acme/lib/${B}`]: [{ filename: "src/a.ts", additions: 1, deletions: 1, patch: PATCH }],
@@ -68,6 +108,10 @@ describe("diff posts", () => {
           },
         ],
         [`acme/secret/${B}`]: [{ filename: "src/a.ts", additions: 1, deletions: 1, patch: PATCH }],
+        // A fork with the same name, and one renamed.
+        [`acme/lib/${A}...ben:${B}`]: [{ filename: "src/a.ts", additions: 1, deletions: 1, patch: PATCH }],
+        [`acme/lib/${A}...cy:lib-fork:${B}`]: [{ filename: "src/a.ts", additions: 1, deletions: 1, patch: PATCH }],
+        [`acme/lib/${A}...dee:${B}`]: [{ filename: "src/a.ts", additions: 1, deletions: 1, patch: PATCH }],
       },
     );
   });
@@ -108,6 +152,28 @@ describe("diff posts", () => {
       paginationOpts: { numItems: 10, cursor: null },
     });
     expect(repoPosts.page).toHaveLength(2);
+  });
+
+  it("compares with a fork's commit, and refuses a private fork", async () => {
+    const t = setup();
+    const ana = await makeUser(t);
+    const fromFork = (fork: { owner: string; repo: string }) =>
+      asUser(t, ana).action(api.posts.publish, {
+        body: "From a fork",
+        sources: [],
+        replyToId: null,
+        quoteOfId: null,
+        diff: { owner: "acme", repo: "lib", baseSha: A, headSha: B, path: "src/a.ts", fork },
+      });
+    const same = await fromFork({ owner: "ben", repo: "lib" });
+    expect((await t.query(api.posts.get, { postId: same }))!.diff).toMatchObject({
+      owner: "acme",
+      repo: "lib",
+      fork: { owner: "ben", repo: "lib" },
+    });
+    const renamed = await fromFork({ owner: "cy", repo: "lib-fork" });
+    expect((await t.query(api.posts.get, { postId: renamed }))!.diff!.fork).toEqual({ owner: "cy", repo: "lib-fork" });
+    await expect(fromFork({ owner: "dee", repo: "lib" })).rejects.toThrow(/Only public repositories/);
   });
 
   it("refuses a missing file, a binary file, a private repository and a long change", async () => {

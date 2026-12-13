@@ -10,6 +10,7 @@ import type { QuotedPost as QuotedPostView } from "@/convex/model";
 import { useViewer } from "@/components/shell/account";
 import {
   AddCodeIcon,
+  ChangeIcon,
   ClockIcon,
   EyeIcon,
   ImageIcon,
@@ -35,6 +36,7 @@ import { newPollDraft, PollFields, PollPreview, pollDraftValid, type PollDraft }
 import { PostBody } from "./post-body";
 import { QuotedPost } from "./quoted-post";
 import { DiffCard, type DiffView } from "./diff-card";
+import { ChangeField } from "./change-field";
 import { IMAGE_ACCEPT, ImageFields, imagesReady, useImageUploads, type DraftImage } from "./image-fields";
 import { PostImages } from "./post-images";
 import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-card";
@@ -50,13 +52,13 @@ export function WriteForm({
   pinned,
   replyToId,
   quoted,
-  suggest = false,
+  suggest = null,
   diff = null,
 }: {
   /** A diff post's change: shown from the page's preview; the server fetches it again. */
   diff?: { view: DiffView; change: string; file: string } | null;
-  /** Open a suggested change for the first excerpt (from the reader's Suggest). */
-  suggest?: boolean;
+  /** Open the editor for one excerpt (`part:index`), from the reader's pencil or the Edit form. */
+  suggest?: string | null;
   /** Each part's code previews. */
   parts: SourceRef[][];
   /** The same code as coordinates, pinned to commits. */
@@ -80,13 +82,16 @@ export function WriteForm({
 
   const [bodies, setBodies] = useState<string[]>(() => Array.from({ length: Math.max(parts.length, 1) }, () => ""));
   const [adding, setAdding] = useState<number | null>(null);
+  const [changing, setChanging] = useState(false);
   const [question, setQuestion] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [poll, setPoll] = useState<PollDraft | null>(null);
   // Suggested changes, by `part:index` of the excerpt they replace.
-  const [proposals, setProposals] = useState<Record<string, string>>((): Record<string, string> =>
-    suggest && parts[0]?.[0] ? { "0:0": parts[0][0].code } : {},
-  );
+  const [proposals, setProposals] = useState<Record<string, string>>((): Record<string, string> => {
+    const [p, j] = (suggest ?? "").split(":").map(Number);
+    const source = suggest ? parts[p!]?.[j!] : undefined;
+    return source ? { [suggest!]: source.code } : {};
+  });
   const [schedule, setSchedule] = useState<{ value: string; min: string; max: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -332,7 +337,25 @@ export function WriteForm({
             canAddCode={!diff && (parts[i]?.length ?? 0) < MAX_POST_SOURCES}
             onChange={(text) => setBodies((b) => b.map((x, j) => (j === i ? text : x)))}
             onSubmitShortcut={() => void submit()}
-            onToggleAdd={() => setAdding((a) => (a === i ? null : i))}
+            onToggleAdd={() => {
+              setAdding((a) => (a === i ? null : i));
+              setChanging(false);
+            }}
+            change={
+              i === 0 && !thread && !diff
+                ? {
+                    open: changing,
+                    toggle: () => {
+                      setChanging((c) => !c);
+                      setAdding(null);
+                    },
+                    repo: parts[0]?.[0] ? `${parts[0][0].owner}/${parts[0][0].repo}` : "",
+                    compare: (repo, base, head) =>
+                      go(pinned, bodies, new URLSearchParams({ compare: repo, base, head }).toString()),
+                    edit: (link) => go(pinned, bodies, new URLSearchParams({ link, part: "0", edit: "1" }).toString()),
+                  }
+                : null
+            }
             onAddLink={(link) => go(pinned, bodies, new URLSearchParams({ link, part: String(i) }).toString())}
             onRemoveSource={(j) => removeSource(i, j)}
             onRemove={i > 0 ? () => removePart(i) : undefined}
@@ -525,7 +548,16 @@ function Part({
   question,
   poll,
   images,
+  change,
 }: {
+  /** The first part of a single post can show a change: compared on GitHub, or edited here. */
+  change: {
+    open: boolean;
+    toggle: () => void;
+    repo: string;
+    compare: (repo: string, base: string, head: string) => void;
+    edit: (link: string) => void;
+  } | null;
   /** The only part of a post can carry images. */
   images: {
     list: DraftImage[];
@@ -683,6 +715,9 @@ function Part({
           {poll?.draft && <PollFields poll={poll.draft} onChange={poll.change} />}
           {attachment && <div className="mb-3">{attachment}</div>}
           {adding && <AddCodeField onAdd={onAddLink} onCancel={onToggleAdd} />}
+          {change?.open && (
+            <ChangeField repo={change.repo} onCompare={change.compare} onEdit={change.edit} onCancel={change.toggle} />
+          )}
           <div className="flex items-center gap-2">
             {canAddCode && (
               <button
@@ -699,12 +734,28 @@ function Part({
                 <AddCodeIcon active={adding} className="size-[19px]" />
               </button>
             )}
+            {change && (
+              <button
+                type="button"
+                onClick={change.toggle}
+                aria-expanded={change.open}
+                aria-label="Add a change: compare versions or edit code"
+                title="Add a change"
+                className={cn(
+                  "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
+                  !canAddCode && "-ml-1.5",
+                  change.open && "text-accent",
+                )}
+              >
+                <ChangeIcon active={change.open} className="size-[19px]" />
+              </button>
+            )}
             {images?.canAdd && (
               <label
                 title="Add images"
                 className={cn(
                   "grid size-9 cursor-pointer place-items-center rounded-full text-ink-3 transition-colors focus-within:ring-2 focus-within:ring-accent/40 hover:bg-accent/10 hover:text-accent",
-                  !canAddCode && "-ml-1.5",
+                  !canAddCode && !change && "-ml-1.5",
                 )}
               >
                 <ImageIcon className="size-[19px]" />
@@ -731,7 +782,7 @@ function Part({
                 title={question.on ? "Asking a question" : "Ask as a question"}
                 className={cn(
                   "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
-                  !canAddCode && !images?.canAdd && "-ml-1.5",
+                  !canAddCode && !change && !images?.canAdd && "-ml-1.5",
                   question.on && "text-accent",
                 )}
               >

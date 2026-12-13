@@ -170,12 +170,18 @@ after a deploy that touches it.
       The published post shows the same diff, `+n −m`, and links to the
       reader and to GitHub. A compare link (`main...feature`) works too, and
       the post keeps showing the same change after the branch moves.
+- [ ] Write's change icon, Compare: a repository with two branches lists the
+      changed files; `fork-owner:branch` as the head compares with a public
+      fork (and a renamed fork with `fork-owner:fork-repo:branch`); the post
+      links the path to the fork. Edit: a link to lines opens the editor and
+      the post shows the generated diff.
 - [ ] A commit in a private repository, a binary file, and a file with more
       than 300 diff lines are refused with a message.
 - [ ] Add up to four images in Write (PNG, JPEG, GIF, WebP): each shows a
       preview and a spinner while uploading, and Post waits for the
       uploads. The post shows 1–4 images in a grid; a tap opens the
       full-screen view, with arrows and Escape.
+- [ ] Post actions sit on one line at 390px, even with four-digit counts.
 - [ ] Posts show three reactions: love, idea and bug. A post with older
       "clean" or "mind-blown" reactions still counts them in its total.
 - [ ] In Write, the pencil and × on an excerpt, and the × on a change, sit

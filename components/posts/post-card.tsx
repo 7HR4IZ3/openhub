@@ -286,12 +286,10 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
 
   return (
     <div className="mt-1.5 -ml-1.5">
-      {/* Reactions on their own line, then the conversation actions left and saving and sharing right. */}
-      <div className="flex flex-wrap items-center gap-1 text-ink-3">
-        <ReactionButtons reaction={reaction} counts={counts} onReact={(k) => void choose(k)} />
-      </div>
-      <div className="-mr-1.5 flex items-center justify-between text-ink-3">
-        <div className="flex items-center gap-1">
+      {/* One line: reactions and the conversation actions on the left, saving and sharing on the right. */}
+      <div className="-mr-1.5 flex items-center justify-between gap-1 text-ink-3">
+        <div className="flex min-w-0 items-center sm:gap-1">
+          <ReactionButtons reaction={reaction} counts={counts} onReact={(k) => void choose(k)} />
           <Link
             href={`${href}#reply`}
             className={cn(btn, "hover:bg-accent-soft hover:text-accent")}
@@ -303,7 +301,7 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
           </Link>
           <RepostButton post={post} onSignIn={requireSignIn} onError={setError} />
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center sm:gap-1">
           <button
             type="button"
             aria-pressed={bookmarked}

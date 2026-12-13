@@ -110,9 +110,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 
 ### Social components
 
-- **Post actions** (`components/posts/post-card.tsx`): two rows of outline
-  icons. The first holds the three reactions, aligned left. The second has
-  Reply and Repost on the left, and Bookmark and Share on the right. Counts
+- **Post actions** (`components/posts/post-card.tsx`): one row of outline
+  icons: the three reactions, Reply and Repost on the left, Bookmark and
+  Share on the right. Counts
   sit beside icons only when above zero. Each button is at least 36px and
   grows with its count (`ACTION_BUTTON` in
   `components/posts/reactions.tsx`), so nothing is squeezed on a phone. Share opens the
@@ -144,6 +144,13 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   removed on `removed` and each `@@` hunk header in a sunken band. Long
   diffs collapse behind the chevron. The footer has the commits in mono
   (`@ abc1234`, or `abc1234…def5678` for a comparison) and the licence. In
+  Write the change icon (two branches joined by arrows) opens a panel with
+  two tabs, Compare and Edit. Compare takes a repository and a base and a
+  head, each a branch, tag or commit, the head optionally in a fork
+  (`fork-owner:branch`); the files that changed are listed next. Edit takes
+  a GitHub link to lines and opens them in the suggestion editor, so the
+  diff is generated from what you type. A diff from a fork shows
+  `base…fork-owner:head` in its footer and links the path to the fork. In
   Write the card sits under the text with × in its header to remove it; adding
   code, threads and scheduling are hidden while it is attached. A change
   with several files first shows a list of them with `+n −m`; files GitHub

@@ -1,5 +1,6 @@
 import { ConvexError } from "convex/values";
 import { env } from "./_generated/server";
+import { compareHeadSpec, type ForkRef } from "../lib/source";
 
 /**
  * GitHub calls made from Convex actions. Only public metadata, with the
@@ -58,6 +59,7 @@ export async function fetchChangedFile(
   base: string | null,
   head: string,
   path: string,
+  fork: ForkRef | null = null,
 ): Promise<{ patch: string; additions: number; deletions: number }> {
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
@@ -65,7 +67,7 @@ export async function fetchChangedFile(
   };
   if (env.GITHUB_API_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_API_TOKEN}`;
   const url = base
-    ? `https://api.github.com/repos/${owner}/${repo}/compare/${base}...${head}`
+    ? `https://api.github.com/repos/${owner}/${repo}/compare/${base}...${compareHeadSpec(repo, head, fork)}`
     : `https://api.github.com/repos/${owner}/${repo}/commits/${head}`;
   let res: Response;
   try {

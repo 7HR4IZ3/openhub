@@ -164,6 +164,20 @@ export function PollIcon(p: IconProps) {
   );
 }
 
+/** Two branches joined by arrows: compare two versions, or change code. */
+export function ChangeIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="6" cy="6" r="2.25" />
+      <circle cx="18" cy="18" r="2.25" />
+      <path d="M6 8.25V14a4 4 0 0 0 4 4h5.5" />
+      <path d="m13.5 15.5 2.25 2.5-2.25 2.5" />
+      <path d="M18 15.75V10a4 4 0 0 0-4-4H8.5" />
+      <path d="m10.5 8.5-2.25-2.5 2.25-2.5" />
+    </Svg>
+  );
+}
+
 /** A framed picture: a sun over hills. */
 export function ImageIcon(p: IconProps) {
   return (

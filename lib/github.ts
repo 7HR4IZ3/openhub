@@ -1,5 +1,5 @@
 import "server-only";
-import { encodePath, isFullSha, isSafeRepoPath, isValidRepoPart } from "./source";
+import { compareHeadSpec, encodePath, isFullSha, isSafeRepoPath, isValidRepoPart, type ForkRef } from "./source";
 
 /**
  * Server-only adapter for public GitHub data. Every call is anonymous or uses
@@ -247,14 +247,28 @@ export async function getChange(
   repo: string,
   base: string | null,
   head: string,
-): Promise<{ repo: RepoSummary; baseSha: string | null; headSha: string; files: ChangedFile[] }> {
-  const summary = await getRepo(owner, repo);
+  fork: ForkRef | null = null,
+): Promise<{
+  repo: RepoSummary;
+  baseSha: string | null;
+  headSha: string;
+  fork: ForkRef | null;
+  files: ChangedFile[];
+}> {
+  if (fork && !base) throw new GitHubError("A fork can only be compared with a base.", 400, "not_found");
+  // getRepo refuses private repositories, the fork's included.
+  const [summary, forkSummary] = await Promise.all([
+    getRepo(owner, repo),
+    fork ? getRepo(fork.owner, fork.repo) : Promise.resolve(null),
+  ]);
+  const headRepo = forkSummary ?? summary;
   const [baseSha, headSha] = await Promise.all([
     base ? resolveCommit(owner, repo, base) : Promise.resolve(null),
-    resolveCommit(owner, repo, head),
+    resolveCommit(headRepo.owner, headRepo.name, head),
   ]);
+  const pinnedFork = forkSummary ? { owner: forkSummary.owner, repo: forkSummary.name } : null;
   const path = baseSha
-    ? `/repos/${owner}/${repo}/compare/${baseSha}...${headSha}`
+    ? `/repos/${owner}/${repo}/compare/${baseSha}...${compareHeadSpec(repo, headSha, pinnedFork)}`
     : `/repos/${owner}/${repo}/commits/${headSha}`;
   // Both ends are commits, so the answer never changes.
   const res = await gh(path, { revalidate: false });
@@ -265,6 +279,7 @@ export async function getChange(
     repo: summary,
     baseSha,
     headSha,
+    fork: pinnedFork,
     files: (data.files ?? []).map((f) => ({
       filename: f.filename,
       additions: f.additions,

@@ -204,6 +204,13 @@ over 300 diff lines is refused rather than cut, so a post never shows half
 a change. A change goes on a single post: no threads, and no scheduling,
 since the clock button is hidden while one is attached.
 
+Later, at the owner's request, Write gained a change panel: **Compare**
+(repository, base, head; a head in a fork as `fork-owner:branch`, which
+compose resolves in the fork and checks is public) and **Edit** (a link to
+lines that opens straight into the suggestion editor, so a custom change
+is the generated diff of what you type). The cross-fork compare format
+follows GitHub's documentation and was not tried against the live API.
+
 ### 4.8 Images (F9, images only) — M
 
 - **Uploads:**

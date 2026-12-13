@@ -51,6 +51,8 @@ export const vPostDiff = v.object({
   repo: v.string(),
   baseSha: v.union(v.string(), v.null()),
   headSha: v.string(),
+  /** When the head commit is in a fork: that repository. */
+  fork: v.optional(v.object({ owner: v.string(), repo: v.string() })),
   path: v.string(),
   patch: v.string(),
   additions: v.number(),

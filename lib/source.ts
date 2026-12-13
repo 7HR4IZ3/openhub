@@ -700,11 +700,84 @@ export function normalizeProposal(code: string): string {
  */
 export const MAX_DIFF_LINES = 300;
 
-export type ChangeLink = { owner: string; repo: string; base: string | null; head: string };
+/** A repository a comparison's head lives in, when it is a fork of the base repository. */
+export type ForkRef = { owner: string; repo: string };
+
+export type ChangeLink = {
+  owner: string;
+  repo: string;
+  base: string | null;
+  head: string;
+  /** Set when the head is in a fork (a comparison only). */
+  fork?: ForkRef | null;
+};
+
+/**
+ * Splits a comparison's head as GitHub writes it: `ref`, `fork-owner:ref`
+ * or `fork-owner:fork-repo:ref`. A fork with the base's own owner and name
+ * is no fork.
+ */
+export function parseCompareHead(
+  head: string,
+  base: { owner: string; repo: string },
+): { head: string; fork: ForkRef | null } | null {
+  const parts = head.trim().split(":");
+  if (parts.length > 3 || parts.some((p) => p.length === 0)) return null;
+  if (parts.length === 1) return { head: parts[0]!, fork: null };
+  const owner = parts[0]!;
+  const repo = parts.length === 3 ? parts[1]! : base.repo;
+  if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) return null;
+  const fork =
+    owner.toLowerCase() === base.owner.toLowerCase() && repo.toLowerCase() === base.repo.toLowerCase()
+      ? null
+      : { owner, repo };
+  return { head: parts[parts.length - 1]!, fork };
+}
+
+/** The head as GitHub's compare API takes it: `ref`, `owner:ref` or `owner:repo:ref` for a fork. */
+export function compareHeadSpec(repo: string, head: string, fork: ForkRef | null | undefined): string {
+  if (!fork) return head;
+  return fork.repo === repo ? `${fork.owner}:${head}` : `${fork.owner}:${fork.repo}:${head}`;
+}
+
+/**
+ * Write's Compare form: a repository (`owner/repo` or a GitHub link to it),
+ * a base and a head, each a branch, tag or commit; the head may be in a fork
+ * (`fork-owner:branch`). Returns null when any part is malformed.
+ */
+export function parseCompareInput(repoInput: string, base: string, head: string): ChangeLink | null {
+  const asLink = parseGitHubRepoInput(repoInput);
+  if (!asLink) return null;
+  const b = base.trim();
+  if (!b || /\s|\.\./.test(b) || b.includes(":")) return null;
+  const h = parseCompareHead(head, asLink);
+  if (!h || /\s|\.\./.test(h.head)) return null;
+  return { owner: asLink.owner, repo: asLink.repo, base: b, head: h.head, fork: h.fork };
+}
+
+/** `owner/repo`, or a github.com link to a repository or anything in it. */
+export function parseGitHubRepoInput(input: string): { owner: string; repo: string } | null {
+  const text = input.trim();
+  let path = text;
+  if (/^https?:\/\//i.test(text)) {
+    try {
+      const url = new URL(text);
+      if (url.hostname !== "github.com" && url.hostname !== "www.github.com") return null;
+      path = url.pathname;
+    } catch {
+      return null;
+    }
+  }
+  const [owner, repo] = path.replace(/^\/+/, "").split("/");
+  const name = repo?.replace(/\.git$/, "");
+  if (!owner || !name || !isValidRepoPart(owner) || !isValidRepoPart(name)) return null;
+  return { owner, repo: name };
+}
 
 /**
  * Parses a GitHub commit link (`/o/r/commit/<sha>`) or compare link
- * (`/o/r/compare/<base>...<head>`). Refs are resolved to SHAs later.
+ * (`/o/r/compare/<base>...<head>`, the head perhaps in a fork). Refs are
+ * resolved to SHAs later.
  */
 export function parseGitHubChangeUrl(input: string): ChangeLink | null {
   let url: URL;
@@ -717,23 +790,35 @@ export function parseGitHubChangeUrl(input: string): ChangeLink | null {
   const [owner, repo, kind, ...rest] = url.pathname.split("/").filter(Boolean);
   if (!owner || !repo || !isValidRepoPart(owner) || !isValidRepoPart(repo)) return null;
   const spec = decodeURIComponent(rest.join("/"));
-  if (kind === "commit" && /^[0-9a-f]{7,40}$/i.test(spec)) return { owner, repo, base: null, head: spec };
+  if (kind === "commit" && /^[0-9a-f]{7,40}$/i.test(spec)) return { owner, repo, base: null, head: spec, fork: null };
   if (kind === "compare") {
     const m = spec.match(/^(\S+?)\.{2,3}(\S+)$/);
-    if (m) return { owner, repo, base: m[1]!, head: m[2]! };
+    const head = m ? parseCompareHead(m[2]!, { owner, repo }) : null;
+    if (m && head && !m[1]!.includes(":")) return { owner, repo, base: m[1]!, head: head.head, fork: head.fork };
   }
   return null;
 }
 
-/** Write's `change` parameter: `owner/repo/head` or `owner/repo/base...head`, at full SHAs. */
+/**
+ * Write's `change` parameter, at full SHAs: `owner/repo/head`,
+ * `owner/repo/base...head`, or `owner/repo/base...fork-owner:fork-repo:head`.
+ */
 export function formatChangeParam(c: ChangeLink): string {
-  return `${c.owner}/${c.repo}/${c.base ? `${c.base}...` : ""}${c.head}`;
+  const head = c.fork ? `${c.fork.owner}:${c.fork.repo}:${c.head}` : c.head;
+  return `${c.owner}/${c.repo}/${c.base ? `${c.base}...` : ""}${head}`;
 }
 
-export function parseChangeParam(value: string): (ChangeLink & { base: string | null; head: string }) | null {
-  const m = value.match(/^([^/]+)\/([^/]+)\/(?:([0-9a-f]{40})\.\.\.)?([0-9a-f]{40})$/i);
+export function parseChangeParam(value: string): (ChangeLink & { fork: ForkRef | null }) | null {
+  const m = value.match(/^([^/]+)\/([^/]+)\/(?:([0-9a-f]{40})\.\.\.(?:([^/:]+):([^/:]+):)?)?([0-9a-f]{40})$/i);
   if (!m || !isValidRepoPart(m[1]!) || !isValidRepoPart(m[2]!)) return null;
-  return { owner: m[1]!, repo: m[2]!, base: m[3]?.toLowerCase() ?? null, head: m[4]!.toLowerCase() };
+  if (m[4] !== undefined && (!isValidRepoPart(m[4]) || !isValidRepoPart(m[5]!))) return null;
+  return {
+    owner: m[1]!,
+    repo: m[2]!,
+    base: m[3]?.toLowerCase() ?? null,
+    head: m[6]!.toLowerCase(),
+    fork: m[4] !== undefined ? { owner: m[4], repo: m[5]! } : null,
+  };
 }
 
 export type PatchLine =

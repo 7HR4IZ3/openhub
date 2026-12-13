@@ -104,8 +104,11 @@ small, pinned code excerpts that posts quote.
   storage URL works for anyone who has it, so a held post's images can be
   opened by URL even though the post isn't listed.
 - **Diff posts:** `posts.diff` holds one file of a commit or comparison:
-  owner, repo, `baseSha` (null for a commit), `headSha`, `path`, the
-  `patch` and `+/−` counts. The compose page pins a pasted commit or compare
+  owner, repo, `baseSha` (null for a commit), `headSha`, an optional `fork`
+  (the head's repository when it is a fork), `path`, the `patch` and `+/−`
+  counts. A fork's head is passed to GitHub's compare API as
+  `fork-owner:sha` (or `fork-owner:fork-repo:sha` for a renamed fork), and
+  both repositories must be public. The compose page pins a pasted commit or compare
   link to full SHAs (`getChange` in `lib/github.ts`) and lists its files.
   Publishing sends only the coordinates; `fetchDiff` (`convex/quote.ts`)
   fetches the compare or commit API again (`fetchChangedFile` in

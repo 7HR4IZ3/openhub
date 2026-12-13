@@ -153,7 +153,11 @@ export async function fetchSources(ctx: ActionCtx, userId: Id<"users">, refs: So
  */
 export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRef): Promise<PostDiff> {
   const { owner, repo, baseSha, headSha, path } = ref;
+  const fork = ref.fork ?? null;
   if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) throw new ConvexError("Invalid repository.");
+  if (fork && (!isValidRepoPart(fork.owner) || !isValidRepoPart(fork.repo) || baseSha === null)) {
+    throw new ConvexError("Invalid fork.");
+  }
   if (!isFullSha(headSha) || (baseSha !== null && !isFullSha(baseSha))) {
     throw new ConvexError("A change must be pinned to full commit SHAs.");
   }
@@ -162,7 +166,18 @@ export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRe
   const meta = await fetchRepoMeta(owner, repo);
   if (meta === null) throw new ConvexError("That repository isn't available.");
   if (meta.private) throw new ConvexError("Only public repositories can be quoted.");
-  const change = await fetchChangedFile(owner, repo, baseSha?.toLowerCase() ?? null, headSha.toLowerCase(), path);
+  // The head's fork must be public too: its commits are what the diff shows.
+  const forkMeta = fork ? await fetchRepoMeta(fork.owner, fork.repo) : null;
+  if (fork && forkMeta === null) throw new ConvexError("That fork isn't available.");
+  if (forkMeta?.private) throw new ConvexError("Only public repositories can be quoted.");
+  const change = await fetchChangedFile(
+    owner,
+    repo,
+    baseSha?.toLowerCase() ?? null,
+    headSha.toLowerCase(),
+    path,
+    forkMeta ? { owner: forkMeta.owner, repo: forkMeta.repo } : null,
+  );
   if (change.patch.split("\n").length > MAX_DIFF_LINES) {
     throw new ConvexError(`That change is too long to post: ${MAX_DIFF_LINES} lines at most.`);
   }
@@ -175,6 +190,7 @@ export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRe
     repo: meta.repo,
     baseSha: baseSha?.toLowerCase() ?? null,
     headSha: headSha.toLowerCase(),
+    ...(forkMeta ? { fork: { owner: forkMeta.owner, repo: forkMeta.repo } } : {}),
     path,
     ...change,
     license: meta.license,
