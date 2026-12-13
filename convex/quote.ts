@@ -151,7 +151,8 @@ export async function fetchSources(ctx: ActionCtx, userId: Id<"users">, refs: So
  * repository only. A patch over `MAX_DIFF_LINES` is refused rather than
  * cut, so a post never shows part of a change as if it were all of it.
  */
-export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRef): Promise<PostDiff> {
+/** Throws a readable error unless `ref` could name one file's change in public repositories. */
+export function checkDiffRef(ref: DiffRef): void {
   const { owner, repo, baseSha, headSha, path } = ref;
   const fork = ref.fork ?? null;
   if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) throw new ConvexError("Invalid repository.");
@@ -162,6 +163,12 @@ export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRe
     throw new ConvexError("A change must be pinned to full commit SHAs.");
   }
   if (!isSafeRepoPath(path)) throw new ConvexError("Invalid file path.");
+}
+
+export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRef): Promise<PostDiff> {
+  checkDiffRef(ref);
+  const { owner, repo, baseSha, headSha, path } = ref;
+  const fork = ref.fork ?? null;
   await ctx.runMutation(internal.quote.spendFetch, { userId, count: 1 });
   const meta = await fetchRepoMeta(owner, repo);
   if (meta === null) throw new ConvexError("That repository isn't available.");

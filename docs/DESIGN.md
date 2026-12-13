@@ -133,8 +133,8 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   image on a near-black backdrop, round translucent × and arrows, arrow
   keys and Escape. In Write the outlined picture icon sits after the code
   icon; each image is a 4:3 preview with a round × and a spinner while it
-  uploads. Polls, threads and scheduling are hidden while
-  images are attached. The same picture button takes one MP4 or WebM of up
+  uploads. A part with images has no poll, and scheduling is hidden while
+  any part has images. The same picture button takes one MP4 or WebM of up
   to a minute instead: in Write it is a tile like an image's, with its
   length in a small dark mono pill at the bottom left; in a post it plays
   in place in a 16:9 black frame (up to 520px tall) with the browser's
@@ -163,8 +163,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   a GitHub link to lines and opens them in the suggestion editor, so the
   diff is generated from what you type. A diff from a fork shows
   `base…fork-owner:head` in its footer and links the path to the fork. In
-  Write the card sits under the text with × in its header to remove it; adding
-  code, threads and scheduling are hidden while it is attached. A change
+  Write the card sits under its part's text with × in its header to remove
+  it; that part's add-code icon is hidden while it is attached. Any part of
+  a thread can carry its own change. A change
   with several files first shows a list of them with `+n −m`; files GitHub
   shows no diff for are dimmed.
 - **Suggested changes** (`components/posts/suggestion-diff.tsx`): a source
@@ -184,9 +185,10 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   each row its date and time, the text's first lines in the serif, and an ×
   to cancel; a failed one says why in danger red and its × dismisses it.
   Then Drafts (page icon): each row opens the draft in Write; × deletes it.
-- **Polls** (`components/posts/poll.tsx`): Write's single top-level post
-  has a poll toggle (three bars) beside the question toggle; the two turn
-  each other off, and the + for a thread hides while a poll is on. It adds
+- **Polls** (`components/posts/poll.tsx`): every part of a new post or
+  thread (not a reply) without images has a poll toggle (three bars); on
+  the first part it sits beside the question toggle and the two turn each
+  other off. It adds
   a bordered box of 2–4 option fields (× beside each beyond two, + to add)
   and a row of length chips (1h 1d 3d 7d, the chosen one accent). In a post,
   before you vote, each option is a full-width outline pill in accent.
@@ -225,12 +227,15 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   post page stacks every excerpt. A quoted post shows its first excerpt and
   a "+N" pill.
 - **Write** (`components/posts/write-form.tsx`): a post, or a thread of up
-  to ten. Each part has its excerpts first, each with its own buttons
+  to ten. Each part is a post of its own, stitched to the one before: it
+  can carry code, a change, images or a video, or a poll, with the same
+  rules as a single post. Each part has its excerpts first, each with its own buttons
   (suggest, remove) at the end of the card header after a hairline divider
   (`CardActions` in `source-card.tsx`), never floating over the card's
-  links, then its text, then a row with the add-code icon (code
-  brackets with a plus), which opens a field for a GitHub link to lines,
-  and the characters left. Parts after the first have an × beside their
+  links, then its text and its change or images, then its poll, then a row
+  with the add-code icon (code brackets with a plus), which opens a field
+  for a GitHub link to lines, the change, picture and poll icons, and the
+  characters left. Parts after the first have an × beside their
   text. With your avatar column (from 640px), a 2px thread line joins the
   parts; on phones a hairline separates them. The bottom row has a + that
   adds a part (not when replying), an eye that previews every part as it

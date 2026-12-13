@@ -4,12 +4,18 @@ import { internal } from "./_generated/api";
 import { internalAction, internalQuery, query } from "./_generated/server";
 import { internalMutation, mutation } from "./functions";
 import { requireWriter } from "./guards";
-import { checkRef } from "./quote";
-import { cleanPoll, cleanText, MAX_POST_CHARS, pollRefs, vPollInput, vSourceRef } from "./model";
-import { checkPostRefs, MAX_THREAD_PUBLISH, publishAs, publishThreadAs } from "./posts";
+import { checkDiffRef, checkRef } from "./quote";
+import { vDiffRef, vPollInput, vSourceRef } from "./model";
+import { checkPartRefs, MAX_THREAD_PUBLISH, publishAs, publishThreadAs } from "./posts";
 import { MAX_SCHEDULE_MS, MAX_SCHEDULED, MIN_SCHEDULE_MS } from "../lib/source";
 
-const vPart = v.object({ body: v.string(), sources: v.array(vSourceRef) });
+/** A part as scheduled: images can't be scheduled (unused uploads are cleared daily). */
+const vPart = v.object({
+  body: v.string(),
+  sources: v.array(vSourceRef),
+  diff: v.optional(vDiffRef),
+  poll: v.optional(vPollInput),
+});
 
 const vScheduled = v.object({
   _id: v.id("scheduledPosts"),
@@ -44,18 +50,15 @@ export const create = mutation({
     if (args.parts.length === 0 || args.parts.length > MAX_THREAD_PUBLISH) {
       throw new ConvexError(`A thread can have at most ${MAX_THREAD_PUBLISH} posts.`);
     }
+    // Older pages send the single post's poll beside its parts.
+    if (args.poll && args.parts.length > 1) throw new ConvexError("Put a thread's polls on its parts.");
+    // Each part is checked as it will be published; its code is fetched when it runs.
     for (const [i, part] of args.parts.entries()) {
       const label = args.parts.length > 1 ? `Part ${i + 1}` : "Post";
-      cleanText(part.body, MAX_POST_CHARS, label);
-      if (part.sources.length > 0) checkPostRefs(part.sources, label);
-    }
-    if (args.poll) {
-      if (args.parts.length > 1 || args.question) throw new ConvexError("Only a post can have a poll.");
-      cleanPoll(args.poll, now, "unchecked");
-      // The options' code shares the post's limits; it is fetched when the post runs.
-      const optionRefs = pollRefs(args.poll);
-      optionRefs.forEach(checkRef);
-      if (optionRefs.length > 0) checkPostRefs([...args.parts[0]!.sources, ...optionRefs]);
+      const poll = part.poll ?? (i === 0 ? args.poll : null);
+      if (poll && i === 0 && args.question) throw new ConvexError("A question can't have a poll.");
+      checkPartRefs({ ...part, poll }, label).forEach(checkRef);
+      if (part.diff) checkDiffRef(part.diff);
     }
     const pending = await ctx.db
       .query("scheduledPosts")
@@ -162,12 +165,15 @@ export const run = internalAction({
           question: row.question,
         });
       } else {
+        const part = row.parts[0]!;
         await publishAs(ctx, row.userId, {
-          ...row.parts[0]!,
+          body: part.body,
+          sources: part.sources,
           replyToId: null,
           quoteOfId: row.quoteOfId,
           question: row.question,
-          poll: row.poll,
+          poll: part.poll ?? row.poll,
+          diff: part.diff ?? null,
         });
       }
     } catch (e) {

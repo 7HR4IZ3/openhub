@@ -29,6 +29,8 @@ import {
   MAX_POST_SOURCES,
   MAX_SNIPPET_LINES,
   parseGitHubBlobUrl,
+  changeParam,
+  fileParam,
   optionParam,
   parseSourceParam,
   partParam,
@@ -269,66 +271,116 @@ function toParam(p: SourceRef): SourceParam {
   };
 }
 
+/** One part of the draft as Write's address holds it: raw values, checked before use. */
+type RawPart = {
+  code: string[];
+  /** Each poll option's code, or null. */
+  options: (string | null)[];
+  change: { change: string; file: string | null } | null;
+};
+
+const emptyPart = (): RawPart => ({ code: [], options: [], change: null });
+
+/** The draft with one part changed, adding empty parts up to it. */
+function withPart(state: RawPart[], part: number, change: (p: RawPart) => RawPart): RawPart[] {
+  const next = Array.from({ length: Math.max(state.length, part + 1) }, (_, i) => state[i] ?? emptyPart());
+  return next.map((p, i) => (i === part ? change(p) : p));
+}
+
+/** A part's change, loaded for Write: the chosen file's diff, or why it can't be used. */
+async function loadChange(
+  param: string,
+  file: string,
+): Promise<{ diff: { view: DiffView; change: string; file: string } } | { error: string; chooser: boolean }> {
+  const change = parseChangeParam(param);
+  if (!change) return { error: "That isn't a valid commit.", chooser: false };
+  let loaded: Awaited<ReturnType<typeof getChange>>;
+  try {
+    loaded = await getChange(change.owner, change.repo, change.base, change.head, change.fork);
+  } catch (e) {
+    return { error: githubMessage(e), chooser: false };
+  }
+  const f = loaded.files.find((x) => x.filename === file);
+  if (!f) return { error: "That file isn't part of this change.", chooser: true };
+  if (f.patch === null) return { error: "GitHub doesn't show a diff for that file.", chooser: true };
+  if (parsePatch(f.patch).length > MAX_DIFF_LINES) {
+    return {
+      error: `That file's diff is longer than ${MAX_DIFF_LINES} lines. Choose a smaller change.`,
+      chooser: true,
+    };
+  }
+  return {
+    diff: {
+      change: param,
+      file: f.filename,
+      view: {
+        owner: loaded.repo.owner,
+        repo: loaded.repo.name,
+        baseSha: loaded.baseSha,
+        headSha: loaded.headSha,
+        ...(loaded.fork ? { fork: loaded.fork } : {}),
+        path: f.filename,
+        patch: f.patch,
+        additions: f.additions,
+        deletions: f.deletions,
+        license: loaded.repo.license,
+      },
+    },
+  };
+}
+
 export default async function ComposePage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  // Each thread part's code, as raw `s`, `s1`, `s2`… values. Trailing parts without code live in the tab's draft.
-  const raw: string[][] = Array.from({ length: MAX_COMPOSE_PARTS }, (_, i) => many(sp[partParam(i)]));
-  while (raw.length > 1 && raw[raw.length - 1]!.length === 0) raw.pop();
-  // Each poll option's code, as raw `o0`…`o3` values (null where an option has none).
-  const rawOptions: (string | null)[] = Array.from(
-    { length: MAX_POLL_OPTIONS },
-    (_, i) => one(sp[optionParam(i)]) ?? null,
-  );
-  while (rawOptions.length > 0 && rawOptions[rawOptions.length - 1] === null) rawOptions.pop();
-  const hasOptionCode = rawOptions.length > 0;
+  // Each part's code (`s`, `s1`…), its poll options' code (`o0`…, `p1o0`…) and
+  // its change (`change`/`file`, `change1`/`file1`…). Trailing parts without
+  // any live in the tab's draft.
+  const state: RawPart[] = Array.from({ length: MAX_COMPOSE_PARTS }, (_, i) => {
+    const options = Array.from({ length: MAX_POLL_OPTIONS }, (_, j) => one(sp[optionParam(j, i)]) ?? null);
+    while (options.length > 0 && options[options.length - 1] === null) options.pop();
+    const change = one(sp[changeParam(i)]);
+    return {
+      code: many(sp[partParam(i)]),
+      options,
+      change: change ? { change, file: one(sp[fileParam(i)]) ?? null } : null,
+    };
+  });
+  const isEmpty = (p: RawPart) => p.code.length === 0 && p.options.length === 0 && !p.change;
+  while (state.length > 1 && isEmpty(state[state.length - 1]!)) state.pop();
   const replyToParam = one(sp.replyTo) ?? null;
   const quoteParam = replyToParam ? null : (one(sp.quote) ?? null);
-  const changeParam = one(sp.change) ?? null;
-  const fileParam = changeParam ? (one(sp.file) ?? null) : null;
-  const href = (
-    parts: string[][],
-    change: { change: string; file?: string | null } | null = null,
-    options: (string | null)[] = rawOptions,
-  ) => {
+
+  const href = (parts: RawPart[]) => {
     const q = new URLSearchParams();
-    parts.forEach((values, i) => values.forEach((v) => q.append(partParam(i), v)));
-    options.forEach((v, i) => {
-      if (v) q.set(optionParam(i), v);
+    parts.forEach((p, i) => {
+      p.code.forEach((v) => q.append(partParam(i), v));
+      p.options.forEach((v, j) => {
+        if (v) q.set(optionParam(j, i), v);
+      });
+      if (p.change) {
+        q.set(changeParam(i), p.change.change);
+        if (p.change.file) q.set(fileParam(i), p.change.file);
+      }
     });
-    if (change) {
-      q.set("change", change.change);
-      if (change.file) q.set("file", change.file);
-    }
     if (replyToParam) q.set("replyTo", replyToParam);
     if (quoteParam) q.set("quote", quoteParam);
     return `/compose?${q}`;
   };
+  /** The address with one part changed. */
+  const edit = (part: number, change: (p: RawPart) => RawPart) => href(withPart(state, part, change));
   const withOut = (part: number, index: number) =>
-    href(raw.map((values, i) => (i === part ? values.filter((_, j) => j !== index) : values)));
-  const withOutOption = (index: number) =>
-    href(
-      raw,
-      null,
-      rawOptions.map((v, i) => (i === index ? null : v)),
-    );
-  const withAdded = (part: number, value: string) => {
-    const parts = raw.map((values) => [...values]);
-    while (parts.length <= part) parts.push([]);
-    parts[part]!.push(value);
-    return href(parts);
-  };
+    edit(part, (p) => ({ ...p, code: p.code.filter((_, j) => j !== index) }));
+  const withOutOption = (part: number, index: number) =>
+    edit(part, (p) => ({ ...p, options: p.options.map((v, j) => (j === index ? null : v)) }));
+  const withOutChange = (part: number) => edit(part, (p) => ({ ...p, change: null }));
+  const back = href(state);
 
   // v2 links carry a single range as separate parameters.
   const legacy = { owner: one(sp.owner), repo: one(sp.repo), path: one(sp.path) };
   if (legacy.owner && legacy.repo && legacy.path) {
     const start = Number(one(sp.start));
     const end = Number(one(sp.end) ?? start);
-    redirect(
-      withAdded(
-        0,
-        [legacy.owner, legacy.repo, one(sp.sha) ?? "", one(sp.ref) ?? "", legacy.path, start, end].join("|"),
-      ),
-    );
+    const value = [legacy.owner, legacy.repo, one(sp.sha) ?? "", one(sp.ref) ?? "", legacy.path, start, end].join("|");
+    redirect(edit(0, (p) => ({ ...p, code: [...p.code, value] })));
   }
 
   // Write's Compare form: a repository, a base and a head (perhaps in a fork).
@@ -341,13 +393,13 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     optionValue !== undefined && /^\d$/.test(optionValue) && Number(optionValue) < MAX_POLL_OPTIONS
       ? Number(optionValue)
       : null;
+  const target = state[part] ?? emptyPart();
   const incoming = compareParam
     ? (parseCompareInput(compareParam, one(sp.base) ?? "", one(sp.head) ?? "") ?? "bad")
     : linkParam
       ? parseGitHubChangeUrl(linkParam)
       : null;
   if (incoming) {
-    const back = href(raw);
     if (option !== null) {
       return (
         <Problem back={back} title="Can't add that change" message="A poll option can quote lines, not a change." />
@@ -362,13 +414,8 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         />
       );
     }
-    if (raw.some((values) => values.length > 0) || hasOptionCode) {
+    if (target.code.length > 0 || target.options.some(Boolean)) {
       return <Problem back={back} title="Can't add that change" message={CODE_OR_CHANGE} />;
-    }
-    if (part > 0) {
-      return (
-        <Problem back={back} title="Can't add that change" message="A change goes on a single post, not a thread." />
-      );
     }
     // Pin both ends to commits, so the change in the post never moves.
     let pinned: string;
@@ -377,11 +424,10 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     } catch (e) {
       return <Problem back={back} title="Can't add that change" message={githubMessage(e)} />;
     }
-    redirect(href(raw, { change: pinned }));
+    redirect(edit(part, (p) => ({ ...p, change: { change: pinned, file: null } })));
   }
 
   if (linkParam) {
-    const back = href(raw);
     const link = parseGitHubBlobUrl(linkParam);
     if (!link) {
       return (
@@ -399,6 +445,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         />
       );
     }
+    if (target.change) return <Problem back={back} message={CODE_OR_CHANGE} />;
     const value = formatSourceParam({
       owner: link.owner,
       repo: link.repo,
@@ -410,12 +457,16 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     });
     // An option's code replaces any it had.
     if (option !== null) {
-      const options = [...rawOptions];
-      while (options.length <= option) options.push(null);
-      options[option] = value;
-      redirect(href(raw, null, options));
+      redirect(
+        edit(part, (p) => {
+          const options = [...p.options];
+          while (options.length <= option) options.push(null);
+          options[option] = value;
+          return { ...p, options };
+        }),
+      );
     }
-    const added = withAdded(part, value);
+    const added = edit(part, (p) => ({ ...p, code: [...p.code, value] }));
     // From Write's Edit form: open the new excerpt's editor, so the change becomes a diff.
     if (one(sp.edit) === "1") {
       if (link.range.end - link.range.start + 1 > MAX_SUGGESTION_LINES) {
@@ -427,176 +478,130 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
           />
         );
       }
-      redirect(`${added}&suggest=${part}:${raw[part]?.length ?? 0}`);
+      redirect(`${added}&suggest=${part}:${target.code.length}`);
     }
     redirect(added);
   }
 
-  if (changeParam) {
-    const change = parseChangeParam(changeParam);
-    const back = href(raw);
-    if (!change) return <Problem back={back} title="Can't add that change" message="That isn't a valid commit." />;
-    if (raw.some((values) => values.length > 0) || hasOptionCode) {
-      return <Problem back={back} title="Can't add that change" message={CODE_OR_CHANGE} />;
+  // A change touching several files: choose the one to post about first.
+  const choosing = state.findIndex((p) => p.change && !p.change.file);
+  if (choosing !== -1) {
+    const param = state[choosing]!.change!.change;
+    const change = parseChangeParam(param);
+    if (!change) {
+      return (
+        <Problem back={withOutChange(choosing)} title="Can't add that change" message="That isn't a valid commit." />
+      );
     }
-    let loadedChange: Awaited<ReturnType<typeof getChange>>;
+    let loaded: Awaited<ReturnType<typeof getChange>>;
     try {
-      loadedChange = await getChange(change.owner, change.repo, change.base, change.head, change.fork);
+      loaded = await getChange(change.owner, change.repo, change.base, change.head, change.fork);
     } catch (e) {
-      return <Problem back={back} title="Can't add that change" message={githubMessage(e)} />;
+      return <Problem back={withOutChange(choosing)} title="Can't add that change" message={githubMessage(e)} />;
     }
-    if (!fileParam) {
-      return (
-        <ChooseFile
-          change={changeParam}
-          loaded={loadedChange}
-          hrefFor={(file) => href(raw, { change: changeParam, file })}
-        />
-      );
-    }
-    const file = loadedChange.files.find((f) => f.filename === fileParam);
-    const chooser = href(raw, { change: changeParam });
-    if (!file)
-      return <Problem back={chooser} title="Can't add that change" message="That file isn't part of this change." />;
-    if (file.patch === null) {
-      return (
-        <Problem back={chooser} title="Can't add that change" message="GitHub doesn't show a diff for that file." />
-      );
-    }
-    if (parsePatch(file.patch).length > MAX_DIFF_LINES) {
-      return (
-        <Problem
-          back={chooser}
-          title="Can't add that change"
-          message={`That file's diff is longer than ${MAX_DIFF_LINES} lines. Choose a smaller change.`}
-        />
-      );
-    }
-    const [replyTo, quote] = await Promise.all([
-      loadReplyTarget(replyToParam ?? undefined),
-      loadQuoteTarget(quoteParam ?? undefined),
-    ]);
-    if (replyToParam && !replyTo) return <Problem message="The post you were replying to isn't available any more." />;
-    if (quoteParam && !quote) return <Problem title="Can't quote that post" message={QUOTE_GONE} />;
-    const view: DiffView = {
-      owner: loadedChange.repo.owner,
-      repo: loadedChange.repo.name,
-      baseSha: loadedChange.baseSha,
-      headSha: loadedChange.headSha,
-      ...(loadedChange.fork ? { fork: loadedChange.fork } : {}),
-      path: file.filename,
-      patch: file.patch,
-      additions: file.additions,
-      deletions: file.deletions,
-      license: loadedChange.repo.license,
-    };
     return (
-      <>
-        <Header />
-        <div className="px-4 py-4">
-          <WriteForm
-            parts={[[]]}
-            pinned={[[]]}
-            replyToId={replyTo?.id ?? null}
-            quoted={quote}
-            diff={{ view, change: changeParam, file: file.filename }}
-          />
-        </div>
-      </>
+      <ChooseFile
+        change={param}
+        loaded={loaded}
+        hrefFor={(file) => edit(choosing, (p) => ({ ...p, change: { change: param, file } }))}
+      />
     );
   }
 
-  // Check every part before calling GitHub.
+  // Check every part before calling GitHub: each is a post of its own.
   const parsed: SourceParam[][] = [];
-  for (const [part, values] of raw.entries()) {
-    const params = values.map(parseSourceParam);
-    const bad = params.findIndex((p) => p === null);
+  const optionParams: (SourceParam | null)[][] = [];
+  for (const [i, p] of state.entries()) {
+    const params = p.code.map(parseSourceParam);
+    const bad = params.findIndex((x) => x === null);
     if (bad !== -1) {
       return (
         <Problem
-          back={withOut(part, bad)}
+          back={withOut(i, bad)}
           message={`That isn't a valid line range. Choose ${MAX_SNIPPET_LINES} lines or fewer in a public repository.`}
         />
       );
     }
-    if (values.length > MAX_POST_SOURCES) {
+    const opts = p.options.map((v) => (v === null ? null : parseSourceParam(v)));
+    const badOption = opts.findIndex((x, j) => x === null && p.options[j] !== null);
+    if (badOption !== -1) {
       return (
         <Problem
-          back={withOut(part, values.length - 1)}
-          message={`A post can quote at most ${MAX_POST_SOURCES} pieces of code.`}
+          back={withOutOption(i, badOption)}
+          message={`That isn't a valid line range. Choose ${MAX_SNIPPET_LINES} lines or fewer in a public repository.`}
         />
       );
     }
     const ok = params as SourceParam[];
-    if (ok.reduce((n, p) => n + p.end - p.start + 1, 0) > MAX_POST_LINES) {
-      return (
-        <Problem
-          back={withOut(part, values.length - 1)}
-          message={`A post can quote at most ${MAX_POST_LINES} lines in total.`}
-        />
-      );
+    const all = [...ok, ...opts.filter((x): x is SourceParam => x !== null)];
+    if (p.change && all.length > 0) {
+      return <Problem back={withOutChange(i)} title="Can't add that change" message={CODE_OR_CHANGE} />;
     }
-    parsed.push(ok);
-  }
-
-  // Poll options' code shares the post's limits, and a poll goes on a single post.
-  const optionParams = rawOptions.map((v) => (v === null ? null : parseSourceParam(v)));
-  if (hasOptionCode) {
-    const badOption = optionParams.findIndex((p, i) => p === null && rawOptions[i] !== null);
-    if (badOption !== -1) {
-      return (
-        <Problem
-          back={withOutOption(badOption)}
-          message={`That isn't a valid line range. Choose ${MAX_SNIPPET_LINES} lines or fewer in a public repository.`}
-        />
-      );
-    }
-    if (parsed.length > 1) {
-      return <Problem back={href(raw, null, [])} title="Can't add that code" message="A poll goes on a single post." />;
-    }
-    const all = [...(parsed[0] ?? []), ...optionParams.filter((p): p is SourceParam => p !== null)];
-    const lastOption = optionParams.length - 1;
+    // Drop the last piece added: an option's if it has any, else the post's.
+    const lastOption = opts.findLastIndex((x) => x !== null);
+    const dropLast = lastOption !== -1 ? withOutOption(i, lastOption) : withOut(i, ok.length - 1);
     if (all.length > MAX_POST_SOURCES) {
       return (
         <Problem
-          back={withOutOption(lastOption)}
+          back={dropLast}
           message={`A post can quote at most ${MAX_POST_SOURCES} pieces of code, its poll's included.`}
         />
       );
     }
-    if (all.reduce((n, p) => n + p.end - p.start + 1, 0) > MAX_POST_LINES) {
+    if (all.reduce((n, x) => n + x.end - x.start + 1, 0) > MAX_POST_LINES) {
       return (
         <Problem
-          back={withOutOption(lastOption)}
+          back={dropLast}
           message={`A post can quote at most ${MAX_POST_LINES} lines in total, its poll's included.`}
         />
       );
     }
+    parsed.push(ok);
+    optionParams.push(opts);
   }
 
-  const [loaded, loadedOptions, replyTo, quote] = await Promise.all([
+  const [loaded, loadedOptions, loadedChanges, replyTo, quote] = await Promise.all([
     Promise.all(parsed.map((params) => Promise.all(params.map(loadPreview)))),
-    Promise.all(optionParams.map((p) => (p === null ? null : loadPreview(p)))),
+    Promise.all(optionParams.map((opts) => Promise.all(opts.map((x) => (x === null ? null : loadPreview(x)))))),
+    Promise.all(state.map((p) => (p.change?.file ? loadChange(p.change.change, p.change.file) : null))),
     loadReplyTarget(replyToParam ?? undefined),
     loadQuoteTarget(quoteParam ?? undefined),
   ]);
-  for (const [part, results] of loaded.entries()) {
+  for (const [i, results] of loaded.entries()) {
     const failed = results.findIndex((l) => "error" in l);
     if (failed !== -1) {
-      return <Problem back={withOut(part, failed)} message={(results[failed] as { error: string }).error} />;
+      return <Problem back={withOut(i, failed)} message={(results[failed] as { error: string }).error} />;
+    }
+    const failedOption = loadedOptions[i]!.findIndex((l) => l !== null && "error" in l);
+    if (failedOption !== -1) {
+      return (
+        <Problem
+          back={withOutOption(i, failedOption)}
+          message={(loadedOptions[i]![failedOption] as { error: string }).error}
+        />
+      );
+    }
+    const change = loadedChanges[i];
+    if (change && "error" in change) {
+      // A file that can't be used goes back to the list of the change's files.
+      const chooser = edit(i, (p) => ({ ...p, change: p.change && { change: p.change.change, file: null } }));
+      return (
+        <Problem
+          back={change.chooser ? chooser : withOutChange(i)}
+          title="Can't add that change"
+          message={change.error}
+        />
+      );
     }
   }
-  const failedOption = loadedOptions.findIndex((l) => l !== null && "error" in l);
-  if (failedOption !== -1) {
-    return (
-      <Problem back={withOutOption(failedOption)} message={(loadedOptions[failedOption] as { error: string }).error} />
-    );
-  }
-  const optionPreviews = loadedOptions.map((l) => (l === null ? null : (l as { preview: SourceRef }).preview));
   if (replyToParam && !replyTo) return <Problem message="The post you were replying to isn't available any more." />;
   if (quoteParam && !quote) return <Problem title="Can't quote that post" message={QUOTE_GONE} />;
   const previews = loaded.map((results) => results.map((l) => (l as { preview: SourceRef }).preview));
-  const empty = previews.every((p) => p.length === 0) && !hasOptionCode && !quote && !replyTo;
+  const optionPreviews = loadedOptions.map((opts) =>
+    opts.map((l) => (l === null ? null : (l as { preview: SourceRef }).preview)),
+  );
+  const diffs = loadedChanges.map((c) => (c && "diff" in c ? c.diff : null));
+  const empty = state.every(isEmpty) && !quote && !replyTo;
 
   return (
     <>
@@ -614,7 +619,8 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
           parts={previews}
           pinned={previews.map((p) => p.map(toParam))}
           options={optionPreviews}
-          pinnedOptions={optionPreviews.map((p) => (p === null ? null : toParam(p)))}
+          pinnedOptions={optionPreviews.map((opts) => opts.map((p) => (p === null ? null : toParam(p))))}
+          diffs={diffs}
           replyToId={replyTo?.id ?? null}
           quoted={quote}
           suggest={suggestKey(one(sp.suggest))}

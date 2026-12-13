@@ -45,34 +45,50 @@ import { FilePicker, type PickerRepo } from "./file-picker";
 import { AddCodeField } from "./add-code-field";
 import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
+/** A part's change, shown from the page's preview; the server fetches it again. */
+export type PartDiff = { view: DiffView; change: string; file: string };
+
+/** What Write's address holds, for moving to a new set of code. */
+type Nav = {
+  pinned?: SourceParam[][];
+  options?: (SourceParam | null)[][];
+  diffs?: (PartDiff | null)[];
+  bodies?: string[];
+  proposals?: Record<string, string>;
+  polls?: (PollDraft | null)[];
+};
+
 /**
- * The Write page: a post, or a thread of several, each part with its own
- * text and code. Code is shown from previews the page fetched, but only its
- * coordinates are sent: the server fetches it again when publishing. The
- * text is kept in the tab while code is added (`draft.ts`).
+ * The Write page: a post, or a thread of several. Each part is a post of
+ * its own, with its text and any of code, a change, images or a video, or
+ * a poll (whose options can quote code); publishing a thread stitches them
+ * together. Code and changes are shown from previews the page fetched, but
+ * only their coordinates are sent: the server fetches them again when
+ * publishing. The text and polls are kept in the tab while code is added
+ * (`draft.ts`).
  */
 export function WriteForm({
   parts,
   pinned,
   options = [],
   pinnedOptions = [],
+  diffs = [],
   replyToId,
   quoted,
   suggest = null,
-  diff = null,
 }: {
-  /** A diff post's change: shown from the page's preview; the server fetches it again. */
-  diff?: { view: DiffView; change: string; file: string } | null;
+  /** Each part's change, or null. */
+  diffs?: (PartDiff | null)[];
   /** Open the editor for one excerpt (`part:index`), from the reader's pencil or the Edit form. */
   suggest?: string | null;
   /** Each part's code previews. */
   parts: SourceRef[][];
   /** The same code as coordinates, pinned to commits. */
   pinned: SourceParam[][];
-  /** Each poll option's code preview, or null, in option order. */
-  options?: (SourceRef | null)[];
+  /** Each part's poll options' code previews, or null, in option order. */
+  options?: (SourceRef | null)[][];
   /** The same as coordinates. */
-  pinnedOptions?: (SourceParam | null)[];
+  pinnedOptions?: (SourceParam | null)[][];
   replyToId: Id<"posts"> | null;
   quoted: Extract<QuotedPostView, { available: true }> | null;
 }) {
@@ -89,18 +105,20 @@ export function WriteForm({
   const draftId = useRef<Id<"drafts"> | null>(null);
   const quoteOfId = quoted?._id ?? null;
   const context = `${replyToId ?? ""}:${quoteOfId ?? ""}`;
+  // How many parts the address has something for.
+  const urlParts = Math.max(parts.length, diffs.length, pinnedOptions.length, 1);
 
-  const [bodies, setBodies] = useState<string[]>(() => Array.from({ length: Math.max(parts.length, 1) }, () => ""));
+  const [bodies, setBodies] = useState<string[]>(() => Array.from({ length: urlParts }, () => ""));
   const [adding, setAdding] = useState<number | null>(null);
   const [finding, setFinding] = useState(false);
-  const [changing, setChanging] = useState(false);
+  const [changing, setChanging] = useState<number | null>(null);
   const [question, setQuestion] = useState(false);
   const [previewing, setPreviewing] = useState(false);
-  // Code pinned to options means a poll is being written, even before its draft is restored.
-  const [poll, setPoll] = useState<PollDraft | null>(() =>
-    pinnedOptions.some(Boolean) ? withOptions(newPollDraft(), pinnedOptions.length) : null,
+  // Code pinned to a part's options means it has a poll, even before its draft is restored.
+  const [polls, setPolls] = useState<(PollDraft | null)[]>(() =>
+    pinnedOptions.map((o) => (o.some(Boolean) ? withOptions(newPollDraft(), o.length) : null)),
   );
-  const optionCode = pinnedOptions.filter(Boolean).length;
+  const optionCode = (part: number) => (pinnedOptions[part] ?? []).filter(Boolean).length;
   // Suggested changes, by `part:index` of the excerpt they replace.
   const [proposals, setProposals] = useState<Record<string, string>>((): Record<string, string> => {
     const [p, j] = (suggest ?? "").split(":").map(Number);
@@ -113,28 +131,32 @@ export function WriteForm({
   const uploads = useImageUploads(setError);
   const formId = useId();
 
-  const searchFor = (p: SourceParam[][], keepDiff = true, opts: (SourceParam | null)[] = pinnedOptions) =>
+  const searchFor = (n: Nav = {}) =>
     composeSearch({
-      parts: p,
-      options: opts,
+      parts: n.pinned ?? pinned,
+      options: n.options ?? pinnedOptions,
+      changes: (n.diffs ?? diffs).map((d) => (d ? { change: d.change, file: d.file } : null)),
       replyTo: replyToId,
       quote: quoteOfId,
-      change: keepDiff ? diff?.change : null,
-      file: keepDiff ? diff?.file : null,
     });
-  const search = searchFor(pinned);
+  const search = searchFor();
 
-  // Bring back the text typed before code was added. Storage is only
-  // readable after hydration, so the text arrives in an effect.
+  // Bring back the text and polls typed before code was added. Storage is
+  // only readable after hydration, so they arrive in an effect.
   useEffect(() => {
     const saved = readDraft();
     if (!saved || saved.context !== context) return;
     if (saved.draftId) draftId.current = saved.draftId as Id<"drafts">;
-    if (saved.poll) {
-      const kept = saved.poll;
+    if (saved.polls?.some(Boolean)) {
+      const kept = saved.polls;
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setPoll((current) =>
-        current && current.options.some((o) => o.trim()) ? current : withOptions(kept, pinnedOptions.length),
+      setPolls((current) =>
+        Array.from({ length: Math.max(current.length, kept.length) }, (_, i) => {
+          const now = current[i] ?? null;
+          if (now && now.options.some((o) => o.trim())) return now;
+          const was = kept[i] ?? null;
+          return was ? withOptions(was, now?.options.length ?? 0) : now;
+        }),
       );
     }
     if (saved.proposals && Object.keys(saved.proposals).length > 0) {
@@ -143,10 +165,10 @@ export function WriteForm({
     }
     setBodies((current) => {
       if (current.some((b) => b.length > 0)) return current;
-      const length = Math.min(Math.max(saved.bodies.length, parts.length, 1), MAX_COMPOSE_PARTS);
+      const length = Math.min(Math.max(saved.bodies.length, urlParts), MAX_COMPOSE_PARTS);
       return Array.from({ length }, (_, i) => saved.bodies[i] ?? "");
     });
-  }, [context, parts.length, pinnedOptions.length]);
+  }, [context, urlParts]);
 
   useEffect(() => {
     writeDraft({
@@ -156,9 +178,9 @@ export function WriteForm({
       partSources: bodies.map((_, i) => pinned[i]?.length ?? 0),
       draftId: draftId.current ?? undefined,
       proposals,
-      poll: poll ?? undefined,
+      polls,
     });
-  }, [bodies, search, context, pinned, proposals, poll]);
+  }, [bodies, search, context, pinned, proposals, polls]);
 
   // Save the draft to the server a second after typing stops.
   const signedIn = viewer !== null;
@@ -178,107 +200,133 @@ export function WriteForm({
     return () => clearTimeout(timer);
   }, [signedIn, pending, bodies, search, context, saveDraft]);
 
-  /** Moves to a new set of code, keeping the text. */
-  function go(
-    nextPinned: SourceParam[][],
-    nextBodies: string[],
-    extra = "",
-    nextProposals: Record<string, string> = proposals,
-    keepDiff = true,
-    next: { options?: (SourceParam | null)[]; poll?: PollDraft | null } = {},
-  ) {
-    const nextPoll = next.poll === undefined ? poll : next.poll;
-    const s = searchFor(nextPinned, keepDiff, next.options ?? pinnedOptions);
+  /** Moves to a new set of code, changes or option code, keeping the text and polls. */
+  function go(n: Nav = {}, extra = "") {
+    const s = searchFor(n);
+    const nextBodies = n.bodies ?? bodies;
+    const nextPinned = n.pinned ?? pinned;
     writeDraft({
       bodies: nextBodies,
       search: s,
       context,
       partSources: nextBodies.map((_, i) => nextPinned[i]?.length ?? 0),
       draftId: draftId.current ?? undefined,
-      proposals: nextProposals,
-      poll: nextPoll ?? undefined,
+      proposals: n.proposals ?? proposals,
+      polls: n.polls ?? polls,
     });
     router.replace(`/compose?${s}${s && extra ? "&" : ""}${extra}`, { scroll: false });
   }
+
+  /** Sends a link or comparison to the page, for one part (and option). */
+  const goWith = (part: number, fields: Record<string, string>) =>
+    go({}, new URLSearchParams({ ...fields, part: String(part) }).toString());
 
   function removeSource(part: number, index: number) {
     // The part's later excerpts move up a place, and their suggestions with them.
     const next = rekey(proposals, (p, j) => (p !== part ? [p, j] : j === index ? null : [p, j > index ? j - 1 : j]));
     setProposals(next);
-    go(
-      pinned.map((p, i) => (i === part ? p.filter((_, j) => j !== index) : p)),
-      bodies,
-      "",
-      next,
-    );
+    go({ pinned: pinned.map((p, i) => (i === part ? p.filter((_, j) => j !== index) : p)), proposals: next });
   }
 
   function removePart(part: number) {
-    const nextBodies = bodies.filter((_, i) => i !== part);
+    const without = <T,>(list: T[]) => list.filter((_, i) => i !== part);
+    const nextBodies = without(bodies);
     const nextProposals = rekey(proposals, (p, j) => (p === part ? null : [p > part ? p - 1 : p, j]));
+    const nextPolls = without(polls);
     setProposals(nextProposals);
-    // Later parts' code moves up a place, so the page must reload it.
-    if (pinned.slice(part).some((p) => p.length > 0)) {
-      go(
-        pinned.filter((_, i) => i !== part),
-        nextBodies,
-        "",
-        nextProposals,
-      );
+    setPolls(nextPolls);
+    uploads.removePart(part);
+    // Later parts' code, option code and changes move up a place, so the page must reload them.
+    const inAddress = (i: number) => (pinned[i]?.length ?? 0) > 0 || optionCode(i) > 0 || !!diffs[i];
+    if (Array.from({ length: urlParts }, (_, i) => i).some((i) => i >= part && inAddress(i))) {
+      go({
+        pinned: without(pinned),
+        options: without(pinnedOptions),
+        diffs: without(diffs),
+        bodies: nextBodies,
+        proposals: nextProposals,
+        polls: nextPolls,
+      });
     }
     setBodies(nextBodies);
     setAdding(null);
+    setChanging(null);
   }
 
-  /** Removes the poll, and any code its options quote. */
-  function dropPoll() {
-    setPoll(null);
-    if (optionCode > 0) go(pinned, bodies, "", proposals, true, { options: [], poll: null });
+  /** Removes a part's poll, and any code its options quote. */
+  function dropPoll(part: number) {
+    const next = setAt(polls, part, null);
+    setPolls(next);
+    if (optionCode(part) > 0) go({ options: setAt(pinnedOptions, part, []), polls: next });
   }
 
-  /** Removes one option; later options' code moves up with them. */
-  function removeOption(index: number) {
+  /** Removes one of a part's options; later options' code moves up with them. */
+  function removeOption(part: number, index: number) {
+    const poll = polls[part];
     if (!poll) return;
-    const nextPoll = { ...poll, options: poll.options.filter((_, j) => j !== index) };
-    setPoll(nextPoll);
-    if (pinnedOptions.length > index) {
-      go(pinned, bodies, "", proposals, true, { options: pinnedOptions.filter((_, j) => j !== index), poll: nextPoll });
+    const nextPolls = setAt(polls, part, { ...poll, options: poll.options.filter((_, j) => j !== index) });
+    setPolls(nextPolls);
+    const code = pinnedOptions[part] ?? [];
+    if (code.length > index) {
+      go({
+        options: setAt(
+          pinnedOptions,
+          part,
+          code.filter((_, j) => j !== index),
+        ),
+        polls: nextPolls,
+      });
     }
   }
 
-  const pollCode: PollCode = {
-    sources: options,
-    canAdd: (pinned[0]?.length ?? 0) + optionCode < MAX_POST_SOURCES,
-    add: (option, link) =>
-      go(pinned, bodies, new URLSearchParams({ link, option: String(option) }).toString(), proposals, true),
+  const pollCode = (part: number): PollCode => ({
+    sources: options[part] ?? [],
+    canAdd: (pinned[part]?.length ?? 0) + optionCode(part) < MAX_POST_SOURCES,
+    add: (option, link) => goWith(part, { link, option: String(option) }),
     remove: (option) =>
-      go(pinned, bodies, "", proposals, true, { options: pinnedOptions.map((p, j) => (j === option ? null : p)) }),
-  };
+      go({
+        options: setAt(
+          pinnedOptions,
+          part,
+          (pinnedOptions[part] ?? []).map((p, j) => (j === option ? null : p)),
+        ),
+      }),
+  });
 
   const thread = bodies.length > 1;
   const canPost =
     !pending &&
     bodies.every((b) => b.trim().length > 0 && b.length <= MAX_BODY) &&
     bodies.length <= MAX_COMPOSE_PARTS &&
-    // A change goes on a single post.
-    (!diff || bodies.length === 1) &&
-    imagesReady(uploads.images) &&
-    (!poll || pollDraftValid(poll));
-  // A poll goes on a single top-level post.
-  const pollInput =
-    poll && !thread && !replyToId
-      ? {
-          options: poll.options,
-          duration: poll.duration,
-          ...(optionCode > 0
-            ? { sources: poll.options.map((_, i) => (pinnedOptions[i] ? toRef(pinnedOptions[i]) : null)) }
-            : {}),
-        }
-      : null;
-  const images = uploads.images.map((i) =>
-    i.durationMs !== null ? { storageId: i.storageId!, durationMs: i.durationMs } : { storageId: i.storageId! },
-  );
-  const hasImages = uploads.images.length > 0;
+    imagesReady(uploads.all) &&
+    polls.every((p, i) => !p || i >= bodies.length || pollDraftValid(p));
+
+  /** A part's poll as publishing sends it. Replies have none. */
+  const pollInput = (part: number) => {
+    const poll = polls[part];
+    if (!poll || replyToId) return null;
+    const code = pinnedOptions[part] ?? [];
+    return {
+      options: poll.options,
+      duration: poll.duration,
+      ...(optionCode(part) > 0 ? { sources: poll.options.map((_, i) => (code[i] ? toRef(code[i]) : null)) } : {}),
+    };
+  };
+  const imagesOf = (part: number) =>
+    uploads
+      .of(part)
+      .map((i) =>
+        i.durationMs !== null ? { storageId: i.storageId!, durationMs: i.durationMs } : { storageId: i.storageId! },
+      );
+  const diffRef = (d: PartDiff) => ({
+    owner: d.view.owner,
+    repo: d.view.repo,
+    baseSha: d.view.baseSha,
+    headSha: d.view.headSha,
+    ...(d.view.fork ? { fork: d.view.fork } : {}),
+    path: d.view.path,
+  });
+  const hasImages = uploads.all.length > 0;
 
   /** Published or scheduled: the draft has served its purpose. */
   function finished() {
@@ -297,6 +345,17 @@ export function WriteForm({
         ...(proposals[`${i}:${j}`] !== undefined ? { proposed: proposals[`${i}:${j}`] } : {}),
       })),
     );
+    // Each part as a post of its own: its code or change, and its poll.
+    const partOf = (i: number) => {
+      const d = diffs[i];
+      const poll = pollInput(i);
+      return {
+        body: bodies[i]!,
+        sources: d ? [] : refs[i]!,
+        ...(d ? { diff: diffRef(d) } : {}),
+        ...(poll ? { poll } : {}),
+      };
+    };
     try {
       if (schedule) {
         const runAt = new Date(schedule.value).getTime();
@@ -305,55 +364,42 @@ export function WriteForm({
           setPending(false);
           return;
         }
-        await schedulePost({
-          parts: bodies.map((body, i) => ({ body, sources: refs[i]! })),
-          quoteOfId,
-          question,
-          poll: pollInput,
-          runAt,
-        });
+        await schedulePost({ parts: bodies.map((_, i) => partOf(i)), quoteOfId, question, poll: null, runAt });
         finished();
         router.push("/compose/drafts");
         return;
       }
       let postId: Id<"posts">;
-      if (diff) {
-        postId = await publish({
-          body: bodies[0]!,
-          sources: [],
-          replyToId,
-          quoteOfId,
-          question: !replyToId && question,
-          poll: pollInput,
-          images,
-          diff: {
-            owner: diff.view.owner,
-            repo: diff.view.repo,
-            baseSha: diff.view.baseSha,
-            headSha: diff.view.headSha,
-            path: diff.view.path,
-          },
-        });
-      } else if (thread) {
+      if (thread) {
         postId = await publishThread({
-          parts: bodies.map((body, i) => ({ body, sources: refs[i]! })),
+          parts: bodies.map((_, i) => ({ ...partOf(i), images: imagesOf(i) })),
           quoteOfId,
           question,
         });
-      } else if (refs[0]!.length > 0 || (pollInput?.sources && optionCode > 0)) {
-        postId = await publish({
-          body: bodies[0]!,
-          sources: refs[0]!,
-          replyToId,
-          quoteOfId,
-          question: !replyToId && question,
-          poll: pollInput,
-          images,
-        });
-      } else if (replyToId) {
-        postId = await reply({ postId: replyToId, body: bodies[0]!, images });
       } else {
-        postId = await createText({ body: bodies[0]!, quoteOfId, question, poll: pollInput, images });
+        const first = partOf(0);
+        const fetches = !!first.diff || first.sources.length > 0 || optionCode(0) > 0;
+        if (fetches) {
+          postId = await publish({
+            ...first,
+            diff: first.diff ?? null,
+            poll: first.poll ?? null,
+            replyToId,
+            quoteOfId,
+            question: !replyToId && question,
+            images: imagesOf(0),
+          });
+        } else if (replyToId) {
+          postId = await reply({ postId: replyToId, body: first.body, images: imagesOf(0) });
+        } else {
+          postId = await createText({
+            body: first.body,
+            quoteOfId,
+            question,
+            poll: first.poll ?? null,
+            images: imagesOf(0),
+          });
+        }
       }
       finished();
       router.push(`/posts/${postId}`);
@@ -363,9 +409,10 @@ export function WriteForm({
     }
   }
 
-  // The repositories the post quotes, for the file picker.
+  // The repositories the post quotes, for the file picker and Compare's suggestions.
   const pickerRepos: PickerRepo[] = [];
-  for (const s of pinned.flat()) {
+  for (const s of [...pinned.flat(), ...pinnedOptions.flat()]) {
+    if (!s) continue;
     if (
       !pickerRepos.some(
         (r) => r.owner.toLowerCase() === s.owner.toLowerCase() && r.repo.toLowerCase() === s.repo.toLowerCase(),
@@ -373,7 +420,10 @@ export function WriteForm({
     )
       pickerRepos.push({ owner: s.owner, repo: s.repo, sha: s.sha });
   }
-  const canFind = !previewing && !diff && (pinned[bodies.length - 1]?.length ?? 0) < MAX_POST_SOURCES;
+  const last = bodies.length - 1;
+  const canAddCode = (part: number) =>
+    !diffs[part] && (pinned[part]?.length ?? 0) + optionCode(part) < MAX_POST_SOURCES;
+  const canFind = !previewing && canAddCode(last);
 
   // ⌘K / Ctrl+K opens the file picker.
   useEffect(() => {
@@ -409,122 +459,118 @@ export function WriteForm({
         }}
       >
         <ol>
-          {bodies.map((body, i) => (
-            <Part
-              key={i}
-              index={i}
-              count={bodies.length}
-              body={body}
-              preview={previewing}
-              proposals={(parts[i] ?? []).map((_, j) => proposals[`${i}:${j}`])}
-              onPropose={(j, text) =>
-                setProposals((all) => {
-                  const next = { ...all };
-                  if (text === null) delete next[`${i}:${j}`];
-                  else next[`${i}:${j}`] = text;
-                  return next;
-                })
-              }
-              sources={parts[i] ?? []}
-              avatar={viewer ? { src: viewer.avatarUrl, name: viewer.login } : null}
-              adding={adding === i}
-              canAddCode={!diff && (parts[i]?.length ?? 0) + (i === 0 ? optionCode : 0) < MAX_POST_SOURCES}
-              onChange={(text) => setBodies((b) => b.map((x, j) => (j === i ? text : x)))}
-              onSubmitShortcut={() => void submit()}
-              onToggleAdd={() => {
-                setAdding((a) => (a === i ? null : i));
-                setChanging(false);
-              }}
-              onFind={
-                i === bodies.length - 1 && !diff && (parts[i]?.length ?? 0) < MAX_POST_SOURCES
-                  ? () => setFinding(true)
-                  : null
-              }
-              change={
-                i === 0 && !thread && !diff
-                  ? {
-                      open: changing,
-                      toggle: () => {
-                        setChanging((c) => !c);
-                        setAdding(null);
-                      },
-                      repo: parts[0]?.[0] ? `${parts[0][0].owner}/${parts[0][0].repo}` : "",
-                      known: pickerRepos,
-                      compare: (repo, base, head) =>
-                        go(pinned, bodies, new URLSearchParams({ compare: repo, base, head }).toString()),
-                      edit: (link) =>
-                        go(pinned, bodies, new URLSearchParams({ link, part: "0", edit: "1" }).toString()),
-                    }
-                  : null
-              }
-              onAddLink={(link) => go(pinned, bodies, new URLSearchParams({ link, part: String(i) }).toString())}
-              onRemoveSource={(j) => removeSource(i, j)}
-              onRemove={i > 0 ? () => removePart(i) : undefined}
-              question={
-                i === 0 && !replyToId
-                  ? {
-                      on: question,
-                      toggle: () => {
-                        setQuestion((q) => !q);
-                        if (poll) dropPoll();
-                      },
-                    }
-                  : null
-              }
-              images={
-                i === 0 && !thread
-                  ? {
-                      list: uploads.images,
-                      canAdd: !poll && canAddMedia(uploads.images),
-                      add: (files) => void uploads.add(files),
-                      remove: uploads.remove,
-                    }
-                  : null
-              }
-              poll={
-                i === 0 && !replyToId && !thread && !hasImages
-                  ? {
-                      draft: poll,
-                      toggle: () => {
-                        if (poll) dropPoll();
-                        else setPoll(newPollDraft());
-                        setQuestion(false);
-                      },
-                      change: setPoll,
-                      remove: removeOption,
-                      code: pollCode,
-                    }
-                  : null
-              }
-              attachment={
-                i === 0 && (quoted || diff) ? (
-                  <>
-                    {diff &&
-                      (previewing ? (
-                        <DiffCard diff={diff.view} />
-                      ) : (
-                        <DiffCard
-                          diff={diff.view}
-                          collapseAfter={30}
-                          actions={
-                            <button
-                              type="button"
-                              onClick={() => go(pinned, bodies, "", proposals, false)}
-                              aria-label="Remove the change"
-                              title="Remove"
-                              className={CARD_ACTION}
-                            >
-                              <Cross2Icon />
-                            </button>
-                          }
-                        />
-                      ))}
-                    {quoted && <QuotedPost quoted={quoted} className={diff ? "mt-3" : undefined} />}
-                  </>
-                ) : null
-              }
-            />
-          ))}
+          {bodies.map((body, i) => {
+            const diff = diffs[i] ?? null;
+            const images = uploads.of(i);
+            const poll = polls[i] ?? null;
+            return (
+              <Part
+                key={i}
+                index={i}
+                count={bodies.length}
+                body={body}
+                preview={previewing}
+                proposals={(parts[i] ?? []).map((_, j) => proposals[`${i}:${j}`])}
+                onPropose={(j, text) =>
+                  setProposals((all) => {
+                    const next = { ...all };
+                    if (text === null) delete next[`${i}:${j}`];
+                    else next[`${i}:${j}`] = text;
+                    return next;
+                  })
+                }
+                sources={parts[i] ?? []}
+                avatar={viewer ? { src: viewer.avatarUrl, name: viewer.login } : null}
+                adding={adding === i}
+                canAddCode={canAddCode(i)}
+                onChange={(text) => setBodies((b) => b.map((x, j) => (j === i ? text : x)))}
+                onSubmitShortcut={() => void submit()}
+                onToggleAdd={() => {
+                  setAdding((a) => (a === i ? null : i));
+                  setChanging(null);
+                }}
+                // The reader's "Add to post" adds to the last part, so the picker is offered there.
+                onFind={i === last && canFind ? () => setFinding(true) : null}
+                change={
+                  !diff
+                    ? {
+                        open: changing === i,
+                        toggle: () => {
+                          setChanging((c) => (c === i ? null : i));
+                          setAdding(null);
+                        },
+                        repo: pickerRepos[0] ? `${pickerRepos[0].owner}/${pickerRepos[0].repo}` : "",
+                        known: pickerRepos,
+                        compare: (repo, base, head) => goWith(i, { compare: repo, base, head }),
+                        edit: (link) => goWith(i, { link, edit: "1" }),
+                      }
+                    : null
+                }
+                onAddLink={(link) => goWith(i, { link })}
+                onRemoveSource={(j) => removeSource(i, j)}
+                onRemove={i > 0 ? () => removePart(i) : undefined}
+                question={
+                  i === 0 && !replyToId
+                    ? {
+                        on: question,
+                        toggle: () => {
+                          setQuestion((q) => !q);
+                          if (polls[0]) dropPoll(0);
+                        },
+                      }
+                    : null
+                }
+                images={{
+                  list: images,
+                  canAdd: !poll && canAddMedia(images),
+                  add: (files) => void uploads.add(i, files),
+                  remove: uploads.remove,
+                }}
+                poll={
+                  !replyToId && images.length === 0
+                    ? {
+                        draft: poll,
+                        toggle: () => {
+                          if (poll) dropPoll(i);
+                          else setPolls(setAt(polls, i, newPollDraft()));
+                          if (i === 0) setQuestion(false);
+                        },
+                        change: (next) => setPolls((all) => setAt(all, i, next)),
+                        remove: (option) => removeOption(i, option),
+                        code: pollCode(i),
+                      }
+                    : null
+                }
+                attachment={
+                  diff || (i === 0 && quoted) ? (
+                    <>
+                      {diff &&
+                        (previewing ? (
+                          <DiffCard diff={diff.view} />
+                        ) : (
+                          <DiffCard
+                            diff={diff.view}
+                            collapseAfter={30}
+                            actions={
+                              <button
+                                type="button"
+                                onClick={() => go({ diffs: setAt(diffs, i, null) })}
+                                aria-label="Remove the change"
+                                title="Remove"
+                                className={CARD_ACTION}
+                              >
+                                <Cross2Icon />
+                              </button>
+                            }
+                          />
+                        ))}
+                      {i === 0 && quoted && <QuotedPost quoted={quoted} className={diff ? "mt-3" : undefined} />}
+                    </>
+                  ) : null
+                }
+              />
+            );
+          })}
         </ol>
         {error && (
           <p role="alert" className="mt-2 text-sm text-danger">
@@ -551,12 +597,13 @@ export function WriteForm({
         )}
         <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-3">
           <div className="-ml-1.5 flex items-center gap-1">
-            {!replyToId && !diff && !hasImages && bodies.length < MAX_COMPOSE_PARTS && !previewing && !poll && (
+            {!replyToId && bodies.length < MAX_COMPOSE_PARTS && !previewing && (
               <button
                 type="button"
                 onClick={() => {
                   setBodies((b) => [...b, ""]);
                   setAdding(null);
+                  setChanging(null);
                 }}
                 aria-label="Add another post to this thread"
                 title="Add to thread"
@@ -565,7 +612,8 @@ export function WriteForm({
                 <PlusIcon className="size-[18px]" />
               </button>
             )}
-            {!replyToId && !diff && !hasImages && (
+            {/* Images can't wait: unused uploads are cleared daily. */}
+            {!replyToId && !hasImages && (
               <button
                 type="button"
                 onClick={() => {
@@ -598,6 +646,7 @@ export function WriteForm({
               onClick={() => {
                 setPreviewing((p) => !p);
                 setAdding(null);
+                setChanging(null);
               }}
               aria-pressed={previewing}
               aria-label="Preview"
@@ -617,7 +666,7 @@ export function WriteForm({
                 ? "Scheduling…"
                 : "Schedule"
               : pending
-                ? diff || parts.some((p) => p.length > 0)
+                ? diffs.some(Boolean) || parts.some((p) => p.length > 0) || pinnedOptions.some((o) => o.some(Boolean))
                   ? "Checking source…"
                   : "Posting…"
                 : thread
@@ -630,6 +679,14 @@ export function WriteForm({
       </form>
     </>
   );
+}
+
+/** `list` with `value` at `index`, padding with nulls or empties as needed. */
+function setAt<T>(list: T[], index: number, value: T): T[] {
+  const next = [...list];
+  while (next.length < index) next.push((Array.isArray(value) ? [] : null) as T);
+  next[index] = value;
+  return next;
 }
 
 function Part({

@@ -299,7 +299,10 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     throw new ConvexError("Only a reply can be about specific lines.");
   }
   if (input.question && input.replyToId) throw new ConvexError("A reply can't be a question.");
-  if (input.poll && (input.replyToId || input.question)) throw new ConvexError("Only a post can have a poll.");
+  // A thread's later parts are posts too, so they can carry a poll; other replies can't.
+  if (input.poll && (input.question || (input.replyToId && threadIndex === null))) {
+    throw new ConvexError("Only a post or a part of your own thread can have a poll.");
+  }
   const poll = input.poll ? cleanPoll(input.poll, Date.now(), input.pollSources ?? null) : null;
   const optionSources = poll ? poll.options.flatMap((o) => (o.source ? [o.source] : [])) : [];
   if (input.diff && input.sources.length > 0) throw new ConvexError("A post can have code or a change, not both.");
@@ -469,6 +472,22 @@ export function checkPostRefs(refs: SourceRef[], label = "A post"): void {
   }
 }
 
+/**
+ * Checks one post's (or thread part's) code before anything is fetched:
+ * its text, its poll, its code and its poll options' code within the
+ * post's limits, and code or a change, not both. Returns every ref to
+ * fetch, the post's own first, then its options' in order.
+ */
+export function checkPartRefs(part: ThreadPart, label: string): SourceRef[] {
+  cleanText(part.body, MAX_POST_CHARS, label);
+  if (part.poll) cleanPoll(part.poll, Date.now(), "unchecked");
+  if (part.poll && part.images?.length) throw new ConvexError(`${label} can have a poll or images, not both.`);
+  const refs = [...part.sources, ...pollRefs(part.poll)];
+  if (part.diff && refs.length > 0) throw new ConvexError(`${label} can have code or a change, not both.`);
+  if (refs.length > 0) checkPostRefs(refs, label);
+  return refs;
+}
+
 /** Throws unless the fetched code fits in one post. */
 function checkPostCode(sources: PostSource[], label?: string): void {
   if (sources.reduce((n, s) => n + s.code.length, 0) > MAX_POST_CODE_CHARS) {
@@ -550,10 +569,20 @@ export async function publishAs(
   });
 }
 
+/** One part of a thread as `insertThread` takes it: code, change and poll code already fetched. */
+const vFetchedPart = v.object({
+  body: v.string(),
+  sources: v.array(vPostSource),
+  diff: v.optional(v.union(vPostDiff, v.null())),
+  poll: vPollArg,
+  pollSources: v.optional(v.union(v.array(v.union(vPostSource, v.null())), v.null())),
+  images: vImagesArg,
+});
+
 export const insertThread = internalMutation({
   args: {
     authorId: v.id("users"),
-    parts: v.array(v.object({ body: v.string(), sources: v.array(vPostSource) })),
+    parts: v.array(vFetchedPart),
     quoteOfId: v.union(v.id("posts"), v.null()),
     question: vQuestionArg,
   },
@@ -570,6 +599,10 @@ export const insertThread = internalMutation({
         replyToId: previous,
         quoteOfId: i === 0 ? quoteOfId : null,
         question: i === 0 && question,
+        poll: part.poll ?? null,
+        pollSources: part.pollSources ?? null,
+        diff: part.diff ?? null,
+        images: part.images ?? [],
       });
       rootId ??= id;
       previous = id;
@@ -580,13 +613,34 @@ export const insertThread = internalMutation({
 });
 
 /**
+ * One part of a thread as Write sends it. Each part is a post of its own:
+ * code, a change, a poll (with code per option) or images. The new fields
+ * are optional so pages loaded before them can still publish.
+ */
+export const vThreadPart = v.object({
+  body: v.string(),
+  sources: v.array(vSourceRef),
+  diff: v.optional(v.union(vDiffRef, v.null())),
+  poll: vPollArg,
+  images: vImagesArg,
+});
+export type ThreadPart = {
+  body: string;
+  sources: SourceRef[];
+  diff?: DiffRef | null;
+  poll?: PollInput | null;
+  images?: PostImage[];
+};
+
+/**
  * Publishes a thread: a post and its continuations, each replying to the one
- * before. Every part's code is fetched first and the posts are inserted in
- * one transaction, so a thread is published completely or not at all.
+ * before. Every part's code and change is fetched first and the posts are
+ * inserted in one transaction, so a thread is published completely or not
+ * at all.
  */
 export const publishThread = action({
   args: {
-    parts: v.array(v.object({ body: v.string(), sources: v.array(vSourceRef) })),
+    parts: v.array(vThreadPart),
     quoteOfId: v.union(v.id("posts"), v.null()),
     /** The first part asks a question. */
     question: vQuestionArg,
@@ -603,36 +657,29 @@ export const publishThread = action({
 export async function publishThreadAs(
   ctx: ActionCtx,
   userId: Id<"users">,
-  {
-    parts,
-    quoteOfId,
-    question,
-  }: { parts: { body: string; sources: SourceRef[] }[]; quoteOfId: Id<"posts"> | null; question: boolean },
+  { parts, quoteOfId, question }: { parts: ThreadPart[]; quoteOfId: Id<"posts"> | null; question: boolean },
 ): Promise<Id<"posts">> {
   if (parts.length === 0) throw new ConvexError("A thread needs at least one post.");
   if (parts.length > MAX_THREAD_PUBLISH) {
     throw new ConvexError(`Post at most ${MAX_THREAD_PUBLISH} parts of a thread at once.`);
   }
-  for (const [i, part] of parts.entries()) {
-    const label = `Part ${i + 1}`;
-    cleanText(part.body, MAX_POST_CHARS, label);
-    if (part.sources.length > 0) checkPostRefs(part.sources, label);
-  }
-  const fetched = await fetchSources(
-    ctx,
-    userId,
-    parts.flatMap((p) => p.sources),
-  );
+  // Each part is checked like a post of its own before anything is fetched.
+  const refsOf = parts.map((part, i) => checkPartRefs(part, `Part ${i + 1}`));
+  const fetched = await fetchSources(ctx, userId, refsOf.flat());
   let at = 0;
   const withCode = parts.map((part, i) => {
-    const sources = fetched.slice(at, at + part.sources.length);
-    at += part.sources.length;
-    checkPostCode(sources, `Part ${i + 1}`);
-    return { body: part.body, sources };
+    const all = fetched.slice(at, at + refsOf[i]!.length);
+    at += refsOf[i]!.length;
+    checkPostCode(all, `Part ${i + 1}`);
+    const sources = all.slice(0, part.sources.length);
+    let next = part.sources.length;
+    const pollSources = part.poll?.sources ? part.poll.sources.map((r) => (r ? all[next++]! : null)) : null;
+    return { body: part.body, sources, poll: part.poll ?? null, pollSources, images: part.images ?? [] };
   });
+  const diffs = await Promise.all(parts.map((part) => (part.diff ? fetchDiff(ctx, userId, part.diff) : null)));
   return await ctx.runMutation(internal.posts.insertThread, {
     authorId: userId,
-    parts: withCode,
+    parts: withCode.map((part, i) => ({ ...part, diff: diffs[i] ?? null })),
     quoteOfId,
     question,
   });

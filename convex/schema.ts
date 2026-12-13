@@ -54,6 +54,23 @@ const vScheduledRef = v.object({
   proposed: v.optional(v.string()),
 });
 
+/** A poll kept until a scheduled post is published (`vPollInput` in `convex/model.ts`): `sources` holds each option's code coordinates, or null. */
+const vScheduledPoll = v.object({
+  options: v.array(v.string()),
+  duration: v.number(),
+  sources: v.optional(v.array(v.union(vScheduledRef, v.null()))),
+});
+
+/** A change kept until a scheduled post is published (`vDiffRef` in `convex/model.ts`). */
+const vScheduledDiff = v.object({
+  owner: v.string(),
+  repo: v.string(),
+  baseSha: v.union(v.string(), v.null()),
+  headSha: v.string(),
+  fork: v.optional(v.union(v.object({ owner: v.string(), repo: v.string() }), v.null())),
+  path: v.string(),
+});
+
 export const vPostImage = v.object({
   storageId: v.id("_storage"),
   /** Set on a video (F9): its length as the browser read it. A post's video is its only attachment. */
@@ -369,19 +386,15 @@ export default defineSchema({
       v.object({
         body: v.string(),
         sources: v.array(vScheduledRef),
+        /** A part's change, as coordinates; fetched when it is published. */
+        diff: v.optional(vScheduledDiff),
+        /** A part's poll; the first part's may instead be in `poll` (older rows). */
+        poll: v.optional(vScheduledPoll),
       }),
     ),
     quoteOfId: v.union(v.id("posts"), v.null()),
     question: v.boolean(),
-    /** `sources` holds each option's code coordinates, or null, in option order. */
-    poll: v.union(
-      v.object({
-        options: v.array(v.string()),
-        duration: v.number(),
-        sources: v.optional(v.array(v.union(vScheduledRef, v.null()))),
-      }),
-      v.null(),
-    ),
+    poll: v.union(vScheduledPoll, v.null()),
     runAt: v.number(),
     jobId: v.union(v.id("_scheduled_functions"), v.null()),
     status: v.union(v.literal("pending"), v.literal("failed")),

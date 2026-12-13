@@ -53,14 +53,25 @@ export function imagesReady(images: DraftImage[]): boolean {
 }
 
 /**
- * Write's images: uploads each chosen file straight to Convex storage (the
- * upload URL is rate limited) and registers it. The server checks them
- * again when the post is published.
+ * Write's images, for each part of a post or thread: uploads each chosen
+ * file straight to Convex storage (the upload URL is rate limited) and
+ * registers it. The server checks them again when the post is published.
+ * Each image's `key` is unique across parts.
  */
 export function useImageUploads(onError: (message: string) => void) {
   const uploadUrl = useMutation(api.media.uploadUrl);
   const register = useMutation(api.media.register);
-  const [images, setImages] = useState<DraftImage[]>([]);
+  const [byPart, setByPart] = useState<DraftImage[][]>([]);
+  /** Applies `change` to every part's list. */
+  const setImages = useCallback(
+    (change: (list: DraftImage[]) => DraftImage[], part: number | null = null) =>
+      setByPart((all) => {
+        const next = [...all];
+        while (part !== null && next.length <= part) next.push([]);
+        return next.map((list, i) => (part === null || i === part ? change(list) : list));
+      }),
+    [],
+  );
   const previews = useRef(new Set<string>());
 
   useEffect(() => {
@@ -68,18 +79,33 @@ export function useImageUploads(onError: (message: string) => void) {
     return () => urls.forEach((u) => URL.revokeObjectURL(u));
   }, []);
 
-  const drop = useCallback((key: string) => {
-    setImages((list) => {
-      const gone = list.find((i) => i.key === key);
-      if (gone) {
-        URL.revokeObjectURL(gone.preview);
-        previews.current.delete(gone.preview);
-      }
-      return list.filter((i) => i.key !== key);
-    });
-  }, []);
+  const drop = useCallback(
+    (key: string) => {
+      setImages((list) => {
+        const gone = list.find((i) => i.key === key);
+        if (gone) {
+          URL.revokeObjectURL(gone.preview);
+          previews.current.delete(gone.preview);
+        }
+        return list.filter((i) => i.key !== key);
+      });
+    },
+    [setImages],
+  );
 
-  async function add(files: File[]) {
+  /** Removes a part's images; later parts' move up a place. */
+  function removePart(part: number) {
+    setByPart((all) => {
+      for (const image of all[part] ?? []) {
+        URL.revokeObjectURL(image.preview);
+        previews.current.delete(image.preview);
+      }
+      return all.filter((_, i) => i !== part);
+    });
+  }
+
+  async function add(part: number, files: File[]) {
+    const images = byPart[part] ?? [];
     const videos = files.filter((f) => isVideoType(f.type));
     if (videos.length > 0 && (files.length > 1 || images.length > 0)) {
       return onError("A post can have four images or one video, not both.");
@@ -109,7 +135,7 @@ export function useImageUploads(onError: (message: string) => void) {
             return onError("Videos can be at most 60 seconds.");
           }
         }
-        setImages((list) => [...list, { key, preview, storageId: null, durationMs }]);
+        setImages((list) => [...list, { key, preview, storageId: null, durationMs }], part);
         try {
           const url = await uploadUrl();
           const res = await fetch(url, { method: "POST", headers: { "Content-Type": file.type }, body: file });
@@ -127,9 +153,12 @@ export function useImageUploads(onError: (message: string) => void) {
   }
 
   return {
-    images,
+    /** Each part's images. */
+    of: (part: number): DraftImage[] => byPart[part] ?? [],
+    all: byPart.flat(),
     add,
     remove: drop,
+    removePart,
   };
 }
 

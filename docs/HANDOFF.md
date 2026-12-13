@@ -28,6 +28,10 @@ each working session.
   (F31), embeds (F32), video (F9), the ⌘K file picker (F18), a snippet per
   poll option (F16). The "As built" notes in `docs/plans/phase-4b.md`
   record what differs from the plan.
+- After Phase 4b, on request: Compare suggests repositories, branches and
+  tags as they're typed (`components/ui/suggest-input.tsx`), and every part
+  of a thread takes what a single post takes (code, a change, images or a
+  video, a poll with option code), like separate posts stitched together.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

@@ -20,9 +20,21 @@ export type Draft = {
   proposals?: Record<string, string>;
   /** Set by Write's file picker on its way to the reader, so the reader offers "Add to post". */
   picking?: boolean;
-  /** The poll being written: its options' code is in `search`. */
-  poll?: { options: string[]; duration: number };
+  /** Each part's poll being written, or null: its options' code is in `search`. */
+  polls?: (DraftPoll | null)[];
 };
+
+type DraftPoll = { options: string[]; duration: number };
+
+function parsePoll(p: unknown): DraftPoll | null {
+  const poll = p as Partial<DraftPoll> | null;
+  return poll &&
+    Array.isArray(poll.options) &&
+    poll.options.every((o) => typeof o === "string") &&
+    typeof poll.duration === "number"
+    ? { options: poll.options, duration: poll.duration }
+    : null;
+}
 
 const KEY = "openhub:draft";
 
@@ -38,13 +50,9 @@ function parse(raw: string | null): Draft | null {
       d.proposals && typeof d.proposals === "object"
         ? Object.fromEntries(Object.entries(d.proposals).filter(([, v]) => typeof v === "string"))
         : undefined;
-    const poll =
-      d.poll &&
-      Array.isArray(d.poll.options) &&
-      d.poll.options.every((o) => typeof o === "string") &&
-      typeof d.poll.duration === "number"
-        ? { options: d.poll.options, duration: d.poll.duration }
-        : undefined;
+    // Drafts saved before threads had polls hold the one post's poll as `poll`.
+    const legacy = (d as { poll?: unknown }).poll;
+    const polls = Array.isArray(d.polls) ? d.polls.map(parsePoll) : legacy ? [parsePoll(legacy)] : undefined;
     return {
       bodies: d.bodies,
       search: d.search,
@@ -53,7 +61,7 @@ function parse(raw: string | null): Draft | null {
       draftId,
       proposals,
       picking: d.picking === true,
-      poll,
+      polls,
     };
   } catch {
     return null;

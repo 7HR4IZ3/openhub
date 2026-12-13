@@ -462,16 +462,30 @@ export function partParam(index: number): string {
   return index === 0 ? "s" : `s${index}`;
 }
 
-/** The query parameter holding a poll option's code: `o0`…`o3`. */
-export function optionParam(index: number): string {
-  return `o${index}`;
+/** The query parameter holding a poll option's code: `o0`…`o3` on the first part, `p1o0`… on later ones. */
+export function optionParam(index: number, part = 0): string {
+  return part === 0 ? `o${index}` : `p${part}o${index}`;
 }
 
-/** The composer's query string: each part's sources in order, poll options' code, and what it replies to or quotes. */
+/** The query parameters holding a part's change and its file: `change`/`file`, then `change1`/`file1`… */
+export function changeParam(part: number): string {
+  return part === 0 ? "change" : `change${part}`;
+}
+
+export function fileParam(part: number): string {
+  return part === 0 ? "file" : `file${part}`;
+}
+
+/**
+ * The composer's query string: each part's sources in order, its poll
+ * options' code and its change, and what the post replies to or quotes.
+ */
 export function composeSearch(target: {
   parts: SourceParam[][];
-  /** Each poll option's code, or null, in option order. */
-  options?: (SourceParam | null)[];
+  /** Each part's poll options' code, or null, in option order. */
+  options?: (SourceParam | null)[][];
+  /** Each part's change (`formatChangeParam`) and file, or null. */
+  changes?: ({ change: string; file: string } | null)[];
   replyTo?: string | null;
   quote?: string | null;
   /** A diff post's change (`formatChangeParam`) and file. */
@@ -482,13 +496,20 @@ export function composeSearch(target: {
   target.parts.forEach((sources, i) => {
     for (const s of sources) q.append(partParam(i), formatSourceParam(s));
   });
-  target.options?.forEach((s, i) => {
-    if (s) q.set(optionParam(i), formatSourceParam(s));
+  target.options?.forEach((options, part) =>
+    options.forEach((s, i) => {
+      if (s) q.set(optionParam(i, part), formatSourceParam(s));
+    }),
+  );
+  // `change` and `file` alone are the first part's, as older links have them.
+  const changes = target.changes ?? [
+    target.change && target.file ? { change: target.change, file: target.file } : null,
+  ];
+  changes.forEach((c, part) => {
+    if (!c) return;
+    q.set(changeParam(part), c.change);
+    q.set(fileParam(part), c.file);
   });
-  if (target.change && target.file) {
-    q.set("change", target.change);
-    q.set("file", target.file);
-  }
   if (target.replyTo) q.set("replyTo", target.replyTo);
   if (target.quote) q.set("quote", target.quote);
   return q.toString();

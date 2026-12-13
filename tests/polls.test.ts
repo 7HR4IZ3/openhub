@@ -222,9 +222,14 @@ describe("code in poll options", () => {
 describe("Write's address for poll options' code", () => {
   it("keeps each option's code under its own parameter", () => {
     const a = { owner: "acme", repo: "lib", sha: "a".repeat(40), ref: "main", path: "src/a.ts", start: 2, end: 3 };
-    const search = new URLSearchParams(composeSearch({ parts: [[a]], options: [null, { ...a, start: 9, end: 9 }] }));
+    const search = new URLSearchParams(
+      composeSearch({ parts: [[a], []], options: [[null, { ...a, start: 9, end: 9 }], [a]] }),
+    );
     expect(search.getAll("s")).toHaveLength(1);
     expect(search.has(optionParam(0))).toBe(false);
     expect(parseSourceParam(search.get(optionParam(1))!)).toMatchObject({ path: "src/a.ts", start: 9, end: 9 });
+    // A later part's options have their own names.
+    expect(optionParam(0, 1)).toBe("p1o0");
+    expect(parseSourceParam(search.get("p1o0")!)).toMatchObject({ start: 2, end: 3 });
   });
 });

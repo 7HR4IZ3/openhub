@@ -75,6 +75,9 @@ describe("change links and patches", () => {
     expect(search.get("change")).toBe(change);
     expect(search.get("file")).toBe("src/a.ts");
     expect(new URLSearchParams(composeSearch({ parts: [[]], change, file: null })).has("change")).toBe(false);
+    // Each part of a thread keeps its own change.
+    const both = new URLSearchParams(composeSearch({ parts: [[], []], changes: [null, { change, file: "src/b.ts" }] }));
+    expect([both.has("change"), both.get("change1"), both.get("file1")]).toEqual([false, change, "src/b.ts"]);
   });
 
   it("numbers a patch's lines", () => {

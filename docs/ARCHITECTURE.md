@@ -72,6 +72,12 @@ small, pinned code excerpts that posts quote.
     posts per thread. `posts.publishThread` fetches every part's code first
     and inserts the chain in one mutation (`insertThread`), each part
     spending the post limit, so a thread is published whole or not at all.
+    Each part (`vThreadPart`) carries what a single post can: code, a
+    change, images or a video, or a poll with option code. `checkPartRefs`
+    checks every part before anything is fetched (a part has a poll or
+    images, code or a change, never both); the action then fetches all
+    parts' code in one `fetchSources` call and each part's change, and
+    splits the result back per part.
     `posts.thread` reads the continuations through `by_root_thread`, and
     `posts.replies` leaves the first one out, since the thread shows it.
   - **Line comments:** a text reply can carry an `anchor` (`sourceIndex`,
@@ -122,6 +128,8 @@ small, pinned code excerpts that posts quote.
   `fork-owner:sha` (or `fork-owner:fork-repo:sha` for a renamed fork), and
   both repositories must be public. The compose page pins a pasted commit or compare
   link to full SHAs (`getChange` in `lib/github.ts`) and lists its files.
+  Write carries a part's change as `?change=&file=` for the first part and
+  `?change1=&file1=`… for later ones (`changeParam`, `fileParam`).
   Publishing sends only the coordinates; `fetchDiff` (`convex/quote.ts`)
   fetches the compare or commit API again (`fetchChangedFile` in
   `convex/github.ts`), refuses private repositories, a file without a patch
@@ -136,6 +144,8 @@ small, pinned code excerpts that posts quote.
 - `scheduledPosts`: posts and threads to publish later, up to 10 pending per
   person, from 5 minutes to 30 days ahead. `scheduledPosts.create` checks
   the text and coordinates and schedules `scheduledPosts.run` at `runAt`.
+  Each scheduled part can hold a change and a poll (`scheduledPosts.parts[]`
+  `diff` and `poll`); images can't be scheduled.
   That action publishes through `publishAs` or `publishThreadAs` in
   `convex/posts.ts`, the same path as Write, so the code is fetched then and
   limits and suspension are checked then. A published row is deleted; a
@@ -148,12 +158,13 @@ small, pinned code excerpts that posts quote.
   `closed` so open pages show the results. `polls.vote` refuses the author,
   held, removed and hidden posts, closed polls and second votes. The view
   (`PostView.poll`) gives each count as null until the viewer has voted,
-  the poll has closed, or the viewer wrote it. Only a single top-level post
-  that isn't a question can carry a poll (2–4 options of up to 50
+  the poll has closed, or the viewer wrote it. A top-level post that isn't a
+  question, or a continuation of your own thread, can carry a poll (2–4 options of up to 50
   characters; 1 hour, 1, 3 or 7 days: `cleanPoll` in `convex/model.ts`).
   An option can carry `source`, an excerpt fetched by `publishAs` with the
   post's own code (`PollInput.sources` holds the coordinates, by option),
-  sharing its 4 excerpts and 200 lines; Write pins them as `?o0=`…`?o3=`.
+  sharing its 4 excerpts and 200 lines; Write pins them as `?o0=`…`?o3=`,
+  and a later part's as `?p1o0=`… (`optionParam`).
 - `reactions`: one per person per post, with a `kind`. `social.react`
   accepts `like` (love), `til` (idea) and `bug` (`OFFERED_REACTIONS`);
   `clean` and `wow` stay valid in the schema for older reactions.

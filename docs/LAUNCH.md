@@ -45,7 +45,7 @@ setting, a manual step or a hand check adds a line here.
 | Phase 3 (search, reader markers)                                            | `migrations:runAll --prod` fills `searchText` on older posts and people, and `codeRefs` for older posts                                                                                                           | run once after the Phase 3 deploy |
 | Phase 3 (topics)                                                            | `npx convex run tags:backfill --prod` tags older posts with their repositories' GitHub topics and language                                                                                                        | run once, after the migrations    |
 | Phase 4 (edits, hashtags, polls, drafts, scheduling, diffs, images)         | nothing: optional fields and new `pollVotes`, `drafts`, `scheduledPosts` and `uploads` tables. Older text posts' hashtags aren't backfilled. The daily "delete unused image uploads" cron starts with the deploy. | —                                 |
-| Phase 4b (videos, poll options' code)                                       | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`)                                                                                                     | —                                 |
+| Phase 4b (videos, poll options' code, thread parts)                        | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`, `scheduledPosts.parts[].diff` and `.poll`)                                                                                                     | —                                 |
 
 ### Scheduled jobs (Convex dashboard → Crons)
 
@@ -255,6 +255,15 @@ after a deploy that touches it.
       reader lists the post on that file. A fifth excerpt (post and options
       together), a private repository, or a commit link on an option is
       refused with a message.
+
+- [ ] Write a three-part thread: code on the first part, a poll with code
+      on one option on the second, and a change on the third (paste a
+      compare link and choose a file). Add an image to another thread and
+      publish it too. Each part appears like a post of its own, joined by
+      the thread line, and the second part's poll can be voted on. Schedule
+      the first thread (without images) a few minutes ahead: it publishes
+      the same way. A part with both a poll and images, or code and a
+      change, is refused.
 
 ## Known gaps
 
