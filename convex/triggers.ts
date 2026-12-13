@@ -4,6 +4,7 @@ import type { DataModel, Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { extractMentions } from "../lib/source";
 import { emptyReactionCounts } from "./model";
+import { addCodeRefs, deleteCodeRefs } from "./codeRefs";
 import type { Anchor, AnchorCount } from "./schema";
 import { notify } from "./notify";
 import { addFeedItem } from "./feedWrite";
@@ -66,8 +67,10 @@ async function publish(ctx: TriggerCtx, postId: Id<"posts">, post: Doc<"posts">)
   if (parent && post.anchor) await countAnchor(ctx, parent._id, post.anchor, 1);
   const quoted = post.quoteOfId ? await bump(ctx, post.quoteOfId, "quoteCount", 1) : null;
   if (!ctx.quiet) {
-    if (parent) await notify(ctx, { userId: parent.authorId, actorId: post.authorId, kind: "reply", postId: parent._id });
-    if (quoted) await notify(ctx, { userId: quoted.authorId, actorId: post.authorId, kind: "quote", postId: quoted._id });
+    if (parent)
+      await notify(ctx, { userId: parent.authorId, actorId: post.authorId, kind: "reply", postId: parent._id });
+    if (quoted)
+      await notify(ctx, { userId: quoted.authorId, actorId: post.authorId, kind: "quote", postId: quoted._id });
     const notified = [parent?.authorId, quoted?.authorId].filter((id) => id !== undefined);
     await notifyMentions(ctx, post.authorId, postId, post.body, notified);
   }
@@ -90,6 +93,8 @@ triggers.register("posts", async (ctx, change) => {
     // Numbering needs every continuation counted at once, held or not.
     const { threadIndex, rootId } = change.newDoc;
     if (threadIndex && rootId) await bump(ctx, rootId, "threadCount", 1);
+    // Held and removed posts are filtered when read, so every post's code is recorded.
+    await addCodeRefs(ctx, change.id, change.newDoc);
     // A held post is counted, notified and fanned out once it is approved.
     if (!change.newDoc.heldAt) await publish(ctx, change.id, change.newDoc);
   } else if (change.operation === "update") {
@@ -106,6 +111,7 @@ triggers.register("posts", async (ctx, change) => {
       if (parent?.removedReason === "author" && parent.replyCount === 0) await ctx.db.delete(parent._id);
     }
     if (post.quoteOfId && !post.heldAt) await bump(ctx, post.quoteOfId, "quoteCount", -1);
+    await deleteCodeRefs(ctx, change.id);
     await unaccept(ctx, post, change.id);
     // Only the last continuation can be deleted outright (earlier ones have a reply), so numbers stay 1…n.
     if (post.threadIndex && post.rootId) await bump(ctx, post.rootId, "threadCount", -1);

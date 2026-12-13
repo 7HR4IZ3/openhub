@@ -3,6 +3,7 @@ import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import { quietInternalMutation } from "./functions";
 import { emptyReactionCounts, postSources } from "./model";
+import { addCodeRefs } from "./codeRefs";
 import { postSearchText, userSearchText } from "../lib/source";
 
 /**
@@ -129,6 +130,18 @@ export const usersSearchText = migrations.define({
   },
 });
 
+/** Phase 3: where existing posts quote code, for the reader's discussion markers. */
+export const codeRefsBackfill = migrations.define({
+  table: "posts",
+  migrateOne: async (ctx, post) => {
+    const existing = await ctx.db
+      .query("codeRefs")
+      .withIndex("by_post", (q) => q.eq("postId", post._id))
+      .first();
+    if (existing === null) await addCodeRefs(ctx, post._id, post);
+  },
+});
+
 export const runAll = migrations.runner([
   internal.migrations.postsToV3,
   internal.migrations.commentsToReplies,
@@ -136,4 +149,5 @@ export const runAll = migrations.runner([
   internal.migrations.usersToV3,
   internal.migrations.postsSearchText,
   internal.migrations.usersSearchText,
+  internal.migrations.codeRefsBackfill,
 ]);

@@ -228,6 +228,22 @@ export default defineSchema({
     .index("by_anchor", ["replyToId", "anchor.sourceIndex", "anchor.startLine", "anchor.endLine"])
     .searchIndex("search_text", { searchField: "searchText" }),
 
+  /**
+   * Where each post quotes code: one row per source, so the reader can mark
+   * the lines of a file that posts discuss. Written by the posts trigger.
+   */
+  codeRefs: defineTable({
+    /** `github:owner/repo`, lowercased. */
+    repoKey: v.string(),
+    path: v.string(),
+    commitSha: v.string(),
+    startLine: v.number(),
+    endLine: v.number(),
+    postId: v.id("posts"),
+  })
+    .index("by_file", ["repoKey", "path"])
+    .index("by_post", ["postId"]),
+
   /** One reaction per person per post. */
   reactions: defineTable({
     postId: v.id("posts"),

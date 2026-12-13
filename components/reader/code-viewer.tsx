@@ -1,11 +1,15 @@
 "use client";
 
-import { ChatBubbleIcon, Cross2Icon, ExternalLinkIcon, Link2Icon, PlusIcon } from "@radix-ui/react-icons";
+import { ChatBubbleIcon, Cross2Icon, ExternalLinkIcon, FileTextIcon, Link2Icon, PlusIcon } from "@radix-ui/react-icons";
+import { useQuery } from "convex/react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDraft } from "@/components/posts/draft";
+import { api } from "@/convex/_generated/api";
+import { ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
 import { SaveLines } from "./save-lines";
+import { DiscussionsPanel, discussionsFor } from "./discussions-panel";
 import {
   composeSearch,
   encodePath,
@@ -53,6 +57,9 @@ export function CodeViewer({
   const [range, setRange] = useState<LineRange | null>(null);
   const [wrap, setWrap] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Posts that quote this file; the panel shows all of them or those about a selection.
+  const discussions = useQuery(api.codeRefs.forFile, { owner, repo, path, sha });
+  const [panel, setPanel] = useState<"all" | "selection" | null>(null);
   // A post being written in this tab, which the selection can be added to.
   // Selections join the draft's last part, while it has room for more code.
   const saved = useDraft();
@@ -69,9 +76,7 @@ export function CodeViewer({
       setRange(valid);
       anchor.current = valid?.start ?? null;
       if (valid && scroll) {
-        container.current
-          ?.querySelector(`[data-line="${valid.start}"]`)
-          ?.scrollIntoView({ block: "center" });
+        container.current?.querySelector(`[data-line="${valid.start}"]`)?.scrollIntoView({ block: "center" });
       }
     };
     read(true);
@@ -90,6 +95,18 @@ export function CodeViewer({
       root.querySelector(`[data-line="${n}"]`)?.setAttribute("data-selected", "");
     }
   }, [range, html]);
+
+  // Mark the lines posts quote at this commit, like line comments on a post.
+  useEffect(() => {
+    const root = container.current;
+    if (!root) return;
+    root.querySelectorAll("[data-commented]").forEach((el) => el.removeAttribute("data-commented"));
+    for (const m of discussions?.marks ?? []) {
+      for (let n = m.startLine; n <= Math.min(m.endLine, lineCount); n++) {
+        root.querySelector(`[data-line="${n}"]`)?.setAttribute("data-commented", "");
+      }
+    }
+  }, [discussions, html, lineCount]);
 
   const select = useCallback((next: LineRange | null) => {
     setRange(next);
@@ -119,6 +136,7 @@ export function CodeViewer({
     }
   };
 
+  const aboutSelection = discussions && range ? discussionsFor(discussions, range).length : 0;
   const tooMany = range ? range.end - range.start + 1 > MAX_SNIPPET_LINES : false;
   const selected = range ? { owner, repo, sha, ref: refName, path, start: range.start, end: range.end } : null;
   const composeHref = selected ? `/compose?${composeSearch({ parts: [[selected]] })}` : "#";
@@ -142,19 +160,42 @@ export function CodeViewer({
           )}
           <span className="max-lg:hidden"> · Click a line number to select, shift-click to extend</span>
         </p>
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="-mr-1.5 flex shrink-0 items-center gap-0.5">
+          {discussions && discussions.posts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setPanel("all")}
+              className="flex h-8 items-center gap-1.5 rounded-full px-2.5 font-medium text-accent hover:bg-sunken"
+              title="Posts about this file"
+              aria-label={`${discussions.posts.length} posts about this file`}
+            >
+              <ReplyIcon className="size-4" />
+              <span className="tabular-nums">{discussions.posts.length}</span>
+            </button>
+          )}
           <a
             href={`https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${encodePath(path)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-ink-2 hover:text-ink"
+            className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-sunken hover:text-ink"
+            title="Raw file"
+            aria-label="Raw file"
           >
-            Raw
+            <FileTextIcon />
           </a>
-          <label className="flex cursor-pointer items-center gap-1.5 font-medium text-ink-2 select-none hover:text-ink">
-            <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} className="accent-ink" />
-            Wrap
-          </label>
+          <button
+            type="button"
+            aria-pressed={wrap}
+            onClick={() => setWrap((w) => !w)}
+            className={cn(
+              "grid size-8 place-items-center rounded-full hover:bg-sunken",
+              wrap ? "text-accent" : "text-ink-2 hover:text-ink",
+            )}
+            title={wrap ? "Don't wrap lines" : "Wrap lines"}
+            aria-label="Wrap lines"
+          >
+            <WrapIcon active={wrap} className="size-4" />
+          </button>
         </div>
       </div>
       <div
@@ -165,6 +206,15 @@ export function CodeViewer({
         dangerouslySetInnerHTML={{ __html: html }}
       />
 
+      {discussions && (
+        <DiscussionsPanel
+          data={discussions}
+          range={panel === "selection" ? range : null}
+          open={panel !== null}
+          onClose={() => setPanel(null)}
+          onShowAll={() => setPanel("all")}
+        />
+      )}
       {range && (
         <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex justify-center px-3 pb-1 md:bottom-4 md:pb-3">
           <div
@@ -182,6 +232,19 @@ export function CodeViewer({
                     <ChatBubbleIcon /> Discuss
                   </Link>
                 </Button>
+                {aboutSelection > 0 && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-accent"
+                    onClick={() => setPanel("selection")}
+                    title="Posts about these lines"
+                    aria-label={`${aboutSelection} posts about these lines`}
+                  >
+                    <ReplyIcon className="size-4" />
+                    <span className="tabular-nums">{aboutSelection}</span>
+                  </Button>
+                )}
                 <SaveLines
                   key={`${range.start}-${range.end}`}
                   owner={owner}
@@ -222,7 +285,13 @@ export function CodeViewer({
                 <span className="max-sm:sr-only">GitHub</span>
               </a>
             </Button>
-            <Button size="icon" variant="ghost" className="size-8" aria-label="Clear selection" onClick={() => select(null)}>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-8"
+              aria-label="Clear selection"
+              onClick={() => select(null)}
+            >
               <Cross2Icon />
             </Button>
           </div>
