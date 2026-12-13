@@ -2,7 +2,7 @@
 
 import { useAuthActions } from "@convex-dev/auth/react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { DotsHorizontalIcon, ExitIcon, GitHubLogoIcon, PersonIcon } from "@radix-ui/react-icons";
+import { DotsHorizontalIcon, ExitIcon, GearIcon, GitHubLogoIcon, PersonIcon } from "@radix-ui/react-icons";
 import { useConvexAuth, useQuery } from "convex/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -92,6 +92,14 @@ export function AccountControl({ collapsed }: { collapsed?: boolean }) {
               className="flex items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-sunken"
             >
               <PersonIcon /> Your profile
+            </Link>
+          </Menu.Item>
+          <Menu.Item asChild>
+            <Link
+              href="/settings/privacy"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-sunken"
+            >
+              <GearIcon /> Privacy settings
             </Link>
           </Menu.Item>
           <Menu.Item

@@ -5,6 +5,8 @@ import {
   parseOrigins,
   isSafeRepoPath,
   languageFromPath,
+  matchesMutedWord,
+  normalizeMuteWord,
   parseGitHubBlobUrl,
   parseLineHash,
   readerBlobUrl,
@@ -123,5 +125,25 @@ describe("parentDirs", () => {
     expect(parentDirs("")).toEqual([""]);
     expect(parentDirs("a")).toEqual([""]);
     expect(parentDirs("a/b/c.ts")).toEqual(["", "a", "a/b"]);
+  });
+});
+
+describe("muted words", () => {
+  it("normalises what is stored", () => {
+    expect(normalizeMuteWord("  Borrow   Checker ")).toBe("borrow checker");
+    expect(normalizeMuteWord("   ")).toBeNull();
+    expect(normalizeMuteWord("x".repeat(61))).toBeNull();
+  });
+
+  it("matches whole words and phrases, ignoring case", () => {
+    expect(matchesMutedWord("I love Rust!", ["rust"])).toBe(true);
+    expect(matchesMutedWord("a trusty tool", ["rust"])).toBe(false);
+    expect(matchesMutedWord("rusty", ["rust"])).toBe(false);
+    expect(matchesMutedWord("the Borrow\nchecker", ["borrow checker"])).toBe(true);
+    expect(matchesMutedWord("Go is fun", ["go"])).toBe(true);
+    expect(matchesMutedWord("good", ["go"])).toBe(false);
+    expect(matchesMutedWord("c++ again", ["c++"])).toBe(true);
+    expect(matchesMutedWord("über alles", ["über"])).toBe(true);
+    expect(matchesMutedWord("anything", [])).toBe(false);
   });
 });

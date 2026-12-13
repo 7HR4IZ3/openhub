@@ -9,6 +9,7 @@ import { requireUser } from "./guards";
 import { toPublicUser, vPublicUser } from "./model";
 import { changeUnread } from "./notify";
 import { vNotificationKind } from "./schema";
+import { ViewerRules } from "./visibility";
 
 const vNotificationView = v.object({
   _id: v.id("notifications"),
@@ -23,26 +24,36 @@ const vNotificationView = v.object({
 
 const EXCERPT = 140;
 
-async function toView(ctx: QueryCtx, n: Doc<"notifications">) {
+/**
+ * A group as the viewer sees it now: without actors who are suspended,
+ * blocked either way or muted, and dropped when none are left or its post
+ * is gone, hidden from the viewer, or muted.
+ */
+async function toView(ctx: QueryCtx, rules: ViewerRules, n: Doc<"notifications">) {
   const actors = [];
+  let dropped = 0;
   for (const id of n.actorIds) {
-    const user = await ctx.db.get(id);
-    if (user && !user.suspendedAt) actors.push(toPublicUser(user));
+    const user = await rules.user(id);
+    if (user && !user.suspendedAt && !(await rules.blocked(id)) && !(await rules.mutedUser(id))) {
+      actors.push(toPublicUser(user));
+    } else {
+      dropped += 1;
+    }
   }
+  if (actors.length === 0) return null;
   let post = null;
   if (n.postId) {
     const doc = await ctx.db.get(n.postId);
     // A notification about a post that is gone has nothing left to show.
-    if (doc === null || doc.removedAt) return null;
+    if (doc === null || doc.removedAt || !(await rules.canSee(doc)) || (await rules.muted(doc))) return null;
     const text = doc.body.replace(/\s+/g, " ").trim();
     post = { _id: doc._id, excerpt: text.length > EXCERPT ? `${text.slice(0, EXCERPT - 1)}…` : text };
   }
-  if (actors.length === 0) return null;
   return {
     _id: n._id,
     kind: n.kind,
     actors,
-    count: n.count,
+    count: Math.max(actors.length, n.count - dropped),
     latestAt: n.latestAt,
     read: n.readAt !== null,
     post,
@@ -60,9 +71,10 @@ export const list = query({
       ? base.withIndex("by_user_kind", (q) => q.eq("userId", user._id).eq("kind", "mention"))
       : base.withIndex("by_user_latest", (q) => q.eq("userId", user._id));
     const page = await indexed.order("desc").paginate(paginationOpts);
+    const rules = new ViewerRules(ctx, user._id);
     const views = [];
     for (const n of page.page) {
-      const view = await toView(ctx, n);
+      const view = await toView(ctx, rules, n);
       if (view) views.push(view);
     }
     return { ...page, page: views };

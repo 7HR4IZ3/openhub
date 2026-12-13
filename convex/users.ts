@@ -6,6 +6,7 @@ import { internalMutation } from "./functions";
 import { parseLogins, roleOf } from "./guards";
 import { vPublicUser, toPublicUser } from "./model";
 import { vRole } from "./schema";
+import { hasMute } from "./visibility";
 
 const vMethod = v.object({ name: v.literal("github"), profile: vGithubProfile });
 
@@ -82,6 +83,11 @@ export const profile = query({
       viewerFollows: v.boolean(),
       followsViewer: v.boolean(),
       isViewer: v.boolean(),
+      /** The viewer blocks them: the page shows "You blocked @x" instead of posts. */
+      viewerBlocks: v.boolean(),
+      /** They block the viewer. */
+      blocksViewer: v.boolean(),
+      viewerMutes: v.boolean(),
     }),
     v.null(),
   ),
@@ -103,6 +109,12 @@ export const profile = query({
         .withIndex("by_pair", (q) => q.eq("followerId", followerId).eq("followeeId", followeeId))
         .unique()) !== null;
     const isViewer = viewerId === user._id;
+    const other = viewerId !== null && !isViewer ? viewerId : null;
+    const blockRow = async (blockerId: typeof user._id, blockedId: typeof user._id) =>
+      (await ctx.db
+        .query("blocks")
+        .withIndex("by_pair", (q) => q.eq("blockerId", blockerId).eq("blockedId", blockedId))
+        .unique()) !== null;
     return {
       user: toPublicUser(user),
       followerCount: user.followerCount ?? 0,
@@ -110,6 +122,9 @@ export const profile = query({
       viewerFollows: viewerId !== null && !isViewer && (await pair(viewerId, user._id)),
       followsViewer: viewerId !== null && !isViewer && (await pair(user._id, viewerId)),
       isViewer,
+      viewerBlocks: other !== null && (await blockRow(other, user._id)),
+      blocksViewer: other !== null && (await blockRow(user._id, other)),
+      viewerMutes: other !== null && (await hasMute(ctx, other, "user", user._id)),
     };
   },
 });

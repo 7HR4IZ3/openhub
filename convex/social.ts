@@ -8,7 +8,7 @@ import { assertActive, requireUser, requireWriter } from "./guards";
 import { enforceLimit } from "./limits";
 import { toPublicUser, vPostView, vPublicUser } from "./model";
 import { vReactionKind } from "./schema";
-import { canSee, toVisibleViews } from "./visibility";
+import { blockedPair, canSee, toVisibleViews } from "./visibility";
 
 // ---------------------------------------------------------------- reactions
 
@@ -166,6 +166,7 @@ export const follow = mutation({
     const them = await ctx.db.get(userId);
     if (them === null) throw new ConvexError("That account doesn't exist.");
     if (await followRow(ctx, me._id, userId)) return null;
+    if (await blockedPair(ctx, me._id, userId)) throw new ConvexError("You can't follow this account.");
     await enforceLimit(ctx, me, "follow");
     await ctx.db.insert("follows", { followerId: me._id, followeeId: userId });
     return null;

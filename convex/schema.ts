@@ -63,6 +63,9 @@ export const vNotificationKind = v.union(
 );
 export type NotificationKind = Infer<typeof vNotificationKind>;
 
+export const vMuteKind = v.union(v.literal("user"), v.literal("repo"), v.literal("word"));
+export type MuteKind = Infer<typeof vMuteKind>;
+
 /** Why a post's content is gone while its row stays for its thread. */
 export const vRemovedReason = v.union(v.literal("author"), v.literal("moderator"));
 
@@ -194,6 +197,30 @@ export default defineSchema({
     .index("by_user", ["userId"])
     .index("by_post", ["postId"])
     .index("by_pair", ["userId", "postId"]),
+
+  /**
+   * `blockerId` blocked `blockedId`. Either direction hides each one's posts
+   * from the other and stops replies, quotes, reposts, reactions, mentions
+   * and follows between them.
+   */
+  blocks: defineTable({
+    blockerId: v.id("users"),
+    blockedId: v.id("users"),
+  })
+    .index("by_blocker", ["blockerId"])
+    .index("by_blocked", ["blockedId"])
+    .index("by_pair", ["blockerId", "blockedId"]),
+
+  /**
+   * What a person has muted from their feeds and notifications: an account
+   * (`value` is its user id), a repository (its `repoKey`) or a word or
+   * phrase (lowercased).
+   */
+  mutes: defineTable({
+    userId: v.id("users"),
+    kind: vMuteKind,
+    value: v.string(),
+  }).index("by_user_kind_value", ["userId", "kind", "value"]),
 
   /** Private saves. `folderId` arrives with bookmark folders (F20). */
   bookmarks: defineTable({

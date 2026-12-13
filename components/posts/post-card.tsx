@@ -1,7 +1,7 @@
 "use client";
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { DotsHorizontalIcon, TrashIcon } from "@radix-ui/react-icons";
+import { CircleBackslashIcon, DotsHorizontalIcon, SpeakerOffIcon, TrashIcon } from "@radix-ui/react-icons";
 import { useConvexAuth, useMutation } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -48,6 +48,7 @@ export function PostCard({
   context?: FeedContext | null;
 }) {
   const router = useRouter();
+  const { isAuthenticated } = useConvexAuth();
   const href = `/posts/${post._id}`;
   const author = post.author;
   const name = author?.name ?? author?.login ?? "Deleted user";
@@ -103,7 +104,7 @@ export function PostCard({
             >
               <time dateTime={new Date(post.createdAt).toISOString()}>{timeAgo(post.createdAt)}</time>
             </Link>
-            {post.viewerIsAuthor && <PostMenu post={post} detail={detail} />}
+            {isAuthenticated && <PostMenu post={post} detail={detail} />}
           </header>
 
           {post.isReply && (variant === "feed" || detail) && (
@@ -394,9 +395,21 @@ function ThreadLine() {
   return <span aria-hidden className="mt-1 w-0.5 flex-1 rounded-full bg-line-strong" />;
 }
 
+export const MENU_CONTENT =
+  "z-50 min-w-44 rounded-lg border border-line bg-surface p-1 shadow-[0_8px_30px_rgba(0,0,0,0.08)]";
+export const MENU_ITEM =
+  "flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-sunken";
+
+/** Your post: Delete. Someone else's: mute or block its author, or mute its repository. */
 function PostMenu({ post, detail }: { post: PostView; detail: boolean }) {
   const remove = useMutation(api.posts.remove);
+  const muteUser = useMutation(api.privacy.muteUser);
+  const muteRepo = useMutation(api.privacy.muteRepo);
+  const block = useMutation(api.privacy.block);
   const router = useRouter();
+  const author = post.author;
+  const source = post.sources[0];
+  if (!post.viewerIsAuthor && !author) return null;
   return (
     <Menu.Root>
       <Menu.Trigger
@@ -406,25 +419,53 @@ function PostMenu({ post, detail }: { post: PostView; detail: boolean }) {
         <DotsHorizontalIcon />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content
-          align="end"
-          sideOffset={4}
-          className="z-50 min-w-44 rounded-lg border border-line bg-surface p-1 shadow-[0_8px_30px_rgba(0,0,0,0.08)]"
-        >
-          <Menu.Item
-            onSelect={async () => {
-              if (!window.confirm("Delete this post? This can't be undone.")) return;
-              await remove({ postId: post._id });
-              if (detail && post.replyCount === 0) {
-                router.push(post.replyToId ? `/posts/${post.replyToId}` : "/");
-              }
-            }}
-            className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-danger outline-none data-highlighted:bg-sunken"
-          >
-            <TrashIcon /> Delete post
-          </Menu.Item>
+        <Menu.Content align="end" sideOffset={4} className={MENU_CONTENT}>
+          {post.viewerIsAuthor ? (
+            <Menu.Item
+              onSelect={async () => {
+                if (!window.confirm("Delete this post? This can't be undone.")) return;
+                await remove({ postId: post._id });
+                if (detail && post.replyCount === 0) {
+                  router.push(post.replyToId ? `/posts/${post.replyToId}` : "/");
+                }
+              }}
+              className={cn(MENU_ITEM, "text-danger")}
+            >
+              <TrashIcon /> Delete post
+            </Menu.Item>
+          ) : (
+            author && (
+              <>
+                <Menu.Item onSelect={() => void muteUser({ userId: author._id, muted: true })} className={MENU_ITEM}>
+                  <SpeakerOffIcon /> Mute @{author.login}
+                </Menu.Item>
+                {source && (
+                  <Menu.Item
+                    onSelect={() => void muteRepo({ owner: source.owner, repo: source.repo, muted: true })}
+                    className={MENU_ITEM}
+                  >
+                    <SpeakerOffIcon /> Mute {source.owner}/{source.repo}
+                  </Menu.Item>
+                )}
+                <Menu.Item
+                  onSelect={async () => {
+                    if (!window.confirm(blockQuestion(author.login))) return;
+                    await block({ userId: author._id });
+                    if (detail) router.push("/");
+                  }}
+                  className={cn(MENU_ITEM, "text-danger")}
+                >
+                  <CircleBackslashIcon /> Block @{author.login}
+                </Menu.Item>
+              </>
+            )
+          )}
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
   );
+}
+
+export function blockQuestion(login: string) {
+  return `Block @${login}? You won't see each other's posts, and neither of you can follow, reply to, quote or mention the other.`;
 }

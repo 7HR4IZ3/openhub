@@ -31,6 +31,8 @@ const vPage = paginationResultValidator(vPostView);
  */
 const LIST = { tombstones: false };
 const THREAD = { tombstones: true };
+/** The global feed is a Home feed: the viewer's mutes apply. */
+const FEED = { tombstones: false, feed: true };
 
 // ---------------------------------------------------------------- reads
 
@@ -45,7 +47,7 @@ export const feed = query({
       .withIndex("by_top_level", (q) => q.lte("isReply", false))
       .order("desc")
       .paginate(paginationOpts);
-    return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, LIST) };
+    return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, FEED) };
   },
 });
 

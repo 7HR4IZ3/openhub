@@ -240,3 +240,27 @@ export function extractMentions(text: string, limit = 10): string[] {
   }
   return [...found];
 }
+
+export const MAX_MUTE_WORD_CHARS = 60;
+
+/**
+ * A muted word or phrase as stored: trimmed, inner spaces collapsed,
+ * lowercased. Null if empty or longer than `MAX_MUTE_WORD_CHARS`.
+ */
+export function normalizeMuteWord(input: string): string | null {
+  const word = input.trim().replace(/\s+/g, " ").toLowerCase();
+  if (word.length === 0 || word.length > MAX_MUTE_WORD_CHARS) return null;
+  return word;
+}
+
+/**
+ * Whether `text` contains any of `words` as a whole word or phrase, ignoring
+ * case: "go" matches "Go is fun" but not "good".
+ */
+export function matchesMutedWord(text: string, words: string[]): boolean {
+  if (words.length === 0 || text.length === 0) return false;
+  return words.some((word) => {
+    const pattern = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+    return new RegExp(`(?<![\\p{L}\\p{N}_])${pattern}(?![\\p{L}\\p{N}_])`, "iu").test(text);
+  });
+}

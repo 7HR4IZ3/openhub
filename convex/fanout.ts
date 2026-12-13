@@ -5,13 +5,15 @@ import type { MutationCtx } from "./_generated/server";
 import { internalMutation } from "./functions";
 import { addFeedItem } from "./feedWrite";
 import { fanoutPool } from "./pools";
+import { blockedPair } from "./visibility";
 
 /**
  * Following feeds are written ahead: when a top-level post is created, these
  * jobs (on the `fanout` workpool) add it to the feed of everyone who follows
  * its author, then of everyone who follows its repository, 200 readers per
  * job. A repost goes to everyone who follows the reposter the same way. A
- * post reaches each feed once, through whichever came first.
+ * post reaches each feed once, through whichever came first, and never
+ * reaches someone who blocks its author or whom its author blocks.
  */
 
 const BATCH = 200;
@@ -40,6 +42,7 @@ export const fanOutPost = internalMutation({
         .withIndex("by_followee", (q) => q.eq("followeeId", post.authorId))
         .paginate({ numItems: BATCH, cursor });
       for (const f of page.page) {
+        if (await blockedPair(ctx, f.followerId, post.authorId)) continue;
         await addFeedItem(ctx, { ownerId: f.followerId, postId, reason: "author", actorId: post.authorId, repoKey: null, at });
       }
       if (!page.isDone) {
@@ -57,6 +60,7 @@ export const fanOutPost = internalMutation({
       .withIndex("by_repo", (q) => q.eq("repoKey", repoKey))
       .paginate({ numItems: BATCH, cursor });
     for (const f of page.page) {
+      if (await blockedPair(ctx, f.userId, post.authorId)) continue;
       await addFeedItem(ctx, { ownerId: f.userId, postId, reason: "repo", actorId: null, repoKey, at });
     }
     if (!page.isDone) {
@@ -93,6 +97,7 @@ export const fanOutRepost = internalMutation({
       .withIndex("by_followee", (q) => q.eq("followeeId", actorId))
       .paginate({ numItems: BATCH, cursor });
     for (const f of page.page) {
+      if (await blockedPair(ctx, f.followerId, post.authorId)) continue;
       await addFeedItem(ctx, { ownerId: f.followerId, postId, reason: "repost", actorId, repoKey: null, at });
     }
     if (!page.isDone) {
@@ -177,6 +182,7 @@ export const backfill = internalMutation({
         .order("desc")
         .take(BACKFILL);
       for (const p of posts.filter(isTopLevel)) {
+        if (await blockedPair(ctx, ownerId, p.authorId)) continue;
         await addFeedItem(ctx, { ownerId, postId: p._id, reason: "repo", actorId: null, repoKey, at: p._creationTime });
       }
     }

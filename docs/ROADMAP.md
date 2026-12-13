@@ -42,7 +42,7 @@ moderator roles. See
 - [x] **F1 Follow people.** Follow and unfollow, follower and following counts and lists.
 - [x] **F2 Follow repositories.** Posts about followed repositories reach your feed.
 - [x] **F3 Feed tabs.** *Following* (chronological) and *For you* (ranked by engagement and your reading).
-- [ ] **F6 Mute and block.** Mute users, repositories and words. Blocking hides both ways and stops interaction.
+- [x] **F6 Mute and block.** Mute users, repositories and words. Blocking hides both ways and stops interaction.
 - [x] **F8 Reposts and quote posts.** Repost to followers; a quote post embeds the original card with its code.
 - [x] **F19 Bookmarks.** Private saves and a Bookmarks page.
 - [x] **F23 Reactions.** Reactions replace likes: one reaction per person per post, from a small code-flavoured set (like, TIL, bug?, clean, mind-blown). Moved up from phase 5, because it changes the data model.

@@ -6,10 +6,11 @@ import { query } from "./_generated/server";
 import { requireUser } from "./guards";
 import { postCounts, vPostView } from "./model";
 import { BUCKET_MS, bucketOf, score, WINDOW_HOURS } from "./ranking";
-import { toVisibleViews } from "./visibility";
+import { toVisibleViews, ViewerRules } from "./visibility";
 
 const HOUR = 60 * 60 * 1000;
-const LIST = { tombstones: false };
+/** Home feeds apply the viewer's mutes. */
+const FEED = { tombstones: false, feed: true };
 
 const vFeedEntry = v.object({
   post: vPostView,
@@ -31,13 +32,18 @@ export const following = query({
       .withIndex("by_owner", (q) => q.eq("ownerId", viewer._id))
       .order("desc")
       .paginate(paginationOpts);
+    const rules = new ViewerRules(ctx, viewer._id);
     const entries = [];
     for (const item of page.page) {
       const post = await ctx.db.get(item.postId);
       if (post === null) continue;
-      const [view] = await toVisibleViews(ctx, viewer._id, [post], LIST);
+      const actor = item.reason === "repost" && item.actorId ? await rules.user(item.actorId) : null;
+      // A repost by someone muted, blocked or suspended doesn't show either.
+      if (actor && (actor.suspendedAt || (await rules.blocked(actor._id)) || (await rules.mutedUser(actor._id)))) {
+        continue;
+      }
+      const [view] = await toVisibleViews(ctx, viewer._id, [post], FEED, rules);
       if (!view) continue;
-      const actor = item.reason === "repost" && item.actorId ? await ctx.db.get(item.actorId) : null;
       const source = view.sources[0];
       entries.push({
         post: view,
@@ -83,6 +89,13 @@ export const forYou = query({
         .take(MAX_CANDIDATES);
     }
     candidates = candidates.filter((p) => !p.removedAt && p._creationTime <= now);
+    // Drop what the viewer can't see or has muted before ranking, so a page is never short.
+    const rules = new ViewerRules(ctx, viewerId);
+    const allowed = [];
+    for (const post of candidates) {
+      if ((await rules.canSee(post)) && !(await rules.muted(post))) allowed.push(post);
+    }
+    candidates = allowed;
 
     const follows = new Map<Id<"users">, boolean>();
     const repoFollows = new Map<string, boolean>();
@@ -139,7 +152,8 @@ export const forYou = query({
       ctx,
       viewerId,
       scored.slice(0, take).map((s) => s.post),
-      LIST,
+      FEED,
+      rules,
     );
     return { posts, hasMore: scored.length > take };
   },

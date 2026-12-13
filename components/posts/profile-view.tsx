@@ -1,15 +1,17 @@
 "use client";
 
-import { BookmarkIcon, CalendarIcon, ExitIcon, GitHubLogoIcon } from "@radix-ui/react-icons";
-import { useQuery } from "convex/react";
+import { BookmarkIcon, CalendarIcon, ExitIcon, GearIcon, GitHubLogoIcon } from "@radix-ui/react-icons";
+import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { useSignOut, useViewer } from "@/components/shell/account";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FollowButton } from "@/components/people/follow-button";
+import { ProfileMenu } from "@/components/people/profile-menu";
 import { formatCount } from "@/lib/utils";
 import { PostList, PostSkeletons } from "./post-list";
 
@@ -78,8 +80,13 @@ export function ProfileView({ login }: { login: string }) {
                   {isSelf && (
                     <>
                       <Button asChild variant="outline" size="sm" className="rounded-full md:hidden">
-                        <Link href="/bookmarks" aria-label="Bookmarks">
+                        <Link href="/bookmarks" aria-label="Bookmarks" title="Bookmarks">
                           <BookmarkIcon />
+                        </Link>
+                      </Button>
+                      <Button asChild variant="outline" size="sm" className="rounded-full md:hidden">
+                        <Link href="/settings/privacy" aria-label="Privacy settings" title="Privacy settings">
+                          <GearIcon />
                         </Link>
                       </Button>
                       <Button variant="outline" size="sm" className="rounded-full" onClick={signOut}>
@@ -87,7 +94,15 @@ export function ProfileView({ login }: { login: string }) {
                       </Button>
                     </>
                   )}
-                  {profile && !isSelf && (
+                  {profile && !isSelf && viewer && (
+                    <ProfileMenu
+                      userId={user._id}
+                      login={user.login}
+                      muted={profile.viewerMutes}
+                      blocked={profile.viewerBlocks}
+                    />
+                  )}
+                  {profile && !isSelf && !profile.viewerBlocks && !profile.blocksViewer && (
                     <FollowButton userId={user._id} login={user.login} following={profile.viewerFollows} />
                   )}
                 </div>
@@ -123,16 +138,37 @@ export function ProfileView({ login }: { login: string }) {
               </span>
             </div>
           </section>
-          <PostList
-            source={{ kind: "author", authorId: user._id }}
-            empty={
-              <p className="px-4 py-12 text-center text-sm text-ink-3">
-                {isSelf ? "You haven't posted yet. Open a file and select some lines to start." : "No posts yet."}
-              </p>
-            }
-          />
+          {profile?.viewerBlocks ? (
+            <Blocked userId={user._id} login={user.login} />
+          ) : profile?.blocksViewer ? (
+            <p className="px-6 py-16 text-center font-serif text-xl">@{user.login} blocked you.</p>
+          ) : (
+            <PostList
+              source={{ kind: "author", authorId: user._id }}
+              empty={
+                <p className="px-4 py-12 text-center text-sm text-ink-3">
+                  {isSelf ? "You haven't posted yet. Open a file and select some lines to start." : "No posts yet."}
+                </p>
+              }
+            />
+          )}
         </>
       )}
     </>
+  );
+}
+
+function Blocked({ userId, login }: { userId: Id<"users">; login: string }) {
+  const unblock = useMutation(api.privacy.unblock);
+  return (
+    <div className="px-6 py-16 text-center">
+      <p className="font-serif text-xl">You blocked @{login}</p>
+      <p className="mx-auto mt-2 max-w-[42ch] text-sm text-ink-2">
+        You don&apos;t see each other&apos;s posts, and neither of you can follow, reply to, quote or mention the other.
+      </p>
+      <Button variant="outline" className="mt-5 rounded-full" onClick={() => void unblock({ userId })}>
+        Unblock
+      </Button>
+    </div>
   );
 }

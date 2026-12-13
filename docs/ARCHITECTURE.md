@@ -28,7 +28,7 @@ small, pinned code excerpts that posts quote.
 
 | Path | What lives there |
 | --- | --- |
-| `app/(social)/` | Feed-style pages that share the three-column shell: home, explore, compose, post, profile |
+| `app/(social)/` | Feed-style pages that share the three-column shell: home, explore, compose, post (with its reactions and quotes), profile, bookmarks, notifications, privacy settings |
 | `app/(reader)/repos/...` | The code reader (wide shell, no right rail). The repository layout keeps the header and file tree; the page renders the path bar and content |
 | `app/api/repos/.../contents` | Folder listings for the file tree (public repositories only) |
 | `app/auth/*` | Convex Auth route handlers (sign-in proxy, refresh, sign-out) |
@@ -39,7 +39,8 @@ small, pinned code excerpts that posts quote.
 | `lib/github.ts` | Server-only GitHub REST adapter (`import "server-only"`) |
 | `lib/highlight.ts` | Server-side Shiki highlighting for the reader |
 | `lib/source.ts` | Pure helpers shared by Next.js and Convex: line ranges, path safety, URL building, language detection |
-| `convex/` | Schema, auth, posts, reactions, users. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `pools.ts` (workpools), `migrations.ts` |
+| `components/settings` | `/settings/privacy`: blocked accounts and mutes |
+| `convex/` | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes). `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `pools.ts` (workpools), `migrations.ts` |
 | `proxy.ts` | Refreshes the session before each request; keeps signed-out users off `/compose` |
 
 ## Data model (Convex)
@@ -71,6 +72,9 @@ small, pinned code excerpts that posts quote.
 - `reposts`: one per person per post (`by_user`, `by_post`, `by_pair`). The
   trigger keeps `posts.repostCount`. A quote post is an ordinary post with
   `quoteOfId` set; the trigger keeps the quoted post's `quoteCount`.
+- `blocks` (`blockerId`, `blockedId`; `by_blocker`, `by_blocked`,
+  `by_pair`) and `mutes` (`userId`, `kind` of `user`, `repo` or `word`,
+  `value`; `by_user_kind_value`). See visibility below.
 - `bookmarks`: private saves (`by_user`, `by_pair`, `by_post`). The trigger
   keeps `posts.bookmarkCount`, which only feeds ranking.
 - `notifications`: one row per group (`groupKey` is `kind:postId`, or
@@ -116,7 +120,8 @@ triggers in `convex/triggers.ts` run in the same transaction as the write:
 - a follow changes both people's counts;
 - new reactions, replies, reposts, quotes, follows and @mentions notify
   (`convex/notify.ts`), a repost or quote grouped by the original post,
-  skipping your own actions and suspended actors. Migrations run through
+  skipping your own actions, suspended actors, blocked pairs and accounts
+  the recipient muted. Migrations run through
   `quietInternalMutation`, which keeps counts but sends nothing.
 
 Notifications are grouped: a new event folds into the recipient's existing
@@ -161,7 +166,21 @@ author. A quote post carries a compact view of the post it quotes, built by
 the same rules: a quoted post that is deleted, removed or hidden from the
 viewer comes back as `{ available: false }` and shows as "This post is
 unavailable". Each view also says whether the viewer reposted it. Blocks
-and mutes join these rules in phase 1.
+are part of these rules: `ViewerRules` (`convex/visibility.ts`) caches one
+viewer's lookups for a request, and `canSee` hides a post whose author
+blocks the viewer or is blocked by them, in lists, threads and quote cards.
+Every write that acts on a post (reply, quote, react, repost, bookmark)
+checks `canSee` first, so a block stops all of them both ways.
+
+Mutes apply only to the Home feeds (For you, Following and the global
+feed, which pass `mode.feed`) and the notification list. They hide posts
+by muted accounts, about muted repositories, or containing a muted word as
+a whole word in any case (`matchesMutedWord` in `lib/source.ts`), and in
+Following also reposts by muted accounts. For you filters candidates before
+ranking, so a page is never short. Profiles, threads and a repository's own
+discussion ignore mutes. Your own posts are never muted. Blocks and mutes
+are read at query time, so changing them takes effect at once; fan-out
+only skips blocked pairs, to keep feeds dense.
 
 ## Trust boundaries
 

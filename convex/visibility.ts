@@ -1,35 +1,126 @@
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { postCounts, postSources, toPublicUser, type PostView, type QuotedPost } from "./model";
+import type { MuteKind } from "./schema";
+import { matchesMutedWord } from "../lib/source";
 
 /**
  * The one place that decides who sees which post. Every query that returns
  * posts goes through `toVisibleViews`.
  *
- * Phase 0 rules:
  * - A removed post (deleted by its author while it has replies, or removed
  *   by moderators) is a tombstone: hidden from lists, shown in threads.
  * - A suspended author's posts are hidden from everyone but the author.
+ * - When either of two people blocks the other, neither sees the other's
+ *   posts anywhere, threads included.
+ * - In feeds (`mode.feed`), posts by muted accounts, about muted
+ *   repositories or containing muted words are hidden too. Elsewhere, such
+ *   as on a muted person's profile, they still show.
  * - A quote post shows what it quotes only if that post passes these rules
  *   too, and isn't removed; otherwise "This post is unavailable".
- *
- * Phase 1 adds blocks and mutes here.
  */
 
 export type ViewMode = {
   /** Show removed posts as tombstones (threads) rather than dropping them (lists). */
   tombstones: boolean;
+  /** Apply the viewer's mutes: Home feeds and notifications. */
+  feed?: boolean;
 };
 
-type Cache = Map<Id<"users">, Doc<"users"> | null>;
+/** At most this many muted words are kept per person. */
+export const MAX_MUTED_WORDS = 200;
 
-async function loadUser(ctx: QueryCtx, cache: Cache, id: Id<"users">) {
-  if (!cache.has(id)) cache.set(id, await ctx.db.get(id));
-  return cache.get(id) ?? null;
+/** Whether `a` blocks `b` or `b` blocks `a`. */
+export async function blockedPair(ctx: QueryCtx, a: Id<"users">, b: Id<"users">): Promise<boolean> {
+  if (a === b) return false;
+  const row = async (blockerId: Id<"users">, blockedId: Id<"users">) =>
+    await ctx.db
+      .query("blocks")
+      .withIndex("by_pair", (q) => q.eq("blockerId", blockerId).eq("blockedId", blockedId))
+      .unique();
+  return (await row(a, b)) !== null || (await row(b, a)) !== null;
 }
 
-function hiddenAuthor(author: Doc<"users"> | null, viewerId: Id<"users"> | null) {
-  return author !== null && !!author.suspendedAt && author._id !== viewerId;
+/** Whether `userId` has muted `value` of `kind`. */
+export async function hasMute(ctx: QueryCtx, userId: Id<"users">, kind: MuteKind, value: string): Promise<boolean> {
+  const row = await ctx.db
+    .query("mutes")
+    .withIndex("by_user_kind_value", (q) => q.eq("userId", userId).eq("kind", kind).eq("value", value))
+    .unique();
+  return row !== null;
+}
+
+/**
+ * One viewer's rules for one request, with each lookup cached: authors,
+ * blocks, muted accounts and repositories, and muted words.
+ */
+export class ViewerRules {
+  private users = new Map<Id<"users">, Doc<"users"> | null>();
+  private blocks = new Map<Id<"users">, boolean>();
+  private mutedUsers = new Map<Id<"users">, boolean>();
+  private mutedRepos = new Map<string, boolean>();
+  private words: string[] | null = null;
+
+  constructor(
+    private ctx: QueryCtx,
+    readonly viewerId: Id<"users"> | null,
+  ) {}
+
+  async user(id: Id<"users">): Promise<Doc<"users"> | null> {
+    if (!this.users.has(id)) this.users.set(id, await this.ctx.db.get(id));
+    return this.users.get(id) ?? null;
+  }
+
+  /** Whether the viewer and `userId` block each other, either way. */
+  async blocked(userId: Id<"users">): Promise<boolean> {
+    if (this.viewerId === null || userId === this.viewerId) return false;
+    if (!this.blocks.has(userId)) this.blocks.set(userId, await blockedPair(this.ctx, this.viewerId, userId));
+    return this.blocks.get(userId)!;
+  }
+
+  async mutedUser(userId: Id<"users">): Promise<boolean> {
+    if (this.viewerId === null || userId === this.viewerId) return false;
+    if (!this.mutedUsers.has(userId)) {
+      this.mutedUsers.set(userId, await hasMute(this.ctx, this.viewerId, "user", userId));
+    }
+    return this.mutedUsers.get(userId)!;
+  }
+
+  async mutedRepo(key: string): Promise<boolean> {
+    if (this.viewerId === null) return false;
+    if (!this.mutedRepos.has(key)) this.mutedRepos.set(key, await hasMute(this.ctx, this.viewerId, "repo", key));
+    return this.mutedRepos.get(key)!;
+  }
+
+  async mutedText(text: string): Promise<boolean> {
+    const viewerId = this.viewerId;
+    if (viewerId === null) return false;
+    if (this.words === null) {
+      const rows = await this.ctx.db
+        .query("mutes")
+        .withIndex("by_user_kind_value", (q) => q.eq("userId", viewerId).eq("kind", "word"))
+        .take(MAX_MUTED_WORDS);
+      this.words = rows.map((r) => r.value);
+    }
+    return matchesMutedWord(text, this.words);
+  }
+
+  /** Whether the viewer may see `post` at all (as content or as a tombstone). */
+  async canSee(post: Doc<"posts">): Promise<boolean> {
+    const author = await this.user(post.authorId);
+    if (author !== null && !!author.suspendedAt && author._id !== this.viewerId) return false;
+    return !(await this.blocked(post.authorId));
+  }
+
+  /** Whether the viewer's mutes keep `post` out of their feeds. Their own posts never are. */
+  async muted(post: Doc<"posts">): Promise<boolean> {
+    if (post.authorId === this.viewerId) return false;
+    return (
+      (await this.mutedUser(post.authorId)) ||
+      (post.repoKey !== null && (await this.mutedRepo(post.repoKey))) ||
+      (await this.mutedText(post.body))
+    );
+  }
 }
 
 /** Whether `viewerId` may see `post` at all (as content or as a tombstone). */
@@ -38,31 +129,33 @@ export async function canSee(
   viewerId: Id<"users"> | null,
   post: Doc<"posts">,
 ): Promise<boolean> {
-  const author = await ctx.db.get(post.authorId);
-  return !hiddenAuthor(author, viewerId);
+  return await new ViewerRules(ctx, viewerId).canSee(post);
 }
 
-/** Filters `posts` for `viewerId` and turns them into views, in order. */
+/**
+ * Filters `posts` for `viewerId` and turns them into views, in order. Pass
+ * `rules` to share its lookups across several calls in one request.
+ */
 export async function toVisibleViews(
   ctx: QueryCtx,
   viewerId: Id<"users"> | null,
   posts: Doc<"posts">[],
   mode: ViewMode,
+  rules: ViewerRules = new ViewerRules(ctx, viewerId),
 ): Promise<PostView[]> {
-  const cache: Cache = new Map();
   const views: PostView[] = [];
   for (const post of posts) {
     if (post.removedAt && !mode.tombstones) continue;
-    const author = await loadUser(ctx, cache, post.authorId);
-    if (hiddenAuthor(author, viewerId)) continue;
-    views.push(await buildView(ctx, cache, viewerId, post, author));
+    if (!(await rules.canSee(post))) continue;
+    if (mode.feed && (await rules.muted(post))) continue;
+    views.push(await buildView(ctx, rules, viewerId, post, await rules.user(post.authorId)));
   }
   return views;
 }
 
 async function buildView(
   ctx: QueryCtx,
-  cache: Cache,
+  rules: ViewerRules,
   viewerId: Id<"users"> | null,
   post: Doc<"posts">,
   author: Doc<"users"> | null,
@@ -71,7 +164,7 @@ async function buildView(
   let replyToLogin: string | null = null;
   if (replyToId) {
     const parent = await ctx.db.get(replyToId);
-    const parentAuthor = parent && !parent.removedAt ? await loadUser(ctx, cache, parent.authorId) : null;
+    const parentAuthor = parent && !parent.removedAt ? await rules.user(parent.authorId) : null;
     replyToLogin = parentAuthor?.login ?? null;
   }
   const reaction =
@@ -96,7 +189,7 @@ async function buildView(
           .withIndex("by_pair", (q) => q.eq("userId", viewerId).eq("postId", post._id))
           .unique();
   const removed = post.removedAt ? (post.removedReason ?? "author") : null;
-  const quoted = post.quoteOfId && !removed ? await quotedView(ctx, cache, viewerId, post.quoteOfId) : null;
+  const quoted = post.quoteOfId && !removed ? await quotedView(ctx, rules, post.quoteOfId) : null;
   return {
     _id: post._id,
     createdAt: post.createdAt ?? post._creationTime,
@@ -118,16 +211,11 @@ async function buildView(
 }
 
 /** The compact form of the post a quote post quotes, if the viewer may see it. */
-async function quotedView(
-  ctx: QueryCtx,
-  cache: Cache,
-  viewerId: Id<"users"> | null,
-  quoteOfId: Id<"posts">,
-): Promise<QuotedPost> {
+async function quotedView(ctx: QueryCtx, rules: ViewerRules, quoteOfId: Id<"posts">): Promise<QuotedPost> {
   const post = await ctx.db.get(quoteOfId);
-  if (post === null || post.removedAt) return { available: false };
-  const author = await loadUser(ctx, cache, post.authorId);
-  if (author === null || hiddenAuthor(author, viewerId)) return { available: false };
+  if (post === null || post.removedAt || !(await rules.canSee(post))) return { available: false };
+  const author = await rules.user(post.authorId);
+  if (author === null) return { available: false };
   return {
     available: true,
     _id: post._id,

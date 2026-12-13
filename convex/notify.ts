@@ -1,6 +1,7 @@
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import type { NotificationKind } from "./schema";
+import { blockedPair, hasMute } from "./visibility";
 
 const MAX_ACTORS = 3;
 const DAY = 24 * 60 * 60 * 1000;
@@ -22,14 +23,16 @@ export function groupKeyFor(kind: NotificationKind, postId: Id<"posts"> | null, 
 
 /**
  * Records a notification, folding it into the recipient's group for the same
- * kind and post. Skips your own actions and suspended actors. Called from
- * triggers, inside the write that causes it.
+ * kind and post. Skips your own actions, suspended actors, blocked pairs and
+ * accounts the recipient muted. Called from triggers, inside the write that
+ * causes it.
  */
 export async function notify(ctx: MutationCtx, input: NotifyInput): Promise<void> {
   const { userId, actorId, kind, postId } = input;
   if (userId === actorId) return;
   const actor = await ctx.db.get(actorId);
   if (actor === null || actor.suspendedAt) return;
+  if ((await blockedPair(ctx, userId, actorId)) || (await hasMute(ctx, userId, "user", actorId))) return;
 
   const now = Date.now();
   const groupKey = groupKeyFor(kind, postId, now);

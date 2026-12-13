@@ -23,6 +23,7 @@ import type * as notifications from "../notifications.js";
 import type * as notify from "../notify.js";
 import type * as pools from "../pools.js";
 import type * as posts from "../posts.js";
+import type * as privacy from "../privacy.js";
 import type * as ranking from "../ranking.js";
 import type * as repos from "../repos.js";
 import type * as social from "../social.js";
@@ -52,6 +53,7 @@ declare const fullApi: ApiFromModules<{
   notify: typeof notify;
   pools: typeof pools;
   posts: typeof posts;
+  privacy: typeof privacy;
   ranking: typeof ranking;
   repos: typeof repos;
   social: typeof social;

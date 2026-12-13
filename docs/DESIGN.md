@@ -147,6 +147,20 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   Repositories) are links; in-place tabs (Notifications, Reactions) are buttons.
 - **Follow button:** a solid pill "Follow", or an outline "Following" that
   turns into a red "Unfollow" on hover.
+- **Post menu** ("…" in a post's header, signed in): Delete on your own
+  posts; on others', Mute @x, Mute owner/repo (when it quotes code) and
+  Block @x in danger red, which asks to confirm.
+- **Profile menu** (`components/people/profile-menu.tsx`): a 32px "…" pill
+  beside Follow with Mute / Unmute and Block / Unblock. A profile you block
+  shows "You blocked @x", a line on what that means and an Unblock button
+  instead of posts and Follow; one that blocks you shows "@x blocked you."
+- **Privacy settings** (`components/settings/privacy-view.tsx`,
+  `/settings/privacy`): tabs Blocked, Muted, Repositories and Words, each
+  with one line on what it does. People rows have an outline Unblock or
+  Unmute pill (text, because an icon would be ambiguous there); repository
+  and word rows have an × icon. Words has a field and a Mute button on top.
+  Reached from the account menu, and on phones from a gear on your own
+  profile.
 - **Notifications:** one row per group, with the kind's icon in a 40px
   column, up to three overlapping avatars, "Ana and 4 others reacted to your
   post", the time, and two lines of the post. Unread rows have a 3px accent

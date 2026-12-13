@@ -322,18 +322,35 @@ blocked actors creating nothing, and self-actions creating nothing.
 - **Tables:**
   - `blocks { blockerId, blockedId }` with indexes `by_blocker`,
     `by_blocked` and `by_pair`.
-  - `mutes { userId, kind: "user" | "repo" | "word", value }` with index `by_user`.
-- **Blocking:**
-  - Removes follows in both directions, and their feed items.
-  - Blocks replies, quotes, mentions and follows either way.
-  - Hides both people's posts from each other in every list, through
-    `canSee`.
-- **Muting:** hides content from your feeds, notifications and search. Your
-  own profile visits still show it. Word mutes match whole words, case-insensitive.
+  - `mutes { userId, kind: "user" | "repo" | "word", value }` with index
+    `by_user_kind_value`, which also serves "all of a person's mutes of one
+    kind". `value` is a user id, a `repoKey`, or a lowercased word.
+- **Blocking** (`privacy.block` / `unblock`, open to suspended accounts):
+  - Removes follows in both directions, and their feed items (through the
+    follows trigger). Unblocking restores nothing.
+  - Blocks replies, quotes, reposts, reactions, bookmarks, mentions and
+    follows either way: every write that checks `canSee` refuses, `follow`
+    refuses, and `notify` skips blocked pairs.
+  - Hides both people's posts from each other in every list and thread,
+    and in quote cards, through `canSee` (now `ViewerRules` in
+    `convex/visibility.ts`). Fan-out skips readers in a blocked pair with
+    the author.
+- **Muting** (`privacy.muteUser`, `muteRepo`, `muteWord`, `unmute`): hides
+  content from the Home feeds (For you, Following, the global feed) and
+  notifications, including reposts by a muted account. Profiles, threads and
+  a repository's own discussion still show it. Word mutes match whole words
+  and phrases, case-insensitive (`matchesMutedWord` in `lib/source.ts`), at
+  most 200 per person. `notify` also skips accounts the recipient muted.
+  Search arrives in phase 3 and will apply the same rules.
 - **UI:**
-  - "Mute @x", "Block @x" and "Mute owner/repo" in the post and profile menus.
-  - `/settings/privacy` lists blocked and muted items, and lets you add mute words.
-  - A blocked profile says "You blocked @x" with an Unblock button.
+  - The post menu ("…") has "Mute @x", "Mute owner/repo" and "Block @x" on
+    others' posts. A profile has a "…" pill with Mute / Unmute and Block /
+    Unblock.
+  - `/settings/privacy` (account menu, and a gear on your own profile on
+    phones) has tabs Blocked, Muted, Repositories and Words, each with undo,
+    and a field to add mute words.
+  - A blocked profile says "You blocked @x" with an Unblock button; the
+    other side sees "@x blocked you." Neither shows posts or Follow.
 
 ### 1.11 Reports and moderation (F51) — M
 
