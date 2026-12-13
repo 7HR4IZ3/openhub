@@ -180,6 +180,13 @@ small, pinned code excerpts that posts quote.
   Indexes: `by_owner` (`ownerId`, `at`) for reading, `by_owner_post` for
   de-duplication, `by_owner_actor`, `by_owner_repo` and `by_owner_tag` for
   unfollows, `by_post_reason_actor` for deletes and for undoing a repost.
+- **Suggested people** (`convex/people.ts`): `people.suggested` computes
+  "Who to read" on read from bounded indexed reads (followed repositories'
+  maintainers and posters, followed tags' posters, the viewer's recent
+  reactions and replies), ranks by weighted reasons, then skips people the
+  viewer follows, dismissed (`suggestionDismissals`, `by_pair`), blocks
+  either way, mutes, and suspended accounts. No cron, nothing stored but
+  dismissals.
 - `tagFollows` (`userId`, `tag`; `by_user`, `by_tag`, `by_pair`): the
   topics (`t:`) and languages (`l:`) a person follows, at most 100.
   `tagStats` holds each followed tag's `followerCount`, kept by the

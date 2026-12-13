@@ -316,6 +316,13 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   fills the pill with `accent-soft` and turns the eye accent. Topic and
   language pages have the same pill on the right of their header
   (`components/discovery/tag-follow-button.tsx`).
+- **Who to read** (`components/people/who-to-read.tsx`): signed in, a
+  person glyph and serif title, then rows of a 40px avatar, the name in
+  semibold over one line of why in ink-3 ("Maintains vercel/ms", "Posts
+  about rust", "You reply to them"), a Follow pill and an × that drops the
+  person for good. Three in the right rail (after "New this week", or
+  after "Start here" on Explore), five above the empty Following feed's
+  note. Following someone takes them off the list at once.
 - **Your topics** (`components/discovery/followed-tags.tsx`): signed in,
   Explore lists the topics and languages you follow as tag chips under an
   eye glyph, above "Start here": in the right rail from 1024px (wrapping),

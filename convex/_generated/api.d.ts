@@ -32,6 +32,7 @@ import type * as notify from "../notify.js";
 import type * as polls from "../polls.js";
 import type * as pools from "../pools.js";
 import type * as posts from "../posts.js";
+import type * as people from "../people.js";
 import type * as privacy from "../privacy.js";
 import type * as quote from "../quote.js";
 import type * as ranking from "../ranking.js";
@@ -48,11 +49,7 @@ import type * as triggers from "../triggers.js";
 import type * as users from "../users.js";
 import type * as visibility from "../visibility.js";
 
-import type {
-  ApiFromModules,
-  FilterApi,
-  FunctionReference,
-} from "convex/server";
+import type { ApiFromModules, FilterApi, FunctionReference } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
@@ -79,6 +76,7 @@ declare const fullApi: ApiFromModules<{
   polls: typeof polls;
   pools: typeof pools;
   posts: typeof posts;
+  people: typeof people;
   privacy: typeof privacy;
   quote: typeof quote;
   ranking: typeof ranking;
@@ -104,10 +102,7 @@ declare const fullApi: ApiFromModules<{
  * const myFunctionReference = api.myModule.myFunction;
  * ```
  */
-export declare const api: FilterApi<
-  typeof fullApi,
-  FunctionReference<any, "public">
->;
+export declare const api: FilterApi<typeof fullApi, FunctionReference<any, "public">>;
 
 /**
  * A utility for referencing Convex functions in your app's internal API.
@@ -117,10 +112,7 @@ export declare const api: FilterApi<
  * const myFunctionReference = internal.myModule.myFunction;
  * ```
  */
-export declare const internal: FilterApi<
-  typeof fullApi,
-  FunctionReference<any, "internal">
->;
+export declare const internal: FilterApi<typeof fullApi, FunctionReference<any, "internal">>;
 
 export declare const components: {
   auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;

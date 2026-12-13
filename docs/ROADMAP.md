@@ -67,7 +67,7 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 ### Phase 3: discovery
 
 - [x] **F4 Follow topics and languages.** Mapped from repositories' GitHub topics and language. _(Followed topics reach Following and rank higher in For you.)_
-- [ ] **F5 Suggested people.** Maintainers of what you read, and authors you engage with.
+- [x] **F5 Suggested people.** Maintainers of what you read, and authors you engage with. _(Also people who post about the repositories and topics you follow.)_
 - [x] **F34 Trending on OpenHub.** Most-discussed repositories and posts over 24 hours and 7 days.
 - [x] **F35 Search posts and people.** Full-text search beside repository search.
 - [ ] **F36 Topic and language pages.** `/t/rust`: top posts, active repositories, people. _(Pages with the newest posts, and topic chips on repositories and posts, are done; active repositories and people are next.)_

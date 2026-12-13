@@ -1,5 +1,6 @@
 "use client";
 
+import { WhoToRead } from "@/components/people/who-to-read";
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import { SearchGlyph } from "@/components/ui/nav-icons";
@@ -141,10 +142,19 @@ function NoPosts() {
 
 function FollowingEmpty() {
   return (
+    <>
+      <WhoToRead limit={5} className="border-b border-line pb-2" />
+      <FollowingEmptyNote />
+    </>
+  );
+}
+
+function FollowingEmptyNote() {
+  return (
     <div className="px-6 py-16 text-center">
       <p className="font-serif text-xl">Your Following feed is empty.</p>
       <p className="mx-auto mt-2 max-w-[42ch] text-sm text-ink-2">
-        Follow people and repositories to see their posts here, newest first.
+        Follow people, repositories and topics to see their posts here, newest first.
       </p>
       <Button asChild variant="outline" className="mt-5">
         <Link href="/explore">

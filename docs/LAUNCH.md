@@ -54,6 +54,7 @@ setting, a manual step or a hand check adds a line here.
 | Phase 3 (topics)                                                            | `npx convex run tags:backfill --prod` tags older posts with their repositories' GitHub topics and language                                                                                                        | run once, after the migrations    |
 | Phase 4 (edits, hashtags, polls, drafts, scheduling, diffs, images)         | nothing: optional fields and new `pollVotes`, `drafts`, `scheduledPosts` and `uploads` tables. Older text posts' hashtags aren't backfilled. The daily "delete unused image uploads" cron starts with the deploy. | —                                 |
 | Phase 3b.1 (topic follows)                                                  | nothing: new `tagFollows` and `tagStats` tables, an optional `feedItems.tag` and its index                                                                                                                        | —                                 |
+| Phase 3b.2 (suggested people)                                               | nothing: a new `suggestionDismissals` table                                                                                                                                                                       | —                                 |
 | Phase 3b.6 (Likes, Edit profile)                                            | nothing: a new `reactions.by_user_kind` index, built on deploy, and optional `users.likesPublic` and `showLanguages`. Everyone's likes start private.                                                             | —                                 |
 | Phase 4b (videos, poll options' code, thread parts, own GitHub tokens)      | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`, `scheduledPosts.parts[].diff` and `.poll`), and new `githubTokens` and `githubConnects` tables      | —                                 |
 
@@ -307,6 +308,12 @@ after a deploy that touches it.
       `#topic`: it reaches B's Following once, even if B also follows A.
       Unfollow: posts that came only through the topic leave Following.
       Do the same with a language from `/lang/<language>`.
+- [ ] As B (following a repository whose owner has an OpenHub account,
+      and having reacted to A's posts): the right rail shows "Who to read"
+      with that owner ("Maintains owner/repo") and A ("You react to their
+      posts"). × drops someone for good; Follow takes them off the list.
+      Someone B blocks or mutes never appears. With an empty Following
+      feed, the list shows above "Your Following feed is empty".
 - [ ] Account menu → Edit profile (`/settings/profile`): change the bio and
       website and save; the profile shows them. Turn off Top languages:
       the chips go. Unpin the pinned post from here. On a phone, your

@@ -360,6 +360,12 @@ export default defineSchema({
    * A top-level post's tags, from its first repository. Written by the posts
    * trigger; `at` is the post's time, so tag pages list newest first.
    */
+  /** People someone dismissed from "Who to read" (`people.suggested`). */
+  suggestionDismissals: defineTable({
+    userId: v.id("users"),
+    targetId: v.id("users"),
+  }).index("by_pair", ["userId", "targetId"]),
+
   /** Topics and languages people follow (`t:<topic>`, `l:<language>`): their posts join Following. */
   tagFollows: defineTable({
     userId: v.id("users"),

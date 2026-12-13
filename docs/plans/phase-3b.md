@@ -102,6 +102,27 @@ The plan as written:
 
 ### 3b.2 Suggested people (F5) — M
 
+**As built** (shipped):
+
+- `convex/people.ts`: `people.suggested({ limit })` (at most 10) and
+  `people.dismiss({ userId })`. Sources and bounds as planned: up to 50
+  followed repositories (maintainer by login; the newest 20 posts of the
+  first 10), the newest 20 posts of up to 10 followed tags, the last 200
+  reactions and 50 replies. Weights: maintains 3, replied 2, posts about a
+  repository or tag 1, reacted 1, each counted once per subject
+  (`rankCandidates`, ties to more followers); at most 100 candidates are
+  checked against follows, dismissals, blocks, mutes and suspension.
+  Each row's reason is one line (`reasonText`): "Maintains x/y", "Posts
+  about x/y", "Posts about rust", "You reply to them", "You react to their
+  posts".
+- `suggestionDismissals` uses one index, `by_pair`, for both reads.
+- UI: `components/people/who-to-read.tsx`, in the right rail on every page
+  (three people; the reason wraps to two lines there) and above the empty
+  Following feed's note (five).
+- Tests: `tests/people.test.ts`.
+
+The plan as written:
+
 - **Query:** `people.suggested({ limit })`, signed in only. Candidates,
   with a reason each:
   - **Maintains what you read:** OpenHub users whose login is the owner of

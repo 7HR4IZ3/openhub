@@ -4,6 +4,7 @@ import { SparkleIcon } from "@/components/ui/action-icons";
 import { Suspense } from "react";
 import { trendingRepos } from "@/lib/github";
 import { HiddenOn, ShownOn } from "@/components/shell/hidden-on";
+import { WhoToRead } from "@/components/people/who-to-read";
 import { FollowedTags } from "./followed-tags";
 import { StartingPoints } from "./starting-points";
 import { RepoRow } from "./repo-row";
@@ -89,6 +90,7 @@ export function RightRail() {
         <FollowedTags rail />
         <StartingPoints rail />
       </ShownOn>
+      <WhoToRead rail />
       <p className="px-1 text-[12px] leading-relaxed text-ink-3">
         Code shown on OpenHub is read from GitHub. Quoted code links back to its repository, commit and license.
       </p>
