@@ -20,6 +20,7 @@ import {
   githubBlobUrl,
   MAX_POST_SOURCES,
   MAX_SNIPPET_LINES,
+  nextSelection,
   parseLineHash,
   partParam,
   readerBlobUrl,
@@ -116,25 +117,29 @@ export function CodeViewer({
     window.history.replaceState(window.history.state, "", url);
   }, []);
 
+  // Touch has no Shift: a second tap extends instead (`nextSelection`).
+  const pointer = useRef<string>("mouse");
+  // Whether the last selection came from a tap, for the "tap another line" hint.
+  const [touch, setTouch] = useState(false);
   const onClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const line = (e.target as HTMLElement).closest<HTMLElement>("[data-line]");
     if (!line) return;
-    // Only clicks in the number gutter select; the code itself stays copyable.
+    const isTouch = pointer.current !== "mouse";
+    // With a mouse only the number gutter selects, so the code stays copyable;
+    // on a phone the whole line is the target, since a tap never copies.
     // The number gutter is a sticky ::before pinned to the scroller's left edge.
     const g = getComputedStyle(line, "::before");
     const gutterPx = parseFloat(g.width) + parseFloat(g.paddingLeft) + parseFloat(g.paddingRight);
     const left = e.currentTarget.getBoundingClientRect().left;
-    if (e.clientX - left > gutterPx) return;
-    const n = Number(line.dataset.line);
-    if (e.shiftKey && anchor.current !== null) {
-      select({ start: Math.min(anchor.current, n), end: Math.max(anchor.current, n) });
-    } else if (range && range.start === n && range.end === n) {
-      anchor.current = null;
-      select(null);
-    } else {
-      anchor.current = n;
-      select({ start: n, end: n });
-    }
+    if (!isTouch && e.clientX - left > gutterPx) return;
+    if (isTouch && window.getSelection()?.toString()) return;
+    const next = nextSelection(range, anchor.current, Number(line.dataset.line), {
+      shift: e.shiftKey,
+      touch: isTouch,
+    });
+    anchor.current = next.anchor;
+    setTouch(isTouch);
+    select(next.range);
   };
 
   const aboutSelection = discussions && range ? discussionsFor(discussions, range).length : 0;
@@ -160,6 +165,7 @@ export function CodeViewer({
             </>
           )}
           <span className="max-lg:hidden"> · Click a line number to select, shift-click to extend</span>
+          <span className="lg:hidden"> · Tap a line, then another for a range</span>
         </p>
         <div className="-mr-1.5 flex shrink-0 items-center gap-0.5">
           {discussions && discussions.posts.length > 0 && (
@@ -201,6 +207,9 @@ export function CodeViewer({
       </div>
       <div
         ref={container}
+        onPointerDown={(e) => {
+          pointer.current = e.pointerType;
+        }}
         onClick={onClick}
         className={cn("code-lines is-selectable overflow-x-auto py-2", wrap && "code-wrap")}
         style={{ "--gutter": `${gutterCh}ch` } as React.CSSProperties}
@@ -217,7 +226,15 @@ export function CodeViewer({
         />
       )}
       {range && (
-        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex justify-center px-3 pb-1 md:bottom-4 md:pb-3">
+        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex flex-col items-center px-3 pb-1 md:bottom-4 md:pb-3">
+          {touch && range.start === range.end && (
+            <p
+              aria-live="polite"
+              className="mb-1.5 rounded-full bg-ink/85 px-3 py-1 text-[12px] font-medium text-bg shadow-sm"
+            >
+              Tap another line to select a range
+            </p>
+          )}
           <div
             role="toolbar"
             aria-label="Selected lines"

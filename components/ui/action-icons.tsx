@@ -317,6 +317,18 @@ export function ForkIcon(p: IconProps) {
   );
 }
 
+/** A git branch: two commits on one line and a third branching off. */
+export function BranchIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="6.5" cy="5" r="2" />
+      <circle cx="6.5" cy="19" r="2" />
+      <circle cx="17.5" cy="7" r="2" />
+      <path d="M6.5 7v10M17.5 9c0 4-11 3-11 8" />
+    </Svg>
+  );
+}
+
 export function PinIcon(p: IconProps) {
   return (
     <Svg {...p}>

@@ -98,7 +98,8 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 - [x] **Post cards on one edge.** Text, code, attachments and actions share one left edge; no second row of reactions on a post's page.
 - [x] **One composer.** The same form for posts, replies and edits, with a single code field for repository, file and lines.
 - [x] **Write uses the code field.** For a part's code, a poll option's code and the change panel's Edit tab. Excerpts have a labelled Edit / Discard button.
-- [ ] **Reader.** Tap-to-range on phones, a branch selector (F45), comparing branches and forks, and posting from a comparison.
+- [x] **Reader.** Tap-to-range on phones, a branch and tag picker (F45), comparing branches and forks (`/repos/o/r/compare/base...head`), and posting a section of a diff.
+- [ ] **Several ranges in one excerpt.** Lines 4–7 and 15–19 of one file in one card, with the lines between them a tap away.
 - [ ] **App-like feel.** Across the platform.
 
 ### Phase 5: depth and retention
@@ -111,7 +112,7 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 - [ ] **F42 Quick file finder.** Press `t` to jump to any file.
 - [ ] **F43 Symbol outline.** Functions and types in the open file.
 - [ ] **F44 History and blame.** Who last changed these lines, quotable as a diff post.
-- [ ] **F45 Branch and tag picker.** Switch refs from the file tree.
+- [x] **F45 Branch and tag picker.** Switch refs from the reader's path bar. _(Built early, on the owner's request.)_
 - [ ] **F47 Maintainer badges.** Verified maintainers and top contributors of a repository.
 - [ ] **F48 Reading activity.** Opt-in "recently read" on your profile.
 - [ ] **F50 Watch alerts and digest.** New discussion on followed repositories, and a weekly in-app digest. No email.

@@ -31,6 +31,10 @@ import {
   parseGitHubBlobUrl,
   changeParam,
   fileParam,
+  sectionParam,
+  parseSection,
+  slicePatch,
+  type LineRange,
   optionParam,
   parseSourceParam,
   partParam,
@@ -276,7 +280,7 @@ type RawPart = {
   code: string[];
   /** Each poll option's code, or null. */
   options: (string | null)[];
-  change: { change: string; file: string | null } | null;
+  change: { change: string; file: string | null; section: string | null } | null;
 };
 
 const emptyPart = (): RawPart => ({ code: [], options: [], change: null });
@@ -291,7 +295,11 @@ function withPart(state: RawPart[], part: number, change: (p: RawPart) => RawPar
 async function loadChange(
   param: string,
   file: string,
-): Promise<{ diff: { view: DiffView; change: string; file: string } } | { error: string; chooser: boolean }> {
+  sectionValue: string | null,
+): Promise<
+  | { diff: { view: DiffView; change: string; file: string; section: LineRange | null } }
+  | { error: string; chooser: boolean }
+> {
   const change = parseChangeParam(param);
   if (!change) return { error: "That isn't a valid commit.", chooser: false };
   let loaded: Awaited<ReturnType<typeof getChange>>;
@@ -303,9 +311,19 @@ async function loadChange(
   const f = loaded.files.find((x) => x.filename === file);
   if (!f) return { error: "That file isn't part of this change.", chooser: true };
   if (f.patch === null) return { error: "GitHub doesn't show a diff for that file.", chooser: true };
-  if (parsePatch(f.patch).length > MAX_DIFF_LINES) {
+  // A section from the reader's compare view: cut here, as the server will when publishing.
+  const section = sectionValue === null ? null : parseSection(sectionValue);
+  if (sectionValue !== null && !section) return { error: "That isn't a valid section of the change.", chooser: true };
+  const cut = section ? slicePatch(f.patch, section) : null;
+  if (section && !cut) {
+    return { error: "Choose lines of the change that include an added or removed line.", chooser: true };
+  }
+  const shown = cut ?? { patch: f.patch, additions: f.additions, deletions: f.deletions };
+  if (parsePatch(shown.patch).length > MAX_DIFF_LINES) {
     return {
-      error: `That file's diff is longer than ${MAX_DIFF_LINES} lines. Choose a smaller change.`,
+      error: section
+        ? `That section is longer than ${MAX_DIFF_LINES} lines. Choose fewer lines.`
+        : `That file's diff is longer than ${MAX_DIFF_LINES} lines. Choose a smaller change, or post a section of it from the reader's compare view.`,
       chooser: true,
     };
   }
@@ -313,6 +331,7 @@ async function loadChange(
     diff: {
       change: param,
       file: f.filename,
+      section,
       view: {
         owner: loaded.repo.owner,
         repo: loaded.repo.name,
@@ -320,9 +339,8 @@ async function loadChange(
         headSha: loaded.headSha,
         ...(loaded.fork ? { fork: loaded.fork } : {}),
         path: f.filename,
-        patch: f.patch,
-        additions: f.additions,
-        deletions: f.deletions,
+        ...(section ? { section } : {}),
+        ...shown,
         license: loaded.repo.license,
       },
     },
@@ -341,7 +359,9 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     return {
       code: many(sp[partParam(i)]),
       options,
-      change: change ? { change, file: one(sp[fileParam(i)]) ?? null } : null,
+      change: change
+        ? { change, file: one(sp[fileParam(i)]) ?? null, section: one(sp[sectionParam(i)]) ?? null }
+        : null,
     };
   });
   const isEmpty = (p: RawPart) => p.code.length === 0 && p.options.length === 0 && !p.change;
@@ -359,6 +379,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       if (p.change) {
         q.set(changeParam(i), p.change.change);
         if (p.change.file) q.set(fileParam(i), p.change.file);
+        if (p.change.file && p.change.section) q.set(sectionParam(i), p.change.section);
       }
     });
     if (replyToParam) q.set("replyTo", replyToParam);
@@ -424,7 +445,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     } catch (e) {
       return <Problem back={back} title="Can't add that change" message={githubMessage(e)} />;
     }
-    redirect(edit(part, (p) => ({ ...p, change: { change: pinned, file: null } })));
+    redirect(edit(part, (p) => ({ ...p, change: { change: pinned, file: null, section: null } })));
   }
 
   if (linkParam) {
@@ -503,7 +524,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       <ChooseFile
         change={param}
         loaded={loaded}
-        hrefFor={(file) => edit(choosing, (p) => ({ ...p, change: { change: param, file } }))}
+        hrefFor={(file) => edit(choosing, (p) => ({ ...p, change: { change: param, file, section: null } }))}
       />
     );
   }
@@ -563,7 +584,9 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   const [loaded, loadedOptions, loadedChanges, replyTo, quote] = await Promise.all([
     Promise.all(parsed.map((params) => Promise.all(params.map(loadPreview)))),
     Promise.all(optionParams.map((opts) => Promise.all(opts.map((x) => (x === null ? null : loadPreview(x)))))),
-    Promise.all(state.map((p) => (p.change?.file ? loadChange(p.change.change, p.change.file) : null))),
+    Promise.all(
+      state.map((p) => (p.change?.file ? loadChange(p.change.change, p.change.file, p.change.section) : null)),
+    ),
     loadReplyTarget(replyToParam ?? undefined),
     loadQuoteTarget(quoteParam ?? undefined),
   ]);
@@ -584,7 +607,10 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     const change = loadedChanges[i];
     if (change && "error" in change) {
       // A file that can't be used goes back to the list of the change's files.
-      const chooser = edit(i, (p) => ({ ...p, change: p.change && { change: p.change.change, file: null } }));
+      const chooser = edit(i, (p) => ({
+        ...p,
+        change: p.change && { change: p.change.change, file: null, section: null },
+      }));
       return (
         <Problem
           back={change.chooser ? chooser : withOutChange(i)}

@@ -80,6 +80,32 @@ The theme follows the system setting (`prefers-color-scheme`).
   content-only skeleton while it loads. From 1024px the tree is a sticky 280px
   sidebar; below that, a **Files** button in the path bar opens it as a drawer.
   In the tree, the chevron expands a folder in place and the name opens it.
+  The path bar ends with the ref picker (`components/reader/ref-picker.tsx`):
+  a 32px outline pill with a branch icon, the branch or tag (or a short SHA)
+  in Geist Mono, `@ abc1234` from 768px, and a chevron. It opens a 320px
+  panel (the path bar's width less 8px each side on phones) with a "Find a
+  branch or tag" field, the matches (the current one checked, "default" and
+  "tag" in ink-3; arrows and Enter work, and Enter on a name that isn't
+  listed reads it anyway), and a footer row, "Compare main with another
+  branch or fork", that opens the compare view. A file that isn't on the
+  chosen ref says so ("index.ts isn't on canary") with a link to browse it.
+  Selecting lines: with a mouse, click a number and shift-click another; on
+  a phone, tap any line, then another, for a range (a dark pill above the
+  toolbar says so after the first tap); tapping the one selected line
+  clears it. The file's header says the same in brief.
+- **Compare view** (`/repos/o/r/compare/base...head`,
+  `components/reader/compare-view.tsx`): the path bar reads `repo /
+compare`; below it the two ends as suggesting fields (base … head, with
+  `fork-owner:branch` for a fork; stacked on phones) and Compare; then a
+  line of `base @ sha…head @ sha · 3 files · +5 −3`, and each file as a diff
+  card, with a speech-bubble button in its header to post about the whole
+  file (hidden when its diff is over 300 lines). Files GitHub shows no diff
+  for are a dimmed row. Rows select like the reader's lines (the numbers
+  with a mouse, the whole row by touch) in `mark` with the accent edge, and
+  the floating toolbar shows the file, the section's `+n −m`, Discuss (or
+  why not: "Include an added or removed line", "300 lines at most"),
+  GitHub and ×. A post made from a section shows only those rows, with
+  their real numbers, and "part of the change" in its card's details.
   The open file or folder is highlighted and scrolled into view, and a small
   dot shows a link that is still loading. The path bar is the sticky header.
   It shows the ref and short commit on the right. On phones it starts with an

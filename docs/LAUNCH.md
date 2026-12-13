@@ -387,6 +387,23 @@ after a deploy that touches it.
       composer's; Escape cancels, ⌘/Ctrl+Enter saves.
 - [ ] "Open in Write" from the composer carries the text and code over.
 
+### Reader: refs, ranges and comparisons
+
+- [ ] On a phone, tap a line in the reader, then another: the range is
+      selected and the address shows `#L4-L7`. Tapping the one selected
+      line clears it. With a mouse, shift-click still extends.
+- [ ] The path bar's branch pill lists branches and tags; choosing one
+      reads the same file there. A file missing on that branch says so,
+      with a link to browse the branch. Typing an unlisted commit and Enter
+      reads it.
+- [ ] "Compare main with another branch or fork": choose a branch, then a
+      fork's `owner:branch`. Each file's diff shows; select rows (tap, tap
+      on a phone) and Discuss: Write shows only those rows with their real
+      line numbers. Publish: the post shows the same rows and "part of the
+      change". A selection with only unchanged lines can't be posted.
+- [ ] A file whose whole diff is over 300 lines can't be posted whole, but
+      a section of it can.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

@@ -11,7 +11,7 @@ import { parseGitHubRepoInput, rankRefs, type RefName } from "@/lib/source";
  */
 
 type RepoHit = { owner: string; name: string; description: string | null; stars: number };
-type Refs = { defaultBranch: string; refs: RefName[] };
+export type Refs = { defaultBranch: string; refs: RefName[] };
 
 const repoCache = new Map<string, Promise<RepoHit[]>>();
 const refsCache = new Map<string, Promise<Refs | null>>();
@@ -31,7 +31,8 @@ function searchRepos(q: string): Promise<RepoHit[]> {
   return hit;
 }
 
-function loadRefs(owner: string, repo: string): Promise<Refs | null> {
+/** A public repository's default branch, branches and tags, kept for the tab. */
+export function loadRefs(owner: string, repo: string): Promise<Refs | null> {
   const key = `${owner}/${repo}`.toLowerCase();
   let hit = refsCache.get(key);
   if (!hit) {

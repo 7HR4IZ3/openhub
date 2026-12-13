@@ -32,7 +32,7 @@ small, pinned code excerpts that posts quote.
 | `app/(reader)/repos/...`         | The code reader (wide shell, no right rail). The repository layout keeps the header and file tree; the page renders the path bar and content                                                                                                                                                                                                                                                            |
 | `app/api/repos/.../contents`     | Folder listings for the file tree (public repositories only)                                                                                                                                                                                                                                                                                                                                            |
 | `app/api/repos/.../files`        | Every file path at a commit, for Write's file picker (`getFileList`: the git trees API, recursive, at most 20,000)                                                                                                                                                                                                                                                                                      |
-| `app/api/repos/.../refs`         | Branches and tags of a public repository, for Compare suggestions                                                                                                                                                                                                                                                                                                                                       |
+| `app/api/repos/.../refs`         | Branches and tags of a public repository, for Compare suggestions and the reader's ref picker                                                                                                                                                                                                                                                                                                           |
 | `app/api/repos/.../file`         | One file's text at a commit (`?path&ref`), for the composer's code field: private repositories refused, first 3,000 lines                                                                                                                                                                                                                                                                               |
 | `app/api/repo-search`            | Public repositories matching a typed name, for Compare and the file picker                                                                                                                                                                                                                                                                                                                              |
 | `app/auth/*`                     | Convex Auth route handlers (sign-in proxy, refresh, sign-out)                                                                                                                                                                                                                                                                                                                                           |
@@ -361,6 +361,19 @@ Indent, outdent and Enter are pure edits in `lib/code-edit.ts`, applied
 through `execCommand("insertText")` so Undo takes them back.
 `PollFields` takes the field as a render prop, so the post card's
 bundle (which shows polls) doesn't carry it.
+
+The reader's compare view is a mode of the reader page
+(`/repos/<o>/<r>/compare/<base>...<head>`, `compareUrl` / `parseCompareSpec`):
+the server resolves both ends with `getChange` (public repositories only,
+the fork's included) and sends the files' patches to `CompareFiles`. A
+selection of rows (`patchRows`: every diff line but the hunk headers) opens
+Write with `change`, `file` and `section=4-8`. Write's page cuts the
+preview with `slicePatch`, and when publishing `fetchDiff` fetches the full
+patch again at the pinned SHAs and cuts it the same way, so the browser
+never supplies diff text. The post stores the cut patch, its own `+n −m`
+and `section`; the 300-line limit applies to the section, so a part of a
+longer change can be posted. Selection rules for the reader and the
+compare view are one pure function, `nextSelection`.
 
 Suggestions in Write's Compare form and the file picker
 (`components/posts/github-suggest.ts`) come from two routes:

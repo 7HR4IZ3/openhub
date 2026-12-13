@@ -23,6 +23,7 @@ import {
   repoKey,
   repoTagsFrom,
   sliceLines,
+  slicePatch,
 } from "../lib/source";
 
 /**
@@ -166,6 +167,17 @@ export function checkDiffRef(ref: DiffRef): void {
     throw new ConvexError("A change must be pinned to full commit SHAs.");
   }
   if (!isSafeRepoPath(path)) throw new ConvexError("Invalid file path.");
+  const section = ref.section ?? null;
+  if (
+    section &&
+    (!Number.isInteger(section.start) ||
+      !Number.isInteger(section.end) ||
+      section.start < 1 ||
+      section.end < section.start ||
+      section.end - section.start + 1 > MAX_DIFF_LINES)
+  ) {
+    throw new ConvexError("Invalid section of the change.");
+  }
 }
 
 export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRef): Promise<PostDiff> {
@@ -190,8 +202,20 @@ export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRe
     forkMeta ? { owner: forkMeta.owner, repo: forkMeta.repo } : null,
     user,
   );
-  if (change.patch.split("\n").length > MAX_DIFF_LINES) {
-    throw new ConvexError(`That change is too long to post: ${MAX_DIFF_LINES} lines at most.`);
+  // A section is cut from the patch fetched here, never taken from the client.
+  const section = ref.section ?? null;
+  let shown = change;
+  if (section) {
+    const cut = slicePatch(change.patch, section);
+    if (!cut) throw new ConvexError("Choose lines of the change that include an added or removed line.");
+    shown = { ...change, ...cut };
+  }
+  if (shown.patch.split("\n").length > MAX_DIFF_LINES) {
+    throw new ConvexError(
+      section
+        ? `That section is too long to post: ${MAX_DIFF_LINES} lines at most.`
+        : `That change is too long to post: ${MAX_DIFF_LINES} lines at most. Post a section of it from the reader's compare view.`,
+    );
   }
   await ctx.runMutation(internal.tags.saveRepoTags, {
     repos: [{ repoKey: repoKey(meta.owner, meta.repo), tags: repoTagsFrom(meta.topics, meta.language) }],
@@ -204,7 +228,8 @@ export async function fetchDiff(ctx: ActionCtx, userId: Id<"users">, ref: DiffRe
     headSha: headSha.toLowerCase(),
     ...(forkMeta ? { fork: { owner: forkMeta.owner, repo: forkMeta.repo } } : {}),
     path,
-    ...change,
+    ...(section ? { section: { start: section.start, end: section.end } } : {}),
+    ...shown,
     license: meta.license,
   };
 }

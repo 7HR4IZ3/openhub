@@ -123,7 +123,11 @@ describe("diff posts", () => {
     vi.unstubAllGlobals();
   });
 
-  const publish = (t: T, as: Id<"users">, diff: { repo?: string; base?: string | null; path?: string } = {}) =>
+  const publish = (
+    t: T,
+    as: Id<"users">,
+    diff: { repo?: string; base?: string | null; path?: string; section?: { start: number; end: number } } = {},
+  ) =>
     asUser(t, as).action(api.posts.publish, {
       body: "This change",
       sources: [],
@@ -135,6 +139,7 @@ describe("diff posts", () => {
         baseSha: diff.base ?? null,
         headSha: B,
         path: diff.path ?? "src/a.ts",
+        ...(diff.section ? { section: diff.section } : {}),
       },
     });
 
@@ -195,5 +200,26 @@ describe("diff posts", () => {
         diff: { owner: "acme", repo: "lib", baseSha: null, headSha: "main", path: "src/a.ts" },
       }),
     ).rejects.toThrow(/full commit SHAs/);
+  });
+
+  it("posts a section of a change, cut from the patch it fetches, even of a long change", async () => {
+    const t = setup();
+    const ana = await makeUser(t);
+    const id = await publish(t, ana, { base: A, path: "big.ts", section: { start: 10, end: 14 } });
+    const diff = (await t.query(api.posts.get, { postId: id }))!.diff!;
+    expect(diff.section).toEqual({ start: 10, end: 14 });
+    expect(diff.patch).toBe(["@@ -0,0 +10,5 @@", "+x9", "+x10", "+x11", "+x12", "+x13"].join("\n"));
+    expect(diff.additions).toBe(5);
+    expect(diff.deletions).toBe(0);
+    // Outside the patch, too long, or reversed: refused.
+    await expect(publish(t, ana, { base: A, path: "big.ts", section: { start: 399, end: 402 } })).rejects.toThrow(
+      /added or removed line/,
+    );
+    await expect(publish(t, ana, { base: A, path: "big.ts", section: { start: 1, end: 400 } })).rejects.toThrow(
+      /Invalid section/,
+    );
+    await expect(publish(t, ana, { base: A, path: "big.ts", section: { start: 5, end: 2 } })).rejects.toThrow(
+      /Invalid section/,
+    );
   });
 });

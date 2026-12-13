@@ -69,6 +69,7 @@ const vScheduledDiff = v.object({
   headSha: v.string(),
   fork: v.optional(v.union(v.object({ owner: v.string(), repo: v.string() }), v.null())),
   path: v.string(),
+  section: v.optional(v.union(v.object({ start: v.number(), end: v.number() }), v.null())),
 });
 
 export const vPostImage = v.object({
@@ -87,6 +88,8 @@ export const vPostDiff = v.object({
   /** When the head commit is in a fork: that repository. */
   fork: v.optional(v.object({ owner: v.string(), repo: v.string() })),
   path: v.string(),
+  /** Set when the post shows rows `start`–`end` of the file's diff; `patch` holds only those. */
+  section: v.optional(v.object({ start: v.number(), end: v.number() })),
   patch: v.string(),
   additions: v.number(),
   deletions: v.number(),

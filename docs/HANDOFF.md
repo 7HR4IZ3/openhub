@@ -62,9 +62,10 @@ each working session.
   left edge (done); one composer for posts, replies and edits with a
   single code field (done: `PostComposer`, `CodeField`); the same field
   on Write, with a labelled Edit / Discard button on excerpts that opens a real code
-  editor (numbers, colour, indentation) (done). Next: the reader (mobile
-  range selection, branch selector, comparing branches and forks, posting
-  from a comparison); an app-like feel; then more performance work, F36
+  editor (numbers, colour, indentation) (done); the reader: tap-to-range
+  on phones, a branch and tag picker, a compare view, and posting a section
+  of a diff (done). Next: several ranges of one file in one excerpt (asked
+  for during the reader work), then an app-like feel; then more performance work, F36
   and the Phase 5 plan.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand

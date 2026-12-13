@@ -44,6 +44,27 @@ export function formatLineHash(range: LineRange): string {
   return range.start === range.end ? `L${range.start}` : `L${range.start}-L${range.end}`;
 }
 
+/**
+ * The selection after a tap or click on line `n`, in the reader and the
+ * compare view. Shift extends from the anchor. On touch screens, where
+ * there's no Shift, a second tap on another line while one line is
+ * selected extends to it. Tapping the only selected line clears it;
+ * anything else starts again at `n`.
+ */
+export function nextSelection(
+  current: LineRange | null,
+  anchor: number | null,
+  n: number,
+  how: { shift: boolean; touch: boolean },
+): { range: LineRange | null; anchor: number | null } {
+  const single = !!current && current.start === current.end;
+  if (anchor !== null && (how.shift || (how.touch && single && n !== anchor))) {
+    return { range: { start: Math.min(anchor, n), end: Math.max(anchor, n) }, anchor };
+  }
+  if (single && current!.start === n) return { range: null, anchor: null };
+  return { range: { start: n, end: n }, anchor: n };
+}
+
 export function formatLineLabel(range: LineRange): string {
   return range.start === range.end ? `line ${range.start}` : `lines ${range.start}–${range.end}`;
 }
@@ -123,6 +144,23 @@ export function readerBlobUrl(
 ): string {
   const base = `/repos/${owner}/${repo}/blob/${encodeURIComponent(ref)}/${encodePath(path)}`;
   return range ? `${base}#${formatLineHash(range)}` : base;
+}
+
+/**
+ * The reader's compare view: `base...head`, the head as GitHub writes it
+ * (`branch`, `fork-owner:branch`). With no head, the form to choose one.
+ */
+export function compareUrl(owner: string, repo: string, base: string, head: string | null): string {
+  return `/repos/${owner}/${repo}/compare/${encodeURIComponent(head ? `${base}...${head}` : base)}`;
+}
+
+/** Reads `compareUrl`'s spec back: null when it isn't one. */
+export function parseCompareSpec(spec: string): { base: string; head: string | null } | null {
+  const [base, head, ...more] = spec.split("...");
+  if (more.length > 0 || !base || /\s|\.\.|:/.test(base)) return null;
+  if (head === undefined) return { base, head: null };
+  if (!head || /\s|\.\./.test(head)) return null;
+  return { base, head };
 }
 
 export function readerTreeUrl(owner: string, repo: string, ref?: string, path?: string): string {
@@ -497,6 +535,11 @@ export function fileParam(part: number): string {
   return part === 0 ? "file" : `file${part}`;
 }
 
+/** A part's section of its change: rows of the file's diff (`slicePatch`), as `3-9`. */
+export function sectionParam(part: number): string {
+  return part === 0 ? "section" : `section${part}`;
+}
+
 /**
  * The composer's query string: each part's sources in order, its poll
  * options' code and its change, and what the post replies to or quotes.
@@ -505,8 +548,8 @@ export function composeSearch(target: {
   parts: SourceParam[][];
   /** Each part's poll options' code, or null, in option order. */
   options?: (SourceParam | null)[][];
-  /** Each part's change (`formatChangeParam`) and file, or null. */
-  changes?: ({ change: string; file: string } | null)[];
+  /** Each part's change (`formatChangeParam`) and file, and the rows of its diff if only a section, or null. */
+  changes?: ({ change: string; file: string; section?: LineRange | null } | null)[];
   replyTo?: string | null;
   quote?: string | null;
   /** A diff post's change (`formatChangeParam`) and file. */
@@ -530,6 +573,7 @@ export function composeSearch(target: {
     if (!c) return;
     q.set(changeParam(part), c.change);
     q.set(fileParam(part), c.file);
+    if (c.section) q.set(sectionParam(part), formatSection(c.section));
   });
   if (target.replyTo) q.set("replyTo", target.replyTo);
   if (target.quote) q.set("quote", target.quote);
@@ -946,6 +990,83 @@ export function parseChangeParam(value: string): (ChangeLink & { fork: ForkRef |
 export type PatchLine =
   | { kind: "hunk"; text: string }
   | { kind: "add" | "del" | "same"; text: string; oldLine: number | null; newLine: number | null };
+
+/** `3-9`, or `4` for one row. */
+export function formatSection(r: LineRange): string {
+  return r.start === r.end ? String(r.start) : `${r.start}-${r.end}`;
+}
+
+export function parseSection(value: string | null | undefined): LineRange | null {
+  const m = /^(\d{1,4})(?:-(\d{1,4}))?$/.exec(value ?? "");
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = m[2] === undefined ? a : Number(m[2]);
+  if (a < 1 || b < 1) return null;
+  return { start: Math.min(a, b), end: Math.max(a, b) };
+}
+
+/**
+ * The rows a section of a diff counts: every added, removed and unchanged
+ * line, in order, without hunk headers. Row `n` here is row `n` in the
+ * reader's compare view and in `slicePatch`.
+ */
+export function patchRows(patch: string): Exclude<PatchLine, { kind: "hunk" }>[] {
+  return parsePatch(patch).filter((l): l is Exclude<PatchLine, { kind: "hunk" }> => l.kind !== "hunk");
+}
+
+/**
+ * Part of one file's patch: rows `start`–`end` (1-based, as `patchRows`),
+ * rewritten as a patch of their own with fresh hunk headers, so a post can
+ * show a section of a long change. Null when the range is outside the
+ * patch or holds no added or removed line (that is code, not a change).
+ */
+export function slicePatch(
+  patch: string,
+  range: LineRange,
+): { patch: string; additions: number; deletions: number } | null {
+  // Each row with its hunk and the old and new positions it starts at.
+  type Row = { hunk: number; kind: "add" | "del" | "same"; text: string; oldAt: number; newAt: number };
+  const rows: Row[] = [];
+  let hunk = -1;
+  let oldAt = 0;
+  let newAt = 0;
+  for (const line of patch.split("\n")) {
+    const h = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    if (h) {
+      hunk++;
+      oldAt = Number(h[1]);
+      newAt = Number(h[2]);
+    } else if (line.startsWith("\\")) {
+      continue;
+    } else if (hunk >= 0) {
+      const kind = line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "same";
+      rows.push({ hunk, kind, text: line, oldAt, newAt });
+      if (kind !== "add") oldAt++;
+      if (kind !== "del") newAt++;
+    }
+  }
+  if (range.start < 1 || range.end > rows.length || range.start > range.end) return null;
+  const picked = rows.slice(range.start - 1, range.end);
+  if (!picked.some((r) => r.kind !== "same")) return null;
+  const out: string[] = [];
+  let additions = 0;
+  let deletions = 0;
+  for (let i = 0; i < picked.length;) {
+    let j = i;
+    while (j + 1 < picked.length && picked[j + 1]!.hunk === picked[i]!.hunk) j++;
+    const group = picked.slice(i, j + 1);
+    const oldCount = group.filter((r) => r.kind !== "add").length;
+    const newCount = group.filter((r) => r.kind !== "del").length;
+    out.push(`@@ -${group[0]!.oldAt},${oldCount} +${group[0]!.newAt},${newCount} @@`);
+    for (const r of group) {
+      out.push(r.text);
+      if (r.kind === "add") additions++;
+      if (r.kind === "del") deletions++;
+    }
+    i = j + 1;
+  }
+  return { patch: out.join("\n"), additions, deletions };
+}
 
 /** Splits a unified diff patch into lines with their old and new numbers. */
 export function parsePatch(patch: string): PatchLine[] {

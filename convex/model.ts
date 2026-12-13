@@ -41,6 +41,8 @@ export const vDiffRef = v.object({
   /** A comparison whose head is in a fork. */
   fork: v.optional(v.union(v.object({ owner: v.string(), repo: v.string() }), v.null())),
   path: v.string(),
+  /** Rows of the file's diff to show (`slicePatch`), when the post is about a section of it. */
+  section: v.optional(v.union(v.object({ start: v.number(), end: v.number() }), v.null())),
 });
 export type DiffRef = Infer<typeof vDiffRef>;
 

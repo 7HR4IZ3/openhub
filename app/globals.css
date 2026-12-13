@@ -247,6 +247,20 @@
   }
 }
 
+/* Selectable diff rows, in the reader's compare view. */
+.diff-selectable td[data-num] {
+  cursor: pointer;
+}
+.diff-selectable:hover td[data-num] {
+  color: var(--ink);
+}
+tr[data-selected] {
+  background: var(--mark) !important;
+}
+tr[data-selected] td:first-child {
+  box-shadow: inset 3px 0 0 var(--mark-edge);
+}
+
 /* Write's code editor (components/posts/code-editor.tsx): a transparent
    textarea over coloured lines. Both must share every metric, so they take
    them from here. 16px on phones, where smaller text makes iOS zoom in. */

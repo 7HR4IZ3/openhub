@@ -31,6 +31,7 @@ import {
   MIN_SCHEDULE_MS,
   readerBlobUrl,
   sourceParamFrom,
+  type LineRange,
   type SourceParam,
 } from "@/lib/source";
 import { cn } from "@/lib/utils";
@@ -49,7 +50,7 @@ import { CodeField } from "./code-field";
 import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
 /** A part's change, shown from the page's preview; the server fetches it again. */
-export type PartDiff = { view: DiffView; change: string; file: string };
+export type PartDiff = { view: DiffView; change: string; file: string; section?: LineRange | null };
 
 /** What Write's address holds, for moving to a new set of code. */
 type Nav = {
@@ -138,7 +139,9 @@ export function WriteForm({
     composeSearch({
       parts: n.pinned ?? pinned,
       options: n.options ?? pinnedOptions,
-      changes: (n.diffs ?? diffs).map((d) => (d ? { change: d.change, file: d.file } : null)),
+      changes: (n.diffs ?? diffs).map((d) =>
+        d ? { change: d.change, file: d.file, section: d.section ?? null } : null,
+      ),
       replyTo: replyToId,
       quote: quoteOfId,
     });
@@ -339,6 +342,7 @@ export function WriteForm({
     headSha: d.view.headSha,
     ...(d.view.fork ? { fork: d.view.fork } : {}),
     path: d.view.path,
+    ...(d.section ? { section: d.section } : {}),
   });
   const hasImages = uploads.all.length > 0;
 
