@@ -111,12 +111,13 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 
 ### Social components
 
-- **Post cards** (`components/posts/post-card.tsx`): the avatar column, then
-  the name line, text and attachments. On phones the attachments (code,
-  diffs, images, polls, quoted posts) start under the avatar instead of
-  beside it, so code gets the full width; the name line, text and actions
-  stay beside the avatar. Not where a thread line runs down the avatar
-  column.
+- **Post cards** (`components/posts/post-card.tsx`): in feeds, the avatar
+  column, then everything else in one column: the name line, text, code,
+  diffs, images, polls, quoted posts and the action row share one left
+  edge. On a post's own page the author sits on top (44px avatar, name over
+  handle and time, "…" on the right), and the text, attachments and
+  actions below run the full width on the avatar's left edge, as on
+  Twitter.
 - **Avatars** (`components/ui/avatar.tsx`): a person without a photo gets
   their initial, in one of six hue pairs (`avatar-1`…`avatar-6`) chosen
   from their login, so the same person always has the same colour.
@@ -127,14 +128,15 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 
 - **Post actions** (`components/posts/post-card.tsx`): one row of outline
   icons: the three reactions, Reply and Repost on the left, Bookmark and
-  Share on the right. Counts
-  sit beside icons only when above zero. Each button is at least 36px and
-  grows with its count (`ACTION_BUTTON` in
-  `components/posts/reactions.tsx`), so nothing is squeezed on a phone. Share opens the
-  system share sheet on touch devices and copies the link elsewhere (the
-  icon turns into a check). On a post's own page, a line under the row
-  shows the reaction kinds used and the total (opening the list of who
-  reacted), and a pen icon with the quote count (opening the quotes).
+  Share on the right. Counts sit beside icons only when above zero. Each
+  button is 36px tall with 8px either side of its icon (`ACTION_BUTTON` in
+  `components/posts/reactions.tsx`), and the row is pulled out by 8px, so
+  the first icon starts exactly on the text's left edge and the last ends
+  on its right edge. Share opens the system share sheet on touch devices
+  and copies the link elsewhere (the icon turns into a check). On a post's
+  own page the row sits under a hairline; who reacted and the quotes open
+  from the "…" menu ("See reactions", "See quotes"), which signed-out
+  readers get too, with only those and the copy items.
 - **Post text** (`components/posts/post-body.tsx`): `@login` links to the
   profile and `#topic` to `/t/<topic>` (not in code, not `#123`; the rule
   is `findHashtags` in `lib/source.ts`). A link to a GitHub repository,

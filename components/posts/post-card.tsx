@@ -21,6 +21,7 @@ import type { ReactionCounts, ReactionKind } from "@/convex/schema";
 import {
   BookmarkIcon,
   CheckIcon,
+  HeartIcon,
   QuoteIcon,
   RepoIcon,
   ReplyIcon,
@@ -50,7 +51,7 @@ import { PollCard } from "./poll";
 import { DiffCard } from "./diff-card";
 import { PostImages } from "./post-images";
 import { canEdit, EditedMark, EditHistory, PostEditor } from "./edit-post";
-import { ACTION_BUTTON, ACTION_COUNT, ACTION_ICON, REACTIONS, ReactionButtons } from "./reactions";
+import { ACTION_BUTTON, ACTION_COUNT, ACTION_ICON, ReactionButtons } from "./reactions";
 import { QuotedPost } from "./quoted-post";
 import { AnchorExcerpt, CommentableSources } from "./line-comments";
 import { SourceCard, SourceTabs } from "./source-card";
@@ -96,6 +97,75 @@ export function PostCard({
 
   if (post.removed) return <Tombstone post={post} threaded={threaded} />;
 
+  const timeLink = (
+    <Link href={href} className="shrink-0 text-ink-3 hover:underline" title={new Date(post.createdAt).toLocaleString()}>
+      <time dateTime={new Date(post.createdAt).toISOString()} suppressHydrationWarning>
+        {timeAgo(post.createdAt)}
+      </time>
+    </Link>
+  );
+  const questionMark = post.question && (
+    <span
+      className={cn("shrink-0", post.acceptedReplyId ? "text-accent" : "text-ink-3")}
+      title={post.acceptedReplyId ? "Answered question" : "Question"}
+    >
+      {post.acceptedReplyId ? <AnsweredIcon active className="size-4" /> : <QuestionIcon className="size-4" />}
+      <span className="sr-only">{post.acceptedReplyId ? "Answered question" : "Question"}</span>
+    </span>
+  );
+  const menu = (isAuthenticated || detail) && (
+    <PostMenu post={post} detail={detail} answerFor={answerFor} onEdit={() => setEditing(true)} />
+  );
+  const body = (
+    <>
+      {post.held && (
+        <p className="mt-1 rounded-md bg-sunken px-2.5 py-1.5 text-[13px] text-ink-2">
+          Held for review. Only you can see this until a moderator approves it.
+        </p>
+      )}
+
+      {post.isReply && (variant === "feed" || detail) && (
+        <p className={cn("text-[14px] text-ink-3", detail ? "mt-3" : "mt-0.5")}>
+          Replying to{" "}
+          {post.replyToLogin ? (
+            <Link href={`/u/${post.replyToLogin}`} className="text-accent hover:underline">
+              @{post.replyToLogin}
+            </Link>
+          ) : (
+            <Link href={`/posts/${post.replyToId}`} className="hover:underline">
+              a deleted post
+            </Link>
+          )}
+        </p>
+      )}
+
+      <AnchorExcerpt post={post} />
+
+      {editing ? (
+        <PostEditor post={post} onDone={() => setEditing(false)} />
+      ) : (
+        <PostBody text={post.body} className={detail ? "mt-3 text-[20px]" : "mt-0.5"} />
+      )}
+      {detail && history && <EditHistory postId={post._id} />}
+
+      {detail ? (
+        <CommentableSources post={post} />
+      ) : post.sources.length > 1 ? (
+        <SourceTabs sources={post.sources} className="mt-3" />
+      ) : (
+        post.sources.map((source, i) => <SourceCard key={i} source={source} className="mt-3" collapseAfter={14} />)
+      )}
+
+      {post.images.length > 0 && <PostImages images={post.images} className="mt-3" />}
+
+      {post.diff && <DiffCard diff={post.diff} className="mt-3" collapseAfter={detail ? 60 : 16} />}
+
+      {post.poll && <PollCard post={post} />}
+
+      {post.quoted && <QuotedPost quoted={post.quoted} className="mt-3" />}
+    </>
+  );
+
   return (
     <article
       className={cn(
@@ -116,127 +186,86 @@ export function PostCard({
       }}
     >
       {context && <ContextLine context={context} />}
-      <div className="flex gap-3">
-        <div className="flex shrink-0 flex-col items-center">
-          {author ? (
-            <Link href={`/u/${author.login}`} className="shrink-0">
-              <Avatar src={author.avatarUrl} name={author.login} size={40} />
-            </Link>
-          ) : (
-            <Avatar src={null} name="?" size={40} />
-          )}
-          {threaded && <ThreadLine />}
-        </div>
-        <div className="min-w-0 flex-1">
-          <header className="flex items-center gap-1.5 text-[15px] leading-5">
+      {detail ? (
+        // The post a page is about: the author on top, then everything at full width on one left edge.
+        <>
+          <header className="flex items-center gap-3">
             {author ? (
-              <Link href={`/u/${author.login}`} className="truncate font-semibold hover:underline">
-                {name}
+              <Link href={`/u/${author.login}`} className="shrink-0">
+                <Avatar src={author.avatarUrl} name={author.login} size={44} />
               </Link>
             ) : (
-              <span className="font-semibold">{name}</span>
+              <Avatar src={null} name="?" size={44} />
             )}
-            {author && <span className="truncate text-ink-3">@{author.login}</span>}
-            <span className="text-ink-3" aria-hidden>
-              ·
-            </span>
-            <Link
-              href={href}
-              className="shrink-0 text-ink-3 hover:underline"
-              title={new Date(post.createdAt).toLocaleString()}
-            >
-              <time dateTime={new Date(post.createdAt).toISOString()} suppressHydrationWarning>
-                {timeAgo(post.createdAt)}
-              </time>
-            </Link>
-            {post.editedAt !== null &&
-              (detail ? (
-                <EditedMark editedAt={post.editedAt} open={history} onToggle={() => setHistory((h) => !h)} />
-              ) : (
-                <EditedMark editedAt={post.editedAt} />
-              ))}
-            {post.question && (
-              <span
-                className={cn("shrink-0", post.acceptedReplyId ? "text-accent" : "text-ink-3")}
-                title={post.acceptedReplyId ? "Answered question" : "Question"}
-              >
-                {post.acceptedReplyId ? (
-                  <AnsweredIcon active className="size-4" />
+            <div className="min-w-0 flex-1 text-[15px] leading-5">
+              <div className="flex items-center gap-1.5">
+                {author ? (
+                  <Link href={`/u/${author.login}`} className="truncate font-semibold hover:underline">
+                    {name}
+                  </Link>
                 ) : (
-                  <QuestionIcon className="size-4" />
+                  <span className="font-semibold">{name}</span>
                 )}
-                <span className="sr-only">{post.acceptedReplyId ? "Answered question" : "Question"}</span>
-              </span>
-            )}
-            {isAuthenticated && (
-              <PostMenu post={post} detail={detail} answerFor={answerFor} onEdit={() => setEditing(true)} />
-            )}
+                {questionMark}
+              </div>
+              <div className="flex items-center gap-1.5 text-ink-3">
+                {author && <span className="truncate">@{author.login}</span>}
+                {author && <span aria-hidden>·</span>}
+                {timeLink}
+                {post.editedAt !== null && (
+                  <EditedMark editedAt={post.editedAt} open={history} onToggle={() => setHistory((h) => !h)} />
+                )}
+              </div>
+            </div>
+            {menu}
           </header>
-
-          {post.held && (
-            <p className="mt-1 rounded-md bg-sunken px-2.5 py-1.5 text-[13px] text-ink-2">
-              Held for review. Only you can see this until a moderator approves it.
-            </p>
-          )}
-
-          {post.isReply && (variant === "feed" || detail) && (
-            <p className="mt-0.5 text-[14px] text-ink-3">
-              Replying to{" "}
-              {post.replyToLogin ? (
-                <Link href={`/u/${post.replyToLogin}`} className="text-accent hover:underline">
-                  @{post.replyToLogin}
+          {body}
+          <PostActions post={post} href={href} detail />
+        </>
+      ) : (
+        <div className="flex gap-3">
+          <div className="flex shrink-0 flex-col items-center">
+            {author ? (
+              <Link href={`/u/${author.login}`} className="shrink-0">
+                <Avatar src={author.avatarUrl} name={author.login} size={40} />
+              </Link>
+            ) : (
+              <Avatar src={null} name="?" size={40} />
+            )}
+            {threaded && <ThreadLine />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <header className="flex items-center gap-1.5 text-[15px] leading-5">
+              {author ? (
+                <Link href={`/u/${author.login}`} className="truncate font-semibold hover:underline">
+                  {name}
                 </Link>
               ) : (
-                <Link href={`/posts/${post.replyToId}`} className="hover:underline">
-                  a deleted post
-                </Link>
+                <span className="font-semibold">{name}</span>
               )}
-            </p>
-          )}
-
-          <AnchorExcerpt post={post} />
-
-          {editing ? (
-            <PostEditor post={post} onDone={() => setEditing(false)} />
-          ) : (
-            <PostBody text={post.body} className={cn("mt-1", detail && "text-[20px]")} />
-          )}
-          {detail && history && <EditHistory postId={post._id} />}
-
-          {/* On phones attachments use the avatar column's width too, except where a thread line runs down it. */}
-          <div className={cn(!threaded && "max-sm:-ml-[52px]")}>
-            {detail ? (
-              <CommentableSources post={post} />
-            ) : post.sources.length > 1 ? (
-              <SourceTabs sources={post.sources} className="mt-3" />
-            ) : (
-              post.sources.map((source, i) => (
-                <SourceCard key={i} source={source} className="mt-3" collapseAfter={detail ? 40 : 14} />
-              ))
+              {author && <span className="truncate text-ink-3">@{author.login}</span>}
+              <span className="text-ink-3" aria-hidden>
+                ·
+              </span>
+              {timeLink}
+              {post.editedAt !== null && <EditedMark editedAt={post.editedAt} />}
+              {questionMark}
+              {menu}
+            </header>
+            {body}
+            {variant === "feed" && !post.isReply && post.threadCount > 0 && (
+              <Link
+                href={href}
+                className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-medium text-accent hover:underline"
+              >
+                <ThreadIcon className="size-4" />
+                Show this thread
+              </Link>
             )}
-
-            {post.images.length > 0 && <PostImages images={post.images} className="mt-3" />}
-
-            {post.diff && <DiffCard diff={post.diff} className="mt-3" collapseAfter={detail ? 60 : 16} />}
-
-            {post.poll && <PollCard post={post} />}
-
-            {post.quoted && <QuotedPost quoted={post.quoted} className="mt-3" />}
+            <PostActions post={post} href={href} detail={false} />
           </div>
-
-          {variant === "feed" && !post.isReply && post.threadCount > 0 && (
-            <Link
-              href={href}
-              className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-medium text-accent hover:underline"
-            >
-              <ThreadIcon className="size-4" />
-              Show this thread
-            </Link>
-          )}
-
-          <PostActions post={post} href={href} detail={detail} />
         </div>
-      </div>
+      )}
     </article>
   );
 }
@@ -256,8 +285,6 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
   const [copied, setCopied] = useState(false);
   const reaction = optimistic ? optimistic.reaction : post.viewerReaction;
   const counts = optimistic?.counts ?? post.reactionCounts;
-  // Every kind counts, including reactions no longer offered.
-  const total = Object.values(counts).reduce((n, c) => n + c, 0);
   const bookmarked = saved ?? post.viewerBookmarked;
 
   function requireSignIn() {
@@ -297,9 +324,10 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
   const btn = ACTION_BUTTON;
 
   return (
-    <div className="mt-1.5 -ml-1.5">
-      {/* One line: reactions and the conversation actions on the left, saving and sharing on the right. */}
-      <div className="-mr-1.5 flex items-center justify-between gap-1 text-ink-3">
+    <div className={detail ? "mt-3 -mb-2 border-t border-line pt-1" : "mt-1.5"}>
+      {/* One line: reactions and the conversation actions on the left, saving and sharing on the right.
+          Buttons pad their icons by 8px; the row's -8px margins put the first and last icons on the text's edges. */}
+      <div className="-mx-2 flex items-center justify-between gap-1 text-ink-3">
         <div className="flex min-w-0 items-center sm:gap-1">
           <ReactionButtons reaction={reaction} counts={counts} onReact={(k) => void choose(k)} />
           <Link
@@ -346,35 +374,8 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
           </button>
         </div>
       </div>
-      {detail && (total > 0 || post.quoteCount > 0) && (
-        <div className="mt-1 ml-1.5 flex items-center gap-4 text-[13px] text-ink-3">
-          {total > 0 && (
-            <Link
-              href={`${href}/reactions`}
-              className="inline-flex items-center gap-1 rounded hover:text-ink"
-              aria-label={`See who reacted (${total})`}
-            >
-              {REACTIONS.filter((r) => counts[r.kind] > 0).map((r) => (
-                <r.Icon key={r.kind} className={cn("size-4", r.on)} />
-              ))}
-              <span className="ml-0.5 tabular-nums">{formatCount(total)}</span>
-            </Link>
-          )}
-          {post.quoteCount > 0 && (
-            <Link
-              href={`${href}/quotes`}
-              className="inline-flex items-center gap-1 rounded hover:text-ink"
-              aria-label={`See quotes (${post.quoteCount})`}
-              title="Quotes"
-            >
-              <QuoteIcon className="size-4" />
-              <span className="tabular-nums">{formatCount(post.quoteCount)}</span>
-            </Link>
-          )}
-        </div>
-      )}
       {error && (
-        <p role="alert" className="mt-1 ml-1.5 text-[12px] text-danger">
+        <p role="alert" className="mt-1 text-[12px] text-danger">
           {error}
         </p>
       )}
@@ -562,6 +563,7 @@ function PostMenu({
   const createFolder = useMutation(api.bookmarks.createFolder);
   const moveBookmark = useMutation(api.bookmarks.move);
   const pin = useMutation(api.users.pin);
+  const { isAuthenticated } = useConvexAuth();
   // Keeps the menu from taking focus back from the report dialog as it closes.
   const toDialog = useRef(false);
   const collections = useAddToCollection({ kind: "post", id: post._id }, () => {
@@ -601,10 +603,20 @@ function PostMenu({
                 <AnsweredIcon className="size-[15px]" /> {answerFor.accepted ? "Undo accept" : "Accept answer"}
               </Menu.Item>
             )}
-            <SaveToLibrary post={post} />
+            {detail && reactionTotal(post) > 0 && (
+              <Menu.Item onSelect={() => router.push(`/posts/${post._id}/reactions`)} className={MENU_ITEM}>
+                <HeartIcon className="size-[15px]" /> See reactions ({formatCount(reactionTotal(post))})
+              </Menu.Item>
+            )}
+            {detail && post.quoteCount > 0 && (
+              <Menu.Item onSelect={() => router.push(`/posts/${post._id}/quotes`)} className={MENU_ITEM}>
+                <QuoteIcon className="size-[15px]" /> See quotes ({formatCount(post.quoteCount)})
+              </Menu.Item>
+            )}
+            {isAuthenticated && <SaveToLibrary post={post} />}
             <CopyAsImage post={post} />
             <CopyEmbedCode post={post} />
-            {collectable && collections.submenu}
+            {isAuthenticated && collectable && collections.submenu}
             {post.viewerBookmarked && (
               <Menu.Sub>
                 <Menu.SubTrigger className={MENU_ITEM}>
@@ -649,6 +661,7 @@ function PostMenu({
                 <TrashIcon /> Delete post
               </Menu.Item>
             ) : (
+              isAuthenticated &&
               author && (
                 <>
                   <Menu.Item onSelect={() => void muteUser({ userId: author._id, muted: true })} className={MENU_ITEM}>
@@ -711,6 +724,11 @@ function PostMenu({
       )}
     </>
   );
+}
+
+/** Every reaction on a post, including kinds no longer offered. */
+function reactionTotal(post: PostView): number {
+  return Object.values(post.reactionCounts).reduce((n, c) => n + c, 0);
 }
 
 export function blockQuestion(login: string) {

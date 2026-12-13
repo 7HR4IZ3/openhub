@@ -38,8 +38,7 @@ const RETIRED: Reaction[] = [
  * Every button in a post's action rows: at least 36px, and wider with a
  * count. The rows have room, so nothing is squeezed.
  */
-export const ACTION_BUTTON =
-  "group flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-1.5 transition-colors";
+export const ACTION_BUTTON = "group flex h-9 items-center justify-center gap-1 rounded-full px-2 transition-colors";
 export const ACTION_ICON = "size-[18px] shrink-0 transition-transform group-active:scale-90";
 /** The count beside an action icon. */
 export const ACTION_COUNT = "text-[13px] whitespace-nowrap tabular-nums";
