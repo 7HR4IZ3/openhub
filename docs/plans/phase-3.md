@@ -80,7 +80,7 @@ post or a reply (refused), and a pinned post that is later removed (hidden).
 tabs. The website shows without `https://`. On phones, GitHub and Sign out
 on your own profile are icons only.
 
-### 3.3 Discussion markers in the reader (F41) — M
+### 3.3 Discussion markers in the reader (F41) — M (built, checks pending)
 
 - **Table:** `codeRefs { repoKey, path, commitSha, startLine, endLine,
   postId }` with indexes `by_file` `["repoKey", "path"]` and `by_post`.
@@ -155,3 +155,50 @@ follow the visibility rules.
 Each slice ships with its docs updated, all checks run, a commit, and a push
 to the working branch and `main`. `docs/LAUNCH.md` lists the migrations,
 crons and hand checks for each.
+
+## Status and handoff (2026-12-13)
+
+Done and pushed to `main`:
+
+- 3.1 Search (`62c0a81`).
+- 3.2 Richer profiles (`943856a`).
+- 3.3 Discussion markers, first pass (`aa4eff0`).
+  - Built: `convex/codeRefs.ts` (`addCodeRefs`, `deleteCodeRefs`, `forFile`),
+    the `codeRefs` table, posts-trigger hooks, migration `codeRefsBackfill`
+    in `runAll`, and `tests/code-refs.test.ts`.
+  - UI: `components/reader/discussions-panel.tsx` and the changes in
+    `code-viewer.tsx`. Marked lines reuse the `data-commented` style, an
+    accent line number with a thin rule, instead of a dot. The file bar has
+    a count button. The selection toolbar has a count for the selected
+    lines, which opens the panel filtered to them. Raw and Wrap are icon
+    buttons.
+
+Still to do for 3.3:
+
+- Run the production build.
+- Check the reader and panel visually at 390, 768 and 1440px, in light and
+  dark. Use the harness: a `zz-preview` page, removed afterwards.
+- Docs: ROADMAP F41, ARCHITECTURE (codeRefs), DESIGN (reader markers and
+  panel), and an "As built" note above.
+
+Next: 3.4 Trending, 3.5 Topics, then the UI pass, as specified above.
+
+The UI pass follows the owner's request: "a sleek feel, using texts only
+when absolutely necessary, else predominantly buttons and icons, or icons
+with texts". Use outline icons only. Active state is colour plus a heavier
+stroke (`components/ui/action-icons.tsx`). Keep the post action row as it
+is.
+
+Notes for the next session:
+
+- `convex/_generated/api.d.ts` is edited by hand when a module is added,
+  because there is no Convex deployment here. Add an import line and an
+  `api` entry the way existing modules do. So far: bookmarks, snippets,
+  collections, search, codeRefs.
+- Build with
+  `NEXT_PUBLIC_CONVEX_URL=https://ci-placeholder.convex.cloud npm run build`.
+- Format with `npx prettier --print-width 120`.
+- Mock posts (`PostView`) now need `pinned`.
+- Commit with a focused message. Push to the working branch and to `main`.
+- Don't open PRs or run production migrations. The owner runs those (see
+  `docs/LAUNCH.md`).
