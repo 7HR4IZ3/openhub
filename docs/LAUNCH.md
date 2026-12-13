@@ -59,12 +59,16 @@ setting, a manual step or a hand check adds a line here.
 | Phase 3b.5 (readable picks)                                                 | nothing; to fill "Good first reads" before the daily cron, `npx convex run picks:refresh --prod`                                                                                                                  | —                                 |
 | Phase 3b.6 (Likes, Edit profile)                                            | nothing: a new `reactions.by_user_kind` index, built on deploy, and optional `users.likesPublic` and `showLanguages`. Everyone's likes start private.                                                             | —                                 |
 | Phase 4b (videos, poll options' code, thread parts, own GitHub tokens)      | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`, `scheduledPosts.parts[].diff` and `.poll`), and new `githubTokens` and `githubConnects` tables      | —                                 |
+| F36 (topic and language lists)                                              | nothing: a new `tagRanks` table, filled by the hourly cron or `npx convex run tags:refreshRanks --prod`                                                                                                           | —                                 |
 
 ### Scheduled jobs (Convex dashboard → Crons)
 
 - `prune old feed items`, daily at 04:17 UTC.
 - `trending`, every 30 minutes (Phase 3). To fill it straight after the
   deploy instead of waiting: `npx convex run trending:refresh --prod`.
+- `topic and language lists`, hourly (F36). To fill the Top, Repositories
+  and People tabs straight after the deploy:
+  `npx convex run tags:refreshRanks --prod`.
 
 ## Hand checks
 
@@ -137,6 +141,11 @@ after a deploy that touches it.
 - [ ] Topic and language pages (`/t/<topic>`, `/lang/<language>`) list
       posts about matching repositories; topic chips on a repository and on
       a post link there.
+- [ ] After `tags:refreshRanks` (or within the hour), a busy topic's Top
+      tab shows its best posts of 30 days, Repositories the most discussed
+      ones with post counts, and People who posted most with Follow. A
+      blocked person and a muted repository are missing for you but not
+      for others; a held post drops out of Top at once.
 - [ ] Quote code from a repository with GitHub topics: the new post's page
       shows its language and topic chips at once. A reply with code has
       none.
@@ -417,7 +426,7 @@ after a deploy that touches it.
       menu at once (a brief load the very first time on a slow phone).
       Escape closes it; it opens again. Edit post appears within the edit
       window on the first open.
-- [ ] A post with *italic* text shows true Newsreader italics.
+- [ ] A post with _italic_ text shows true Newsreader italics.
 
 ### App feel
 

@@ -2,15 +2,18 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
-import { internalAction, internalQuery, query } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalAction, internalQuery, query, type QueryCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./functions";
 import { requireUser, requireWriter } from "./guards";
 import { enforceLimit } from "./limits";
 import { fetchRepoMeta } from "./github";
 import { postSources, vPostView } from "./model";
 import { addPostTags, deletePostTags } from "./tagWrite";
-import { canSee, toVisibleViews } from "./visibility";
+import { canSee, toVisibleViews, ViewerRules } from "./visibility";
+import { TAG_DAYS, TAG_PEOPLE, TAG_REPOS, TAG_TOP_POSTS, tagRanks, type TagCandidate } from "./ranking";
+import { personEntries, vPersonEntry } from "./repos";
+import { candidate } from "./trending";
 import { MAX_POST_TAGS, MAX_TAG_FOLLOWS, parseTag, repoKey, repoTagsFrom } from "../lib/source";
 
 /**
@@ -250,5 +253,214 @@ export const backfill = internalAction({
       tagged++;
     }
     return { repos: tagged };
+  },
+});
+
+// ------------------------------------------------------- top, repositories, people (F36)
+
+/** At most this many recent top-level posts are scanned for the tag lists. */
+const RANK_SCAN = 6000;
+/** Posts per scan page: small, because a post can carry 24,000 characters of code. */
+const RANK_PAGE = 200;
+/** Tags written per mutation. */
+const RANK_WRITE = 25;
+/** How many of each list a tag page shows. */
+const SHOW = { post: TAG_TOP_POSTS, repo: TAG_REPOS, person: TAG_PEOPLE };
+
+const vRankCandidate = v.object({
+  id: v.id("posts"),
+  authorId: v.id("users"),
+  createdAt: v.number(),
+  reactions: v.number(),
+  replies: v.number(),
+  reposts: v.number(),
+  quotes: v.number(),
+  bookmarks: v.number(),
+  repo: v.union(v.object({ key: v.string(), owner: v.string(), repo: v.string() }), v.null()),
+  tags: v.array(v.string()),
+});
+
+/** One page of recent tagged top-level posts, without removed or held posts or suspended authors. */
+export const rankScan = internalQuery({
+  args: { since: v.number(), paginationOpts: paginationOptsValidator },
+  returns: v.object({ items: v.array(vRankCandidate), continueCursor: v.string(), isDone: v.boolean() }),
+  handler: async (ctx, { since, paginationOpts }) => {
+    const res = await ctx.db
+      .query("posts")
+      .withIndex("by_top_level", (q) => q.eq("isReply", false).gte("_creationTime", since))
+      .order("desc")
+      .paginate(paginationOpts);
+    const suspended = new Map<Id<"users">, boolean>();
+    const items: TagCandidate<Id<"posts">, Id<"users">>[] = [];
+    for (const post of res.page) {
+      if (post.removedAt || post.heldAt) continue;
+      const rows = await ctx.db
+        .query("postTags")
+        .withIndex("by_post", (q) => q.eq("postId", post._id))
+        .take(MAX_POST_TAGS * 2);
+      if (rows.length === 0) continue;
+      if (!suspended.has(post.authorId)) {
+        const author = await ctx.db.get(post.authorId);
+        suspended.set(post.authorId, author === null || !!author.suspendedAt);
+      }
+      if (suspended.get(post.authorId)) continue;
+      items.push({ ...candidate(post), authorId: post.authorId, tags: rows.map((r) => r.tag) });
+    }
+    return { items, continueCursor: res.continueCursor, isDone: res.isDone };
+  },
+});
+
+/** The cron: ranks the last 30 days for the busiest tags and stores the lists. */
+export const refreshRanks = internalAction({
+  args: {},
+  returns: v.object({ tags: v.number() }),
+  handler: async (ctx) => {
+    const now = Date.now();
+    const items: TagCandidate<Id<"posts">, Id<"users">>[] = [];
+    let cursor: string | null = null;
+    for (let scanned = 0; scanned < RANK_SCAN; scanned += RANK_PAGE) {
+      const res: { items: TagCandidate<Id<"posts">, Id<"users">>[]; continueCursor: string; isDone: boolean } =
+        await ctx.runQuery(internal.tags.rankScan, {
+          since: now - TAG_DAYS * 86_400_000,
+          paginationOpts: { numItems: RANK_PAGE, cursor },
+        });
+      items.push(...res.items);
+      if (res.isDone) break;
+      cursor = res.continueCursor;
+    }
+    const ranks = tagRanks(items, now);
+    for (let i = 0; i < ranks.length; i += RANK_WRITE) {
+      await ctx.runMutation(internal.tags.writeRanks, {
+        at: now,
+        tags: ranks.slice(i, i + RANK_WRITE).map((r) => ({
+          tag: r.tag,
+          posts: r.posts.map((p) => ({ postId: p.id, score: p.score })),
+          repos: r.repos,
+          people: r.people,
+        })),
+      });
+    }
+    // Tags that dropped out of the window, or out of the busiest, lose their lists.
+    while ((await ctx.runMutation(internal.tags.pruneRanks, { before: now })) > 0);
+    return { tags: ranks.length };
+  },
+});
+
+/** Replaces some tags' lists. */
+export const writeRanks = internalMutation({
+  args: {
+    at: v.number(),
+    tags: v.array(
+      v.object({
+        tag: v.string(),
+        posts: v.array(v.object({ postId: v.id("posts"), score: v.number() })),
+        repos: v.array(
+          v.object({ key: v.string(), owner: v.string(), repo: v.string(), posts: v.number(), score: v.number() }),
+        ),
+        people: v.array(v.object({ userId: v.id("users"), posts: v.number(), score: v.number() })),
+      }),
+    ),
+  },
+  returns: v.null(),
+  handler: async (ctx, { at, tags }) => {
+    for (const t of tags) {
+      const old = await ctx.db
+        .query("tagRanks")
+        .withIndex("by_tag_kind_rank", (q) => q.eq("tag", t.tag))
+        .take(TAG_TOP_POSTS + TAG_REPOS + TAG_PEOPLE + 10);
+      for (const row of old) await ctx.db.delete(row._id);
+      const base = { tag: t.tag, at };
+      for (const [rank, p] of t.posts.entries()) {
+        await ctx.db.insert("tagRanks", { ...base, kind: "post", rank, score: p.score, postId: p.postId });
+      }
+      for (const [rank, r] of t.repos.entries()) {
+        await ctx.db.insert("tagRanks", {
+          ...base,
+          kind: "repo",
+          rank,
+          score: r.score,
+          repoKey: r.key,
+          owner: r.owner,
+          repo: r.repo,
+          posts: r.posts,
+        });
+      }
+      for (const [rank, p] of t.people.entries()) {
+        await ctx.db.insert("tagRanks", {
+          ...base,
+          kind: "person",
+          rank,
+          score: p.score,
+          userId: p.userId,
+          posts: p.posts,
+        });
+      }
+    }
+    return null;
+  },
+});
+
+/** Deletes up to 2,000 rows from refreshes before `before`; returns how many. */
+export const pruneRanks = internalMutation({
+  args: { before: v.number() },
+  returns: v.number(),
+  handler: async (ctx, { before }) => {
+    const rows = await ctx.db
+      .query("tagRanks")
+      .withIndex("by_at", (q) => q.lt("at", before))
+      .take(2000);
+    for (const row of rows) await ctx.db.delete(row._id);
+    return rows.length;
+  },
+});
+
+async function rankRows(ctx: QueryCtx, tag: string, kind: Doc<"tagRanks">["kind"]) {
+  return await ctx.db
+    .query("tagRanks")
+    .withIndex("by_tag_kind_rank", (q) => q.eq("tag", tag).eq("kind", kind))
+    .take(SHOW[kind]);
+}
+
+/** A tag's top posts of the last 30 days, after the viewer's blocks and mutes. Refreshed hourly. */
+export const top = query({
+  args: { tag: v.string() },
+  returns: v.array(vPostView),
+  handler: async (ctx, { tag }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const docs: Doc<"posts">[] = [];
+    for (const row of await rankRows(ctx, tag, "post")) {
+      const post = row.postId ? await ctx.db.get(row.postId) : null;
+      if (post) docs.push(post);
+    }
+    return await toVisibleViews(ctx, viewerId, docs, { tombstones: false, feed: true });
+  },
+});
+
+/** The repositories most discussed under a tag in the last 30 days, without ones the viewer muted. */
+export const repos = query({
+  args: { tag: v.string() },
+  returns: v.array(v.object({ owner: v.string(), repo: v.string(), posts: v.number() })),
+  handler: async (ctx, { tag }) => {
+    const rules = new ViewerRules(ctx, await getAuthUserId(ctx));
+    const out = [];
+    for (const row of await rankRows(ctx, tag, "repo")) {
+      if (!row.repoKey || !row.owner || !row.repo) continue;
+      if (await rules.mutedRepo(row.repoKey)) continue;
+      out.push({ owner: row.owner, repo: row.repo, posts: row.posts ?? 0 });
+    }
+    return out;
+  },
+});
+
+/** Who posted most under a tag in the last 30 days, without suspended accounts or blocks either way. */
+export const people = query({
+  args: { tag: v.string() },
+  returns: v.array(vPersonEntry),
+  handler: async (ctx, { tag }) => {
+    const rows = await rankRows(ctx, tag, "person");
+    return await personEntries(
+      ctx,
+      rows.flatMap((r) => (r.userId ? [{ userId: r.userId, posts: r.posts ?? 0 }] : [])),
+    );
   },
 });

@@ -418,6 +418,32 @@ export default defineSchema({
    * A top-level post's tags, from its first repository. Written by the posts
    * trigger; `at` is the post's time, so tag pages list newest first.
    */
+  /**
+   * A topic's or a language's top posts, active repositories and people
+   * (F36), for the busiest tags. `tags.refreshRanks` rewrites a tag's rows
+   * every hour; `at` is the refresh's start, so rows of tags that dropped
+   * out are pruned. `rank` starts at 0 for each tag and kind.
+   */
+  tagRanks: defineTable({
+    tag: v.string(),
+    kind: v.union(v.literal("post"), v.literal("repo"), v.literal("person")),
+    rank: v.number(),
+    score: v.number(),
+    at: v.number(),
+    /** On a post row. */
+    postId: v.optional(v.id("posts")),
+    /** On a repository row: its key and names as posts quote them. */
+    repoKey: v.optional(v.string()),
+    owner: v.optional(v.string()),
+    repo: v.optional(v.string()),
+    /** On a person row. */
+    userId: v.optional(v.id("users")),
+    /** Posts in the window, on repository and person rows. */
+    posts: v.optional(v.number()),
+  })
+    .index("by_tag_kind_rank", ["tag", "kind", "rank"])
+    .index("by_at", ["at"]),
+
   /** People someone dismissed from "Who to read" (`people.suggested`). */
   suggestionDismissals: defineTable({
     userId: v.id("users"),

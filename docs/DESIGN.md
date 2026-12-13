@@ -470,7 +470,11 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 - **Topics and languages** (`components/discovery/tags.tsx`): `/t/<topic>`
   and `/lang/<language>` have a back button, the name after an accent
   outline glyph (a hash for topics, `<>` for languages) and a subtitle
-  "42 posts · 30d", then the posts. Tag chips are 28px outline pills with
+  "42 posts · 30d", then tabs: Latest (the newest posts), Top (the best of
+  30 days as post cards), Repositories (a numbered list like Trending's
+  "Most discussed", with a reply glyph and the post count) and People (the
+  repository hub's person rows: avatar, name, handle, post count, Follow).
+  An empty ranked tab says the lists are ranked every hour. Tag chips are 28px outline pills with
   the glyph and the lowercased name, accent on hover. They sit under the
   repository header's stats (from GitHub's topics; one sideways-scrolling
   row on phones, wrapping from `sm` up) and under a top-level post on its

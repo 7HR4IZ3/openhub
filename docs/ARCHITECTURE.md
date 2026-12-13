@@ -461,6 +461,23 @@ swaps the stored rows of the `trending` table in one transaction.
 `trending.get` reads them back through `toVisibleViews` in feed mode, so
 the viewer's blocks and mutes apply, and drops muted repositories.
 
+**Topic and language lists** (F36, `convex/tags.ts`) work the same way,
+per tag. Hourly, the `topic and language lists` cron runs
+`tags.refreshRanks`: it pages through up to 6,000 top-level posts from the
+last 30 days (`tags.rankScan`, 200 at a time, keeping tagged posts and
+skipping removed and held posts and suspended authors), and `tagRanks` in
+`convex/ranking.ts` ranks the 300 busiest tags: the top 20 posts by
+engagement / (age in days + 2), the top 10 repositories by posts plus
+replies (`activeRepos`, shared with trending), and the top 10 people by
+posts, then engagement. `tags.writeRanks` replaces 25 tags' rows of the
+`tagRanks` table per mutation (index `by_tag_kind_rank`); rows stamped
+before the run are then deleted 2,000 at a time (`tags.pruneRanks`, index
+`by_at`), so a tag that leaves the window loses its lists. `tags.top`,
+`tags.repos` and `tags.people` read them back with the viewer's rules:
+posts through `toVisibleViews` in feed mode, muted repositories dropped,
+and people through the repository hub's `personEntries` (no suspended
+accounts, no blocks either way).
+
 **Readable picks** (`convex/picks.ts`) are the same for everyone. Daily,
 the `readable picks` cron runs `picks.refresh`: one GitHub search per
 language in `PICK_LANGUAGES` and a root-folder read for the top 10 of

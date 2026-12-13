@@ -1,16 +1,13 @@
 "use client";
 
 import { usePaginatedQuery, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
-import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
-import { FollowButton } from "@/components/people/follow-button";
 import { PeopleSkeleton } from "@/components/people/people-list";
+import { PersonRows } from "@/components/people/person-rows";
 import { PostCard } from "@/components/posts/post-card";
 import { PostList, PostSkeletons } from "@/components/posts/post-list";
 import { EyeIcon, ReplyIcon } from "@/components/ui/action-icons";
-import { Avatar } from "@/components/ui/avatar";
 import { ShowMore } from "@/components/ui/show-more";
 import { Tabs } from "@/components/ui/tabs";
 
@@ -90,7 +87,7 @@ function RepoPeople({ owner, repo }: { owner: string; repo: string }) {
           <h3 id="repo-active" className="flex items-center gap-2 px-4 pt-4 pb-1 text-[13px] font-semibold text-ink-2">
             <ReplyIcon className="size-4 text-accent" /> Posting about {repo}
           </h3>
-          <PersonRows entries={active.results} />
+          <PersonRows entries={active.results} about="this repository" />
           {active.status === "CanLoadMore" && <ShowMore onClick={() => active.loadMore(PAGE)} />}
         </section>
       )}
@@ -102,44 +99,10 @@ function RepoPeople({ owner, repo }: { owner: string; repo: string }) {
           >
             <EyeIcon className="size-4 text-accent" /> Following {repo}
           </h3>
-          <PersonRows entries={followers.results} />
+          <PersonRows entries={followers.results} about="this repository" />
           {followers.status === "CanLoadMore" && <ShowMore onClick={() => followers.loadMore(PAGE)} />}
         </section>
       )}
     </>
-  );
-}
-
-type Entry = FunctionReturnType<typeof api.repos.people>["page"][number];
-
-function PersonRows({ entries }: { entries: Entry[] }) {
-  return (
-    <ul>
-      {entries.map(({ user, posts, viewerFollows, isViewer }) => (
-        <li key={user._id} className="flex items-center gap-3 border-b border-line px-4 py-3">
-          <Link href={`/u/${user.login}`} className="flex min-w-0 flex-1 items-center gap-3">
-            <Avatar src={user.avatarUrl} name={user.login} size={40} />
-            <span className="min-w-0">
-              <span className="block truncate text-[15px] font-semibold hover:underline">
-                {user.name ?? user.login}
-              </span>
-              <span className="flex items-center gap-2 text-[14px] text-ink-3">
-                <span className="truncate">@{user.login}</span>
-                {posts !== null && (
-                  <span
-                    className="inline-flex shrink-0 items-center gap-1 text-[12px] tabular-nums"
-                    title={`${posts} ${posts === 1 ? "post" : "posts"} about this repository`}
-                  >
-                    <ReplyIcon className="size-3.5" />
-                    {posts}
-                  </span>
-                )}
-              </span>
-            </span>
-          </Link>
-          {!isViewer && <FollowButton userId={user._id} login={user.login} following={viewerFollows} />}
-        </li>
-      ))}
-    </ul>
   );
 }

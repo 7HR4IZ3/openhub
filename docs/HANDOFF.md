@@ -69,7 +69,9 @@ each working session.
   install, loading screens, tab and press feedback, iPhone details (done).
   More performance work (done: menus load when reached for, smaller and
   fewer preloaded fonts; see "Performance" in ARCHITECTURE, measured
-  without a backend). Next: F36 and the Phase 5 plan.
+  without a backend). F36 is done: topic and language pages have Top,
+  Repositories and People tabs from an hourly ranking (`tagRanks`). Next:
+  the Phase 5 plan.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

@@ -184,16 +184,16 @@ export const fileHeat = query({
   },
 });
 
-const vPersonEntry = v.object({
+export const vPersonEntry = v.object({
   user: vPublicUser,
   viewerFollows: v.boolean(),
   isViewer: v.boolean(),
-  /** Posts and replies about the repository; null for a follower. */
+  /** Posts about the repository or tag; null for a follower. */
   posts: v.union(v.number(), v.null()),
 });
 
 /** List entries for people, without suspended accounts or anyone blocked either way with the viewer. */
-async function personEntries(ctx: QueryCtx, people: { userId: Id<"users">; posts: number | null }[]) {
+export async function personEntries(ctx: QueryCtx, people: { userId: Id<"users">; posts: number | null }[]) {
   const viewerId = await getAuthUserId(ctx);
   const visible = [];
   for (const p of people) {

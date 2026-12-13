@@ -11,4 +11,6 @@ crons.daily("readable picks", { hourUTC: 5, minuteUTC: 23 }, internal.picks.refr
 
 crons.interval("trending", { minutes: 30 }, internal.trending.refresh, {});
 
+crons.interval("topic and language lists", { minutes: 60 }, internal.tags.refreshRanks, {});
+
 export default crons;

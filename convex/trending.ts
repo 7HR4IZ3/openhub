@@ -56,7 +56,7 @@ export const scan = internalQuery({
   },
 });
 
-function candidate(post: Doc<"posts">): TrendingCandidate<Id<"posts">> {
+export function candidate(post: Doc<"posts">): TrendingCandidate<Id<"posts">> {
   const counts = postCounts(post);
   const first = postSources(post)[0];
   return {
