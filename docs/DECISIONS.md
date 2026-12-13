@@ -26,14 +26,28 @@ discuss.** The old code remains in git history before this commit.
 | **Server re-fetches every quoted excerpt** | A post can't misquote code or smuggle in private source, because the client sends only coordinates. |
 | **Editorial + social visual direction** | Serif writing (Newsreader) on a warm paper background, X-like three-column layout, IDE-calm code reader. See `docs/DESIGN.md`. |
 | **`GITHUB_API_TOKEN`** instead of `GITHUB_TOKEN` | Avoids picking up unrelated `GITHUB_TOKEN` variables that CI systems and sandboxes set. |
-| **Flat comments** | Threads add complexity before there is conversation to thread. |
+| **Flat comments** | Threads add complexity before there is conversation to thread. *Superseded in v3: replies are posts.* |
 
 ### Deferred (not deleted from the vision)
 
-AI explanations, notifications, follows and a personalised feed, quote posts,
-bookmarks and lists, communities, moderation tools (reporting, blocking),
-private repositories, other providers (GitLab, Codeberg), bounties and
-sponsorships. See `docs/ROADMAP.md`.
+AI explanations, communities, private repositories, other providers (GitLab,
+Codeberg), bounties and sponsorships. Notifications, follows, feeds, quote
+posts, bookmarks and moderation are now planned for v3. See `docs/ROADMAP.md`.
+
+## v3 plan (December 2026)
+
+The roadmap grows to 52 features (F1–F52) in five phases; see
+`docs/plans/`. Decided:
+
+| Decision | Why |
+| --- | --- |
+| **Replies are posts** | A reply can be reacted to, quoted, reposted and carry code. Threads (F11) and line comments (F22) need this. Existing comments migrate. |
+| **Reactions replace likes** | One reaction per person per post, from like, TIL, bug?, clean and mind-blown. A richer signal than a single heart, and every reaction counts as engagement. Existing likes become `like` reactions. |
+| **Fan-out on write for the Following feed** | Reads stay one indexed, paginated query. Posting is rare, reading is constant. Mutes and blocks are applied when reading, so they take effect immediately. |
+| **No email** | Watch alerts and the weekly digest are in-app only. This avoids adding an email provider and the deliverability and consent work that comes with one. |
+| **Original snippets allowed (F30)** | User-authored code, clearly labelled as not from a repository, capped at 200 lines. Every other excerpt is still fetched by the server. |
+| **Convex components over hand-rolled infrastructure** | Triggers (convex-helpers), rate limiter, workpool, migrations, aggregate and sharded counter. All run inside Convex, so no new service is added. |
+| **First admin** | `ADMIN_GITHUB_LOGINS=7HR4IZ3`. |
 
 ## Open questions
 

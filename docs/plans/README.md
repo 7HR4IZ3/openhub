@@ -46,7 +46,7 @@ transaction as the write.
 
 | Trigger on | Keeps in sync |
 | --- | --- |
-| `likes` | `posts.likeCount`, a notification to the author |
+| `reactions` | `posts.reactionCounts` and `reactionTotal`, a notification to the author |
 | `posts` (insert with `replyToId`) | parent `replyCount`, root `threadReplyCount`, a notification |
 | `posts` (insert with `quoteOfId`) / `reposts` | `repostCount` / `quoteCount`, a notification |
 | `follows` | `users.followerCount` / `followingCount`, a notification |
@@ -99,7 +99,7 @@ named and stricter for accounts younger than 7 days:
 | Action | Limit (new account) |
 | --- | --- |
 | post or reply | 30/hour (10/hour) |
-| like, bookmark, repost | 300/hour |
+| react, bookmark, repost | 300/hour |
 | follow | 100/hour (30/hour) |
 | report | 20/day |
 | media upload | 40/day (10/day) |
@@ -111,13 +111,13 @@ named and stricter for accounts younger than 7 days:
 | Feed fan-out, notifications for mentions | `@convex-dev/workpool` (bounded parallelism, retries) |
 | Trending scores, snippet change checks, digests | `convex/crons.ts` |
 | Schema changes (`source` → `sources`, comments → replies) | `@convex-dev/migrations` |
-| Email digest (F50) | `@convex-dev/resend` — needs a `DECISIONS.md` entry (new service) |
 | GitHub calls from Convex | existing actions, wrapped with `@convex-dev/action-cache` where results are reusable |
 
 ### Roles
 
 `users.role`: `"user" | "moderator" | "admin"`. The first admins come from a
-Convex environment variable, `ADMIN_GITHUB_LOGINS`, applied at sign-in.
+Convex environment variable, `ADMIN_GITHUB_LOGINS`, applied at sign-in. At
+launch it is `7HR4IZ3`.
 Moderators are appointed in the admin page. All moderation actions are logged.
 
 ## Data model v3
@@ -134,6 +134,7 @@ posts: + kind: "post" | "question" | "poll"              (F24, F16)
        + quoteOfId                                         (F8)
        + sources: Source[]            // replaces `source` (F10, F12, F13)
        + attachments: Attachment[]                         (F9)
+       + reactionCounts: { like, til, bug, clean, wow }, reactionTotal   (F23)
        + replyCount, repostCount, quoteCount, bookmarkCount
        + acceptedReplyId                                   (F24)
        + editedAt, removedAt, removedReason                (F15, F51)
@@ -146,6 +147,7 @@ Source = { kind: "lines", ...vSource }                     // today
        | { kind: "suggestion", lines: vSource, proposed: string }           (F13)
        | { kind: "original", language, title, code }                        (F30)
 
+reactions      { postId, userId, kind }              by_post_user, by_user, by_post_kind  (F23, replaces likes)
 follows        { followerId, followeeId }            by_follower, by_followee, by_pair
 repoFollows    { userId, repoKey }                   by_user, by_repo, by_pair
 topicFollows   { userId, topic }                     by_user, by_topic             (F4)
@@ -167,11 +169,12 @@ repoStats      { repoKey, posts24h, posts7d, score, topics[], language } (F34, F
 repoTopics     { repoKey, topic }                    by_topic, by_repo  (join table)
 postTags       { postId, tag }                       by_tag, by_post    (F17)
 fileStats      { repoKey, path, postCount }          by_repo            (F39)
-polls / pollVotes, drafts, reactions, readEvents, repoRoles, snippetChecks  (phases 4–5)
+polls / pollVotes, drafts, readEvents, repoRoles, snippetChecks  (phases 4–5)
 ```
 
-`likes` and `comments` stay until the migration in phase 0 has moved
-comments into `posts` as replies. Then `comments` is dropped.
+`likes` and `comments` stay until the phase 0 migrations have moved likes
+into `reactions` (kind `like`) and comments into `posts` as replies. Then
+both tables are dropped.
 
 ## Phases
 
@@ -269,10 +272,9 @@ safety      replies,    line        trending,   embeds,     reader
 
 ### Phase 5 outline: depth and retention
 
-- **Feed tuning, reactions, views (F7, F23, F25).** `feedPrefs` are applied in
-  `filterVisible`. Reactions use a fixed set with counts on the post. Views
-  are counted from feed impressions (batched, once per session per post) in a
-  sharded counter, and shown to the author only.
+- **Feed tuning and views (F7, F25).** `feedPrefs` are applied in
+  `filterVisible`. Views are counted from feed impressions (batched, once per
+  session per post) in a sharded counter, and shown to the author only.
 - **Change alerts (F29).** A daily cron, run through a workpool and batched per
   repository and branch, compares each saved snippet with the branch head. It
   records unchanged, changed (with a diff), moved or deleted, and notifies.
@@ -292,22 +294,21 @@ safety      replies,    line        trending,   embeds,     reader
   reads. Suggestions (F5) use reads privately either way, and those can be
   cleared.
 - **Watch alerts and digest (F50).** In-app notifications for new discussion
-  on followed repositories, at most daily per repository. A weekly email
-  digest goes through Resend, opt-in, with one-click unsubscribe.
+  on followed repositories, at most daily per repository. A weekly cron
+  writes one "This week in repositories you follow" notification, linking
+  to a digest page. No email (decided December 2026).
 
-## Decisions to confirm
+## Decisions (confirmed December 2026)
 
-The phase plans assume the recommended answer to each of these.
-
-1. **Replies are posts** (X's model), not a separate comments table.
-   *Recommended:* a reply can be liked, quoted and reposted, and can carry
-   code (F21, F22, F11). This changes the "Flat comments" decision in
-   `DECISIONS.md`. Existing comments migrate in phase 0.
-2. **Fan-out on write** for the Following feed (above). *Recommended.*
-3. **Reactions beside likes** (F23). The like stays the main gesture, and
-   reactions are a secondary picker. The alternative is to replace likes with
-   reactions.
-4. **Email** (F50) adds Resend as a new external service. *Recommended*, opt-in only.
-5. **Original snippets** (F30) relax "code is quoted, never uploaded" for
-   clearly labelled, user-authored code. *Recommended* with a 200-line cap.
-6. **Admins** come from `ADMIN_GITHUB_LOGINS`. Who are the first moderators?
+1. **Replies are posts** (X's model). A reply can be reacted to, quoted and
+   reposted, and can carry code. Existing comments migrate in phase 0.
+2. **Fan-out on write** for the Following feed.
+3. **Reactions replace likes** (F23). Each person has at most one reaction per
+   post, from a fixed set: like, TIL, bug?, clean, mind-blown. Every reaction
+   counts as engagement. Existing likes migrate to the `like` reaction in
+   phase 0, and the picker ships in phase 1.
+4. **No email.** Watch alerts and the weekly digest are in-app only (F50).
+5. **Original snippets** (F30) are allowed as clearly labelled, user-authored
+   code, capped at 200 lines.
+6. **Admins:** `ADMIN_GITHUB_LOGINS=7HR4IZ3` on the production Convex
+   deployment. Admins appoint moderators in the admin page.

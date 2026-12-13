@@ -22,8 +22,9 @@ them. The plan for each phase, with the data model and the build order, is in
 ### Phase 0: foundations
 
 Not user-facing. Phase 0 makes the rest safe to build: posts schema v3,
-replies as posts, write triggers for counts, rate limiting, background
-fan-out, a visibility check shared by every read, and moderator roles. See
+replies as posts, likes moved into reactions, write triggers for counts, rate
+limiting, background fan-out, a visibility check shared by every read, and
+moderator roles. See
 [`plans/phase-0-1.md`](plans/phase-0-1.md).
 
 ### Phase 1: social core
@@ -34,8 +35,9 @@ fan-out, a visibility check shared by every read, and moderator roles. See
 - [ ] **F6 Mute and block.** Mute users, repositories and words. Blocking hides both ways and stops interaction.
 - [ ] **F8 Reposts and quote posts.** Repost to followers; a quote post embeds the original card with its code.
 - [ ] **F19 Bookmarks.** Private saves and a Bookmarks page.
+- [ ] **F23 Reactions.** Reactions replace likes: one reaction per person per post, from a small code-flavoured set (like, TIL, bug?, clean, mind-blown). Moved up from phase 5, because it changes the data model.
 - [ ] **F21 Threaded replies.** Replies are posts: they can be liked and carry their own code.
-- [ ] **F49 Notifications.** Likes, replies, reposts, quotes, follows and mentions, grouped, live, with unread counts.
+- [ ] **F49 Notifications.** Reactions, replies, reposts, quotes, follows and mentions, grouped, live, with unread counts.
 - [ ] **F51 Reports and moderation.** Report posts and users, a moderation queue, spam limits for new accounts.
 
 ### Phase 2: conversation and snippets
@@ -80,7 +82,6 @@ fan-out, a visibility check shared by every read, and moderator roles. See
 ### Phase 5: depth and retention
 
 - [ ] **F7 Feed tuning.** Hide someone's reposts; see less of a repository.
-- [ ] **F23 Reactions.** A small code-flavoured set (TIL, bug?, clean) beside likes.
 - [ ] **F25 View counts.** Reach for authors only.
 - [ ] **F29 "This code changed" alerts.** Saved snippets compare against the branch's latest version.
 - [ ] **F30 Original snippets.** Gist-style code that isn't from a repository, clearly labelled.
@@ -91,7 +92,7 @@ fan-out, a visibility check shared by every read, and moderator roles. See
 - [ ] **F45 Branch and tag picker.** Switch refs from the file tree.
 - [ ] **F47 Maintainer badges.** Verified maintainers and top contributors of a repository.
 - [ ] **F48 Reading activity.** Opt-in "recently read" on your profile.
-- [ ] **F50 Watch alerts and digest.** New discussion on followed repositories; a weekly email digest.
+- [ ] **F50 Watch alerts and digest.** New discussion on followed repositories, and a weekly in-app digest. No email.
 
 ## Carried over
 

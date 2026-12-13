@@ -23,8 +23,8 @@ keeps typecheck, lint, tests and the production build green. Sizes are rough:
 - ESLint: `no-restricted-imports` bans `mutation`/`internalMutation` from
   `./_generated/server` outside `convex/functions.ts`.
 - Move today's denormalised counts to triggers: `likes` maintains
-  `posts.likeCount`, and `comments` maintains `posts.commentCount` until
-  migration 0.3 finishes. Remove the hand-written increments from `social.ts`.
+  `posts.likeCount`, and `comments` maintains `posts.commentCount`, until
+  0.3 replaces both. Remove the hand-written increments from `social.ts`.
 
 **Done when:** liking or unliking (and deleting a post with likes) keeps
 `likeCount` exact in convex-test, including concurrent likes. Lint fails if
@@ -43,11 +43,12 @@ scans a user's posts to rate-limit.
 
 ### 0.3 Post model v3 and migrations — L
 
-**Why:** replies become posts (F21), and a post can hold several sources (F10).
+**Why:** replies become posts (F21), reactions replace likes (F23), and a post can hold several sources (F10).
 
 - Schema: add the optional fields from [Data model v3](README.md#data-model-v3) that phase 1 needs:
   - `isReply` (boolean), `replyToId`, `rootId`, `quoteOfId`
   - `sources` (array of `Source`, with `kind: "lines"` only for now)
+  - `reactionCounts` (`{ like, til, bug, clean, wow }`) and `reactionTotal`
   - `replyCount`, `repostCount`, `quoteCount`, `bookmarkCount`
   - `removedAt`, `removedReason`
 - Indexes:
@@ -55,23 +56,30 @@ scans a user's posts to rate-limit.
   - `by_author_kind` `["authorId", "isReply"]`
   - `by_repo_kind` `["repoKey", "isReply"]`
   - `by_reply_to` `["replyToId"]`, `by_root` `["rootId"]`, `by_quote_of` `["quoteOfId"]`
-- Mount `@convex-dev/migrations`. Write three migrations:
+- New table `reactions { postId, userId, kind }` with indexes
+  `by_post_user`, `by_user` and `by_post_kind`. A trigger maintains
+  `reactionCounts` and `reactionTotal`.
+- Mount `@convex-dev/migrations`. Write four migrations:
   1. `posts`: copy `source` → `sources: [{ kind: "lines", ...source }]`, set
      `isReply: false`, and zero the new counts.
   2. `comments` → reply posts. Each comment becomes a post with
      `isReply: true`, `replyToId = rootId = postId`, keeping
      `_creationTime` order in a `createdAt` field. Likes don't exist on
      comments, so none move.
-  3. After a verified run: make the new fields required, remove `source` and
-     `commentCount` from the schema, and delete the `comments` table and
-     `social.comments`/`addComment`/`removeComment`.
+  3. `likes` → `reactions` with kind `like`, so counts come out identical.
+     `social.toggleLike` becomes `social.react({ postId, kind | null })`,
+     and the heart keeps working through it.
+  4. After a verified run: make the new fields required, remove `source`,
+     `likeCount` and `commentCount` from the schema, and delete the `likes`
+     and `comments` tables with their functions.
 - Reads are compatible during the migration: `toPostView` reads `sources ?? [source]`.
 - **Deploy:** step 1 deploys the widened schema. Then run
   `npx convex run migrations:run '{fn: "..."}' --prod` for 1 and 2, verify
   the counts, and deploy step 3. Document this in `docs/SETUP.md`.
 
 **Done when:** migrations are idempotent in tests (safe to run twice), and
-production holds no `comments` rows and no posts without `sources`.
+production holds no `likes` or `comments` rows, and no posts without
+`sources`. Every post's `reactionTotal` equals its old `likeCount`.
 
 ### 0.4 Visibility and soft delete — M
 
@@ -93,6 +101,7 @@ replies, and a suspended author's posts hidden from every list.
   `users.suspendedAt`.
 - A new Convex env var, `ADMIN_GITHUB_LOGINS` (comma-separated), is declared
   as optional in `convex.config.ts`. `onSignIn` promotes the logins listed.
+  Set `ADMIN_GITHUB_LOGINS=7HR4IZ3` on the production deployment.
 - `requireRole(ctx, "moderator")` helper. Suspended users can sign in and
   read, but every mutation rejects them with a clear message.
 
@@ -138,7 +147,7 @@ replies, and a suspended author's posts hidden from every list.
   query with `isReply = false`. A Replies tab on the profile comes in F46.
 
 **Done when:**
-- replies can be liked;
+- replies can be reacted to;
 - a reply can quote code;
 - deleting a post that has replies leaves a tombstone;
 - reply counts stay exact;
@@ -212,7 +221,7 @@ cleanup, and block skipping.
 - **Candidates:** top-level posts from the last 72 hours (`by_top_level`,
   newest first, up to 500).
 - **Score:**
-  `(1 + likes + 2·replies + 3·reposts + 2·quotes + bookmarks) / (ageHours + 2)^1.5`,
+  `(1 + reactions + 2·replies + 3·reposts + 2·quotes + bookmarks) / (ageHours + 2)^1.5`,
   then:
   - ×1.6 if you follow the author;
   - ×1.4 if you follow the repository;
@@ -241,7 +250,19 @@ cleanup, and block skipping.
   - The post page shows "N reposts · N quotes". The quotes count links to
     `/posts/<id>/quotes`.
 
-### 1.7 Bookmarks (F19) — S
+### 1.7 Reactions picker (F23) — S
+
+- **Picker:** the heart becomes a reaction button. A tap gives or removes
+  *like*. Long-press on touch, hover on desktop, or the arrow next to it
+  opens the picker: like, TIL, bug?, clean, mind-blown. Choosing another
+  kind replaces your reaction, so each person has one per post.
+- **Count:** the button shows `reactionTotal`, with the top two kinds as
+  small icons. The post page lists who reacted, with a tab per kind.
+- **Ranking:** `reactionTotal` replaces likes in the 1.5 score.
+- **Accessibility:** the picker works by keyboard (arrow keys, Enter, Escape)
+  and each option has a text label.
+
+### 1.8 Bookmarks (F19) — S
 
 - **Tables:** `bookmarks { userId, postId, folderId: null }` with indexes
   `by_user`, `by_pair` and `by_user_folder` (folders arrive in F20).
@@ -252,12 +273,12 @@ cleanup, and block skipping.
   - A `/bookmarks` page, newest first.
   - A Bookmarks item in the side nav, and in the profile menu on phones.
 
-### 1.8 Notifications (F49) — L
+### 1.9 Notifications (F49) — L
 
 - **Tables:** `notifications { userId, kind, groupKey, postId, actorIds (latest 3), count, latestAt, readAt }`.
   - Indexes: `by_user_latest` `["userId", "latestAt"]` and `by_user_group`
     `["userId", "groupKey"]`.
-  - `kind`: `like | reply | repost | quote | follow | mention`.
+  - `kind`: `reaction | reply | repost | quote | follow | mention`.
   - `groupKey`: `${kind}:${postId}`, or `follow:${day}`.
 - **Creating them:** `notify(ctx, {...})` in `convex/notify.ts` is called
   from triggers. It skips:
@@ -267,8 +288,8 @@ cleanup, and block skipping.
 
   It upserts the group row: increment `count`, push the actor, bump
   `latestAt`, and clear `readAt`. The counter `users.unreadNotifications`
-  goes up when a group goes from read to unread. Undoing a like doesn't
-  delete the notification.
+  goes up when a group goes from read to unread. Removing a reaction doesn't
+  delete the notification, and changing its kind doesn't send another.
 - **Reading:**
   - `notifications.list` is paginated.
   - `notifications.unreadCount` reads the counter.
@@ -276,7 +297,7 @@ cleanup, and block skipping.
     unread groups, via `by_user_latest` until the first read one.
 - **UI:**
   - `/notifications`, with an *All* | *Mentions* tab. Groups read like "Ana
-    and 4 others liked your post", with the post excerpt.
+    and 4 others reacted to your post", with the post excerpt.
   - A bell in the side nav and the phone tab bar, with a live unread badge.
     The phone tab bar becomes: Home, Explore, Notifications, Profile.
   - Opening the page marks everything read.
@@ -284,7 +305,7 @@ cleanup, and block skipping.
 **Done when:** tests cover grouping, the unread counter going up and down,
 blocked actors creating nothing, and self-actions creating nothing.
 
-### 1.9 Mute and block (F6) — M
+### 1.10 Mute and block (F6) — M
 
 - **Tables:**
   - `blocks { blockerId, blockedId }` with indexes `by_blocker`,
@@ -302,7 +323,7 @@ blocked actors creating nothing, and self-actions creating nothing.
   - `/settings/privacy` lists blocked and muted items, and lets you add mute words.
   - A blocked profile says "You blocked @x" with an Unblock button.
 
-### 1.10 Reports and moderation (F51) — M
+### 1.11 Reports and moderation (F51) — M
 
 - **Tables:**
   - `reports { reporterId, target: { kind: "post" | "user", id }, reason, note, status, resolvedBy, resolvedAt }`
@@ -330,7 +351,8 @@ blocked actors creating nothing, and self-actions creating nothing.
 | Side nav | Home, Explore, Notifications (badge), Bookmarks, Profile, Write |
 | Phone tab bar | Home, Explore, Notifications (badge), Profile |
 | Profile menu (phone) | Bookmarks, Settings, Sign out |
-| Post menu | Copy link, Bookmark, Mute @x, Block @x, Report (others) or Delete (yours) |
+| Post actions | Reply, Repost/Quote, React, Bookmark, Share |
+| Post menu | Copy link, Mute @x, Block @x, Report (others) or Delete (yours) |
 
 ## Build order
 
@@ -342,14 +364,16 @@ blocked actors creating nothing, and self-actions creating nothing.
 1.1 replies ─┤
 1.2 follow people ── 1.3 follow repos ── 1.4 following feed ── 1.5 for you
 1.6 reposts/quotes (needs 1.4 for fan-out)
-1.7 bookmarks (independent)
-1.8 notifications (after 1.1, 1.2, 1.6 so every kind exists; the table can land first)
-1.9 mute/block (after 1.2, 1.4) ── 1.10 reports
+1.7 reactions picker (after 0.3)
+1.8 bookmarks (independent)
+1.9 notifications (after 1.1, 1.2, 1.6, 1.7 so every kind exists; the table can land first)
+1.10 mute/block (after 1.2, 1.4) ── 1.11 reports
 ```
 
-**Sensible first release:** 0.1–0.7, then 1.1, 1.2, 1.7, 1.8. That is
-replies, following people, bookmarks and notifications. Then 1.3–1.6 for
-feeds and reposts, and 1.9–1.10 for safety, before any public launch push.
+**Sensible first release:** 0.1–0.7, then 1.1, 1.2, 1.7, 1.8, 1.9. That is
+replies, following people, reactions, bookmarks and notifications. Then
+1.3–1.6 for feeds and reposts, and 1.10–1.11 for safety, before any public
+launch push.
 
 ## Checks for every issue
 
