@@ -41,3 +41,6 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          # The build only needs a well-formed URL; nothing connects to it.
+          NEXT_PUBLIC_CONVEX_URL: https://ci-placeholder.convex.cloud

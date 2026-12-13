@@ -56,8 +56,28 @@ CI (`.github/workflows/verify.yml`) runs the same four on every push and pull re
 
 ## Deploying
 
-1. `npx convex deploy` to the production deployment, and set its environment variables.
-2. On Vercel, set `NEXT_PUBLIC_CONVEX_URL` and `GITHUB_API_TOKEN`.
-   Optionally set the build command to `npx convex deploy --cmd 'npm run build'`
-   with a `CONVEX_DEPLOY_KEY`.
-3. Add the production origin to the Convex `SITE_URL`.
+`NEXT_PUBLIC_CONVEX_URL` must be set when `next build` runs, because Next.js
+inlines it. A build without it stops with an error that says so.
+
+`vercel.json` sets the build command to `scripts/vercel-build.sh`. With a
+`CONVEX_DEPLOY_KEY` in the environment, it runs
+`npx convex deploy --cmd 'npm run build'`, which pushes the Convex functions
+and sets `NEXT_PUBLIC_CONVEX_URL` for the build. Without a key, it runs a
+plain `npm run build` against the `NEXT_PUBLIC_CONVEX_URL` set on the project.
+
+1. Create a Convex project (`npx convex dev` while signed in) and open its
+   production deployment on the Convex dashboard. Set its environment
+   variables (`AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET`,
+   `SITE_URL`, `GITHUB_API_TOKEN`) and register a GitHub OAuth app for its site URL.
+2. On the production deployment's settings, generate a **Production deploy key**
+   with the `deployment:deploy` permission. In Vercel → Settings → Environment
+   Variables, add it as `CONVEX_DEPLOY_KEY` for **Production** only.
+3. For branch previews, generate a **Preview deploy key** on the Convex
+   project settings and add it as `CONVEX_DEPLOY_KEY` for **Preview** only.
+   Each preview then gets its own Convex backend. Set default environment
+   variables for preview deployments on the Convex dashboard so sign-in works there.
+   Alternatively, set `NEXT_PUBLIC_CONVEX_URL` for Preview to an existing
+   deployment's URL and skip the key.
+4. Add `GITHUB_API_TOKEN` to the Vercel project.
+5. Add the production origin (and preview origins, if you sign in on previews)
+   to the Convex `SITE_URL`.
