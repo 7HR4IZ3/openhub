@@ -7,18 +7,19 @@ import { useId, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useViewer } from "@/components/shell/account";
-import { AddCodeIcon, ImageIcon, PollIcon, QuestionIcon } from "@/components/ui/action-icons";
+import { AddCodeIcon, ImageIcon, PencilIcon, PollIcon, QuestionIcon } from "@/components/ui/action-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { composeSearch, MAX_POST_SOURCES } from "@/lib/source";
+import { composeSearch, MAX_POST_SOURCES, type OriginalCode } from "@/lib/source";
 import { cn } from "@/lib/utils";
-import { CodeField } from "./code-field";
 import { autoGrow, errorMessage, MAX_BODY, Remaining } from "./composer";
 import { writeDraft } from "./draft";
 import { canAddMedia, IMAGE_ACCEPT, ImageFields, imagesReady, useImageUploads } from "./image-fields";
 import { anchorLabel, type Anchor } from "./line-comments";
 import { newPollDraft, PollFields, pollDraftValid, type PollDraft } from "./poll";
 import { CARD_ACTION, SourceCard, type SourceRef } from "./source-card";
+import { OriginalCard } from "./original-card";
+import { CodeChooser, OriginalField } from "./original-field";
 
 const TOOL =
   "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent disabled:pointer-events-none disabled:opacity-40";
@@ -59,6 +60,9 @@ export function PostComposer({
   const publish = useAction(api.posts.publish);
   const [body, setBody] = useState("");
   const [sources, setSources] = useState<SourceRef[]>([]);
+  // Your own code (F30), instead of a repository's.
+  const [original, setOriginal] = useState<OriginalCode | null>(null);
+  const [editingOriginal, setEditingOriginal] = useState(false);
   const [adding, setAdding] = useState(false);
   const [poll, setPoll] = useState<PollDraft | null>(null);
   const [question, setQuestion] = useState(false);
@@ -71,7 +75,7 @@ export function PostComposer({
 
   const isReply = replyToId !== null;
   // A reply about lines already has its code.
-  const canCode = !anchor && sources.length < MAX_POST_SOURCES;
+  const canCode = !anchor && !original && sources.length < MAX_POST_SOURCES;
   const canPoll = !isReply;
   const hasContent = body.trim().length > 0;
   const canPost =
@@ -80,11 +84,14 @@ export function PostComposer({
     body.length <= MAX_BODY &&
     imagesReady(images) &&
     (!poll || pollDraftValid(poll)) &&
-    !adding;
+    !adding &&
+    !editingOriginal;
 
   function reset() {
     setBody("");
     setSources([]);
+    setOriginal(null);
+    setEditingOriginal(false);
     setPoll(null);
     setQuestion(false);
     setAdding(false);
@@ -104,8 +111,9 @@ export function PostComposer({
       let postId: Id<"posts">;
       if (anchor && replyToId) {
         postId = await reply({ postId: replyToId, body, anchor, images: media });
-      } else if (sources.length > 0) {
+      } else if (sources.length > 0 || original) {
         postId = await publish({
+          original,
           body,
           sources: sources.map(({ owner, repo, commitSha, ref, path, startLine, endLine, ranges }) => ({
             owner,
@@ -230,11 +238,59 @@ export function PostComposer({
           />
         ))}
 
+        {original &&
+          (editingOriginal ? (
+            <div className="mb-3">
+              <OriginalField
+                initial={original}
+                onAdd={(o) => {
+                  setOriginal(o);
+                  setEditingOriginal(false);
+                }}
+                onCancel={() => setEditingOriginal(false)}
+              />
+            </div>
+          ) : (
+            <OriginalCard
+              original={original}
+              className="mb-3"
+              collapseAfter={10}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setEditingOriginal(true)}
+                    aria-label="Edit your code"
+                    title="Edit"
+                    className={CARD_ACTION}
+                  >
+                    <PencilIcon className="size-[15px]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOriginal(null)}
+                    aria-label="Remove your code"
+                    title="Remove"
+                    className={CARD_ACTION}
+                  >
+                    <Cross2Icon />
+                  </button>
+                </>
+              }
+            />
+          ))}
+
         {adding && (
           <div className="mb-3">
-            <CodeField
+            <CodeChooser
+              own={sources.length === 0}
               onAdd={(source) => {
                 setSources((list) => [...list, source]);
+                setAdding(false);
+                textRef.current?.focus();
+              }}
+              onAddOriginal={(o) => {
+                setOriginal(o);
                 setAdding(false);
                 textRef.current?.focus();
               }}
@@ -319,7 +375,7 @@ export function PostComposer({
                 <QuestionIcon active={question} className="size-[19px]" />
               </button>
             )}
-            {!anchor && (
+            {!anchor && !original && (
               <button
                 type="button"
                 onClick={openInWrite}

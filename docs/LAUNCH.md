@@ -437,6 +437,19 @@ after a deploy that touches it.
       `lines … ×` chip goes back to the whole history. A private repository
       answers 404 from `/api/repos/<o>/<r>/blame`.
 
+### Phase 5: your own code
+
+- [ ] In the composer, "Add code" then "Your own": give a title, pick a
+      language, write a few lines and Add. The card reads "Not from a
+      repository" with the line count and language; the pencil edits it
+      and the cross removes it. Publishing shows the same card on the
+      post, its embed and its share image, and the post appears in no
+      repository's discussion.
+- [ ] With a repository excerpt attached, "Your own" isn't offered; with
+      your own code attached, "Add code" is hidden.
+- [ ] On Write, a thread part with your own code publishes and schedules
+      like any other part.
+
 ### Menus that load on first use
 
 - [ ] Signed in, on a feed: the first tap on a post's "…", the repost

@@ -12,6 +12,7 @@ import { fetchDiff, fetchSources } from "./quote";
 import { insertReport } from "./reports";
 import { checkImages, deletePostImages, markUsed } from "./media";
 import {
+  cleanOriginal,
   cleanPoll,
   cleanText,
   emptyReactionCounts,
@@ -29,6 +30,7 @@ import {
 } from "./model";
 import {
   vAnchor,
+  vOriginal,
   vPostDiff,
   vPostImage,
   vPostSource,
@@ -51,6 +53,7 @@ import {
   rangesOf,
   repoKey,
   totalLines,
+  type OriginalCode,
 } from "../lib/source";
 
 const vPage = paginationResultValidator(vPostView);
@@ -317,6 +320,8 @@ type NewPost = {
   pollSources?: (PostSource | null)[] | null;
   /** A diff post's change, fetched by the server. */
   diff?: PostDiff | null;
+  /** The author's own code (F30). */
+  original?: OriginalCode | null;
   /** Images, checked against the author's uploads. */
   images?: PostImage[];
 };
@@ -385,6 +390,10 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
   const poll = input.poll ? cleanPoll(input.poll, Date.now(), input.pollSources ?? null) : null;
   const optionSources = poll ? poll.options.flatMap((o) => (o.source ? [o.source] : [])) : [];
   if (input.diff && input.sources.length > 0) throw new ConvexError("A post can have code or a change, not both.");
+  const original = input.original ? cleanOriginal(input.original) : null;
+  if (original && (input.sources.length > 0 || input.diff || optionSources.length > 0)) {
+    throw new ConvexError("A post can have your own code or a repository's, not both.");
+  }
   if (input.images?.length && poll) throw new ConvexError("A post can have a poll or images, not both.");
   const images = input.images?.length ? await checkImages(ctx, author, input.images) : null;
   if (input.quoteOfId) {
@@ -418,7 +427,7 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     removedReason: null,
     heldAt: held ? Date.now() : null,
     searchText: postSearchText(
-      body,
+      original?.title ? `${body}\n${original.title}` : body,
       input.diff ? [...input.sources, input.diff] : [...input.sources, ...optionSources],
     ),
     ...(threadIndex === null ? {} : { threadIndex }),
@@ -426,6 +435,7 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     ...(input.question ? { kind: "question" as const } : {}),
     ...(poll ? { poll } : {}),
     ...(input.diff ? { diff: input.diff } : {}),
+    ...(original ? { original } : {}),
     ...(images ? { images: images.images } : {}),
   });
   if (images) await markUsed(ctx, images.uploads, postId);
@@ -507,6 +517,7 @@ export const insertSourcePost = internalMutation({
     /** Each poll option's excerpt or null, fetched by `publishAs`. */
     pollSources: v.optional(v.union(v.array(v.union(vPostSource, v.null())), v.null())),
     diff: v.optional(v.union(vPostDiff, v.null())),
+    original: v.optional(v.union(vOriginal, v.null())),
     images: vImagesArg,
   },
   returns: v.id("posts"),
@@ -522,11 +533,13 @@ export const insertSourcePost = internalMutation({
       poll = null,
       pollSources = null,
       diff = null,
+      original = null,
       images = [],
     },
   ) => {
     const author = await requireWriterById(ctx, authorId);
     return await insertPost(ctx, author, {
+      original,
       body,
       sources,
       replyToId,
@@ -563,6 +576,11 @@ export function checkPartRefs(part: ThreadPart, label: string): SourceRef[] {
   if (part.poll && part.images?.length) throw new ConvexError(`${label} can have a poll or images, not both.`);
   const refs = [...part.sources, ...pollRefs(part.poll)];
   if (part.diff && refs.length > 0) throw new ConvexError(`${label} can have code or a change, not both.`);
+  if (part.original) {
+    cleanOriginal(part.original);
+    if (refs.length > 0 || part.diff)
+      throw new ConvexError(`${label} can have your own code or a repository's, not both.`);
+  }
   if (refs.length > 0) checkPostRefs(refs, label);
   return refs;
 }
@@ -590,6 +608,8 @@ export const publish = action({
     poll: vPollArg,
     /** A diff post: one file's change, fetched by the server. */
     diff: v.optional(v.union(vDiffRef, v.null())),
+    /** Your own code (F30), instead of a repository's. */
+    original: v.optional(v.union(vOriginal, v.null())),
     images: vImagesArg,
   },
   returns: v.id("posts"),
@@ -597,7 +617,7 @@ export const publish = action({
     const userId = await ctx.runQuery(internal.users.currentUserId, {});
     if (userId === null) throw new ConvexError("Sign in to post.");
     // A poll's options can carry the code instead of the post.
-    if (!args.diff) checkPostRefs([...args.sources, ...pollRefs(args.poll)]);
+    if (!args.diff && !args.original) checkPostRefs([...args.sources, ...pollRefs(args.poll)]);
     return await publishAs(ctx, userId, args);
   },
 });
@@ -618,15 +638,20 @@ export async function publishAs(
     question?: boolean;
     poll?: PollInput | null;
     diff?: DiffRef | null;
+    original?: OriginalCode | null;
     images?: PostImage[];
   },
 ): Promise<Id<"posts">> {
   cleanText(args.body, MAX_POST_CHARS, "Post");
+  const original = args.original ? cleanOriginal(args.original) : null;
   if (args.poll) cleanPoll(args.poll, Date.now(), "unchecked");
   // A poll's options quote code alongside the post's own, within the same limits.
   const optionRefs = pollRefs(args.poll);
   const refs = [...args.sources, ...optionRefs];
   if (args.diff && refs.length > 0) throw new ConvexError("A post can have code or a change, not both.");
+  if (original && (refs.length > 0 || args.diff)) {
+    throw new ConvexError("A post can have your own code or a repository's, not both.");
+  }
   if (refs.length > 0) checkPostRefs(refs);
   const fetched = refs.length > 0 ? await fetchSources(ctx, userId, refs) : [];
   checkPostCode(fetched);
@@ -643,6 +668,7 @@ export async function publishAs(
     poll: args.poll ?? null,
     pollSources,
     diff,
+    original,
     sources,
     images: args.images ?? [],
   });
@@ -653,6 +679,7 @@ const vFetchedPart = v.object({
   body: v.string(),
   sources: v.array(vPostSource),
   diff: v.optional(v.union(vPostDiff, v.null())),
+  original: v.optional(v.union(vOriginal, v.null())),
   poll: vPollArg,
   pollSources: v.optional(v.union(v.array(v.union(vPostSource, v.null())), v.null())),
   images: vImagesArg,
@@ -681,6 +708,7 @@ export const insertThread = internalMutation({
         poll: part.poll ?? null,
         pollSources: part.pollSources ?? null,
         diff: part.diff ?? null,
+        original: part.original ?? null,
         images: part.images ?? [],
       });
       rootId ??= id;
@@ -700,6 +728,7 @@ export const vThreadPart = v.object({
   body: v.string(),
   sources: v.array(vSourceRef),
   diff: v.optional(v.union(vDiffRef, v.null())),
+  original: v.optional(v.union(vOriginal, v.null())),
   poll: vPollArg,
   images: vImagesArg,
 });
@@ -707,6 +736,7 @@ export type ThreadPart = {
   body: string;
   sources: SourceRef[];
   diff?: DiffRef | null;
+  original?: OriginalCode | null;
   poll?: PollInput | null;
   images?: PostImage[];
 };
@@ -753,7 +783,14 @@ export async function publishThreadAs(
     const sources = all.slice(0, part.sources.length);
     let next = part.sources.length;
     const pollSources = part.poll?.sources ? part.poll.sources.map((r) => (r ? all[next++]! : null)) : null;
-    return { body: part.body, sources, poll: part.poll ?? null, pollSources, images: part.images ?? [] };
+    return {
+      body: part.body,
+      sources,
+      poll: part.poll ?? null,
+      pollSources,
+      images: part.images ?? [],
+      original: part.original ? cleanOriginal(part.original) : null,
+    };
   });
   const diffs = await Promise.all(parts.map((part) => (part.diff ? fetchDiff(ctx, userId, part.diff) : null)));
   return await ctx.runMutation(internal.posts.insertThread, {

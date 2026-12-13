@@ -32,6 +32,7 @@ import {
   readerBlobUrl,
   sourceParamFrom,
   type LineRange,
+  type OriginalCode,
   type SourceParam,
 } from "@/lib/source";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,8 @@ import { PostImages } from "./post-images";
 import { FilePicker, type PickerRepo } from "./file-picker";
 import { CodeEditor } from "./code-editor";
 import { CodeField } from "./code-field";
+import { CodeChooser, OriginalField } from "./original-field";
+import { OriginalCard } from "./original-card";
 import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
 /** A part's change, shown from the page's preview; the server fetches it again. */
@@ -60,6 +63,7 @@ type Nav = {
   bodies?: string[];
   proposals?: Record<string, string>;
   polls?: (PollDraft | null)[];
+  originals?: (OriginalCode | null)[];
 };
 
 /**
@@ -123,6 +127,9 @@ export function WriteForm({
     pinnedOptions.map((o) => (o.some(Boolean) ? withOptions(newPollDraft(), o.length) : null)),
   );
   const optionCode = (part: number) => (pinnedOptions[part] ?? []).filter(Boolean).length;
+  // Each part's own code, not from a repository, and the part whose code is being edited.
+  const [originals, setOriginals] = useState<(OriginalCode | null)[]>([]);
+  const [editingOriginal, setEditingOriginal] = useState<number | null>(null);
   // Suggested changes, by `part:index` of the excerpt they replace.
   const [proposals, setProposals] = useState<Record<string, string>>((): Record<string, string> => {
     const [p, j] = (suggest ?? "").split(":").map(Number);
@@ -165,6 +172,10 @@ export function WriteForm({
         }),
       );
     }
+    if (saved.originals?.some(Boolean)) {
+      const kept = saved.originals;
+      setOriginals((current) => (current.some(Boolean) ? current : kept));
+    }
     if (saved.proposals && Object.keys(saved.proposals).length > 0) {
       const kept = saved.proposals;
       setProposals((current) => ({ ...kept, ...current }));
@@ -185,8 +196,9 @@ export function WriteForm({
       draftId: draftId.current ?? undefined,
       proposals,
       polls,
+      originals,
     });
-  }, [bodies, search, context, pinned, proposals, polls]);
+  }, [bodies, search, context, pinned, proposals, polls, originals]);
 
   // Save the draft to the server a second after typing stops.
   const signedIn = viewer !== null;
@@ -219,6 +231,7 @@ export function WriteForm({
       draftId: draftId.current ?? undefined,
       proposals: n.proposals ?? proposals,
       polls: n.polls ?? polls,
+      originals: n.originals ?? originals,
     });
     router.replace(`/compose?${s}${s && extra ? "&" : ""}${extra}`, { scroll: false });
   }
@@ -239,8 +252,11 @@ export function WriteForm({
     const nextBodies = without(bodies);
     const nextProposals = rekey(proposals, (p, j) => (p === part ? null : [p > part ? p - 1 : p, j]));
     const nextPolls = without(polls);
+    const nextOriginals = without(originals);
     setProposals(nextProposals);
     setPolls(nextPolls);
+    setOriginals(nextOriginals);
+    setEditingOriginal(null);
     uploads.removePart(part);
     // Later parts' code, option code and changes move up a place, so the page must reload them.
     const inAddress = (i: number) => (pinned[i]?.length ?? 0) > 0 || optionCode(i) > 0 || !!diffs[i];
@@ -252,6 +268,7 @@ export function WriteForm({
         bodies: nextBodies,
         proposals: nextProposals,
         polls: nextPolls,
+        originals: nextOriginals,
       });
     }
     setBodies(nextBodies);
@@ -313,6 +330,7 @@ export function WriteForm({
   const thread = bodies.length > 1;
   const canPost =
     !pending &&
+    editingOriginal === null &&
     bodies.every((b) => b.trim().length > 0 && b.length <= MAX_BODY) &&
     bodies.length <= MAX_COMPOSE_PARTS &&
     imagesReady(uploads.all) &&
@@ -367,11 +385,13 @@ export function WriteForm({
     const partOf = (i: number) => {
       const d = diffs[i];
       const poll = pollInput(i);
+      const original = originals[i] ?? null;
       return {
         body: bodies[i]!,
         sources: d ? [] : refs[i]!,
         ...(d ? { diff: diffRef(d) } : {}),
         ...(poll ? { poll } : {}),
+        ...(original ? { original } : {}),
       };
     };
     try {
@@ -396,11 +416,12 @@ export function WriteForm({
         });
       } else {
         const first = partOf(0);
-        const fetches = !!first.diff || first.sources.length > 0 || optionCode(0) > 0;
+        const fetches = !!first.diff || !!first.original || first.sources.length > 0 || optionCode(0) > 0;
         if (fetches) {
           postId = await publish({
             ...first,
             diff: first.diff ?? null,
+            original: first.original ?? null,
             poll: first.poll ?? null,
             replyToId,
             quoteOfId,
@@ -440,7 +461,9 @@ export function WriteForm({
   }
   const last = bodies.length - 1;
   const canAddCode = (part: number) =>
-    !diffs[part] && (pinned[part]?.length ?? 0) + optionCode(part) < MAX_POST_SOURCES;
+    !diffs[part] && !originals[part] && (pinned[part]?.length ?? 0) + optionCode(part) < MAX_POST_SOURCES;
+  // A part can have its own code only when it quotes nothing from a repository.
+  const canAddOwn = (part: number) => !diffs[part] && (pinned[part]?.length ?? 0) + optionCode(part) === 0;
   const canFind = !previewing && canAddCode(last);
 
   // ⌘K / Ctrl+K opens the file picker.
@@ -481,6 +504,7 @@ export function WriteForm({
             const diff = diffs[i] ?? null;
             const images = uploads.of(i);
             const poll = polls[i] ?? null;
+            const original = originals[i] ?? null;
             return (
               <Part
                 key={i}
@@ -536,6 +560,14 @@ export function WriteForm({
                   setAdding(null);
                   go({ pinned: setAt(pinned, i, [...(pinned[i] ?? []), sourceParamFrom(source)]) });
                 }}
+                onAddOriginal={
+                  canAddOwn(i)
+                    ? (o) => {
+                        setAdding(null);
+                        setOriginals((all) => setAt(all, i, o));
+                      }
+                    : null
+                }
                 onRemoveSource={(j) => removeSource(i, j)}
                 onRemove={i > 0 ? () => removePart(i) : undefined}
                 question={
@@ -571,8 +603,51 @@ export function WriteForm({
                     : null
                 }
                 attachment={
-                  diff || (i === 0 && quoted) ? (
+                  diff || original || (i === 0 && quoted) ? (
                     <>
+                      {original &&
+                        (editingOriginal === i && !previewing ? (
+                          <OriginalField
+                            initial={original}
+                            onAdd={(o) => {
+                              setOriginals((all) => setAt(all, i, o));
+                              setEditingOriginal(null);
+                            }}
+                            onCancel={() => setEditingOriginal(null)}
+                          />
+                        ) : previewing ? (
+                          <OriginalCard original={original} />
+                        ) : (
+                          <OriginalCard
+                            original={original}
+                            collapseAfter={10}
+                            actions={
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingOriginal(i)}
+                                  aria-label="Edit your code"
+                                  title="Edit"
+                                  className={CARD_ACTION}
+                                >
+                                  <PencilIcon className="size-[15px]" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOriginals((all) => setAt(all, i, null));
+                                    setEditingOriginal(null);
+                                  }}
+                                  aria-label="Remove your code"
+                                  title="Remove"
+                                  className={CARD_ACTION}
+                                >
+                                  <Cross2Icon />
+                                </button>
+                              </>
+                            }
+                          />
+                        ))}
                       {diff &&
                         (previewing ? (
                           <DiffCard diff={diff.view} />
@@ -593,7 +668,9 @@ export function WriteForm({
                             }
                           />
                         ))}
-                      {i === 0 && quoted && <QuotedPost quoted={quoted} className={diff ? "mt-3" : undefined} />}
+                      {i === 0 && quoted && (
+                        <QuotedPost quoted={quoted} className={diff || original ? "mt-3" : undefined} />
+                      )}
                     </>
                   ) : null
                 }
@@ -734,6 +811,7 @@ function Part({
   onToggleAdd,
   onFind,
   onAddCode,
+  onAddOriginal,
   known,
   onRemoveSource,
   onRemove,
@@ -787,6 +865,8 @@ function Part({
   /** Opens the file picker; on the last part only, where the reader adds code. */
   onFind: (() => void) | null;
   onAddCode: (source: SourceRef) => void;
+  /** Adds the part's own code; null when the part already quotes a repository. */
+  onAddOriginal: ((original: OriginalCode) => void) | null;
   /** Repositories the post already quotes, suggested first. */
   known: { owner: string; repo: string }[];
   onRemoveSource: (index: number) => void;
@@ -947,7 +1027,16 @@ function Part({
             <PollFields poll={poll.draft} onChange={poll.change} onRemove={poll.remove} code={poll.code} />
           )}
           {attachment && <div className="mb-3">{attachment}</div>}
-          {adding && <CodeField known={known} onAdd={onAddCode} onCancel={onToggleAdd} className="mb-2" />}
+          {adding && (
+            <CodeChooser
+              known={known}
+              own={!!onAddOriginal}
+              onAdd={onAddCode}
+              onAddOriginal={(o) => onAddOriginal?.(o)}
+              onCancel={onToggleAdd}
+              className="mb-2"
+            />
+          )}
           {change?.open && (
             <ChangeField
               repo={change.repo}

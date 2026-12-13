@@ -1,4 +1,5 @@
 import type { PostView } from "@/convex/model";
+import { ORIGINAL_LABEL } from "./source";
 
 /*
  * RSS 2.0 feeds of public posts: a person's, a topic's and a repository's
@@ -61,6 +62,7 @@ export function rssPostItems(posts: PostView[], origin: string): RssItem[] {
           ? `${p.diff.owner}/${p.diff.repo}`
           : null;
       const code = p.sources.map((s) => `${s.owner}/${s.repo} · ${s.path}:${s.startLine}-${s.endLine}`);
+      if (p.original) code.push(`${p.original.title ?? "Untitled"} · ${ORIGINAL_LABEL}`);
       if (p.diff)
         code.push(`${p.diff.owner}/${p.diff.repo} · ${p.diff.path} (+${p.diff.additions} −${p.diff.deletions})`);
       return {

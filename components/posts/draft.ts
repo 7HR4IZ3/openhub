@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react";
+import { normalizeOriginal, originalProblem, type OriginalCode } from "@/lib/source";
 
 /**
  * The Write page's draft, kept in this browser tab while code is added from
@@ -22,7 +23,20 @@ export type Draft = {
   picking?: boolean;
   /** Each part's poll being written, or null: its options' code is in `search`. */
   polls?: (DraftPoll | null)[];
+  /** Each part's own code (not from a repository), or null. Kept in the tab only. */
+  originals?: (OriginalCode | null)[];
 };
+
+function parseOriginal(o: unknown): OriginalCode | null {
+  const x = o as Partial<OriginalCode> | null;
+  if (!x || typeof x.code !== "string" || typeof x.language !== "string") return null;
+  const original = normalizeOriginal({
+    title: typeof x.title === "string" ? x.title : null,
+    language: x.language,
+    code: x.code,
+  });
+  return originalProblem(original) ? null : original;
+}
 
 type DraftPoll = { options: string[]; duration: number };
 
@@ -62,6 +76,7 @@ function parse(raw: string | null): Draft | null {
       proposals,
       picking: d.picking === true,
       polls,
+      originals: Array.isArray(d.originals) ? d.originals.map(parseOriginal) : undefined,
     };
   } catch {
     return null;

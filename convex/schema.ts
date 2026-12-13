@@ -43,6 +43,17 @@ export const vPostSource = v.object({
 export type PostSource = Infer<typeof vPostSource>;
 
 /**
+ * Your own code in a post (F30): not from a repository, labelled "Not from a
+ * repository" wherever it shows. It never makes code references, tags or
+ * file stats, and can't be opened in the reader.
+ */
+export const vOriginal = v.object({
+  title: v.union(v.string(), v.null()),
+  language: v.string(),
+  code: v.string(),
+});
+
+/**
  * One file's change in a commit (`baseSha` null) or between two commits,
  * fetched from GitHub by the server: the unified diff `patch` and its counts.
  */
@@ -293,6 +304,8 @@ export default defineSchema({
     edits: v.optional(v.array(v.object({ body: v.string(), at: v.number() }))),
     /** A diff post's change. */
     diff: v.optional(vPostDiff),
+    /** Your own code (F30), instead of a repository's. */
+    original: v.optional(vOriginal),
     /** Up to four images or one video (with `durationMs`), checked when published (`convex/media.ts`). */
     images: v.optional(v.array(vPostImage)),
     /** A poll: its options' vote counts are kept by the `pollVotes` trigger; `closed` is set at `closesAt`. */
@@ -522,6 +535,8 @@ export default defineSchema({
         sources: v.array(vScheduledRef),
         /** A part's change, as coordinates; fetched when it is published. */
         diff: v.optional(vScheduledDiff),
+        /** A part's own code (F30), as written. */
+        original: v.optional(vOriginal),
         /** A part's poll; the first part's may instead be in `poll` (older rows). */
         poll: v.optional(vScheduledPoll),
       }),

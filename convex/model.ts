@@ -1,9 +1,18 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import { MAX_POLL_OPTION_CHARS, MAX_POLL_OPTIONS, MIN_POLL_OPTIONS, POLL_DURATIONS } from "../lib/source";
+import {
+  MAX_POLL_OPTION_CHARS,
+  MAX_POLL_OPTIONS,
+  MIN_POLL_OPTIONS,
+  normalizeOriginal,
+  originalProblem,
+  POLL_DURATIONS,
+  type OriginalCode,
+} from "../lib/source";
 import {
   vAnchor,
   vAnchorCount,
+  vOriginal,
   vPostDiff,
   vPostSource,
   vReactionCounts,
@@ -137,6 +146,8 @@ export const vPostView = v.object({
   editedAt: v.union(v.number(), v.null()),
   /** A diff post's change. */
   diff: v.union(vPostDiff, v.null()),
+  /** The author's own code (F30), not from a repository. */
+  original: v.union(vOriginal, v.null()),
   /** The post's images, or its one video (with its length), served from Convex storage. */
   images: v.array(v.object({ url: v.string(), durationMs: v.union(v.number(), v.null()) })),
   /** A poll's options; each count is null until the viewer has voted, the poll has closed, or for its author. */
@@ -248,4 +259,11 @@ export function cleanPoll(
     total: 0,
     closesAt: now + input.duration,
   };
+}
+
+/** Your own code (F30) as stored, or a ConvexError saying what's wrong with it. */
+export function cleanOriginal(o: OriginalCode): OriginalCode {
+  const problem = originalProblem(o);
+  if (problem) throw new ConvexError(problem);
+  return normalizeOriginal(o);
 }

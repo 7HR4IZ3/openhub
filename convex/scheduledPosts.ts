@@ -6,6 +6,7 @@ import { internalMutation, mutation } from "./functions";
 import { requireWriter } from "./guards";
 import { checkDiffRef, checkRef } from "./quote";
 import { vDiffRef, vPollInput, vSourceRef } from "./model";
+import { vOriginal } from "./schema";
 import { checkPartRefs, MAX_THREAD_PUBLISH, publishAs, publishThreadAs } from "./posts";
 import { MAX_SCHEDULE_MS, MAX_SCHEDULED, MIN_SCHEDULE_MS } from "../lib/source";
 
@@ -14,6 +15,7 @@ const vPart = v.object({
   body: v.string(),
   sources: v.array(vSourceRef),
   diff: v.optional(vDiffRef),
+  original: v.optional(vOriginal),
   poll: v.optional(vPollInput),
 });
 
@@ -174,6 +176,7 @@ export const run = internalAction({
           question: row.question,
           poll: part.poll ?? row.poll,
           diff: part.diff ?? null,
+          original: part.original ?? null,
         });
       }
     } catch (e) {

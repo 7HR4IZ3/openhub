@@ -40,18 +40,21 @@ export function CodeEditor({
   startLine,
   path,
   onChange,
+  label,
 }: {
   value: string;
-  /** The repository's lines, for Reset. */
-  original: string;
+  /** The repository's lines, for Reset; null for your own code (F30), which has nothing to reset to. */
+  original: string | null;
   language: string;
   startLine: number;
-  path: string;
+  path: string | null;
   onChange: (text: string) => void;
+  /** The header's text, instead of "Your version of <file> · L1–9". */
+  label?: string;
 }) {
   const id = useId();
   const area = useRef<HTMLTextAreaElement>(null);
-  const unit = useMemo(() => indentUnit(original), [original]);
+  const unit = useMemo(() => indentUnit(original ?? value), [original, value]);
   const [colour, setColour] = useState<Map<string, string>>(() => new Map());
   const [caretLine, setCaretLine] = useState<number | null>(null);
   // A selection to restore once React has written an edit that execCommand couldn't.
@@ -146,30 +149,38 @@ export function CodeEditor({
       <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-[12px] text-ink-3">
         <PencilIcon className="size-[13px] shrink-0" />
         <label htmlFor={id} className="min-w-0 flex-1 truncate">
-          <span className="font-medium text-ink-2">Your version</span>
-          <span className="max-sm:hidden"> of {path.split("/").pop()}</span>
-          <span className="font-mono">
-            {" "}
-            · L{startLine}–{last}
-          </span>
+          {label !== undefined ? (
+            <span className="font-medium text-ink-2">{label}</span>
+          ) : (
+            <>
+              <span className="font-medium text-ink-2">Your version</span>
+              {path && <span className="max-sm:hidden"> of {path.split("/").pop()}</span>}
+              <span className="font-mono">
+                {" "}
+                · L{startLine}–{last}
+              </span>
+            </>
+          )}
         </label>
         <span className="shrink-0 max-sm:hidden">Esc, then Tab, to leave</span>
-        <button
-          type="button"
-          disabled={!changed}
-          onClick={() => {
-            const el = area.current;
-            if (el) {
-              el.focus();
-              apply(el, { text: original, selectionStart: 0, selectionEnd: 0 });
-            } else onChange(original);
-          }}
-          title="Back to the repository's lines"
-          aria-label="Reset to the repository's lines"
-          className="-my-1 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-full text-ink-3 transition-colors hover:bg-sunken hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent"
-        >
-          <ResetIcon className="size-[13px]" />
-        </button>
+        {original !== null && (
+          <button
+            type="button"
+            disabled={!changed}
+            onClick={() => {
+              const el = area.current;
+              if (el) {
+                el.focus();
+                apply(el, { text: original, selectionStart: 0, selectionEnd: 0 });
+              } else onChange(original);
+            }}
+            title="Back to the repository's lines"
+            aria-label="Reset to the repository's lines"
+            className="-my-1 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-full text-ink-3 transition-colors hover:bg-sunken hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            <ResetIcon className="size-[13px]" />
+          </button>
+        )}
       </div>
       <div className="code-editor flex">
         {/* Numbers stay put while long lines scroll sideways. */}
@@ -209,7 +220,7 @@ export function CodeEditor({
               autoCapitalize="off"
               autoCorrect="off"
               autoComplete="off"
-              aria-label={`Your version of lines ${startLine}–${last}`}
+              aria-label={label ?? `Your version of lines ${startLine}–${last}`}
               className="absolute inset-0 size-full resize-none overflow-hidden bg-transparent py-2 pr-6 pl-3 focus:outline-none"
             />
           </div>

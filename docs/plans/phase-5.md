@@ -149,9 +149,10 @@ results, one alert per change, and the per-run cap.
 
 ### 5.4 Original snippets (F30) — M
 
-- **Schema:** a new source kind, `{ kind: "original", language, title,
-code }`, up to 200 lines and 24,000 characters. It has no repository
-  fields.
+- **Schema:** `posts.original`, `{ title, language, code }`, up to 200
+  lines and the post code limit in characters, beside `sources` and `diff`
+  rather than in them (built that way: no repository fields to special-case
+  in `codeRefs`, tags or the fetch path).
 - **Writing:** the code field gets a "Write your own" tab with the code
   editor and a language picker.
 - **Rendering:** the excerpt header reads "Not from a repository", with
@@ -252,6 +253,6 @@ is one commit.
 ## Migrations
 
 None are expected. New tables start empty, and new fields are optional.
-F30 adds a union member to `vPostSource`, which existing rows satisfy.
+F30 adds an optional `posts.original`, which existing rows satisfy.
 Any backfill (for example `repoRoles` for existing posts) is an internal
 action that LAUNCH lists for the owner to run.

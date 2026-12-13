@@ -109,7 +109,7 @@ Plan: [`plans/phase-5.md`](plans/phase-5.md). It starts with 5.0, fixes for what
 - [ ] **F7 Feed tuning.** Hide someone's reposts; see less of a repository.
 - [ ] **F25 View counts.** Reach for authors only.
 - [ ] **F29 "This code changed" alerts.** Saved snippets compare against the branch's latest version.
-- [ ] **F30 Original snippets.** Gist-style code that isn't from a repository, clearly labelled.
+- [x] **F30 Original snippets.** Gist-style code that isn't from a repository, clearly labelled. _(A post or thread part carries either a repository's code or its author's own, labelled "Not from a repository" everywhere it is shown.)_
 - [ ] **F38 Curated tours.** "How Redis works in 6 files": ordered files with notes.
 - [ ] **F42 Quick file finder.** Press `t` to jump to any file.
 - [x] **F43 Symbol outline.** Functions and types in the open file. _(TypeScript and JavaScript, Python, Go, Rust, Java and Ruby; found per line by `lib/outline.ts`.)_

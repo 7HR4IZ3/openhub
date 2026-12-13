@@ -137,6 +137,18 @@ small, pinned code excerpts that posts quote.
   and a patch over 300 lines, and spends the same fetch limit as code. The
   post's repository tags and `repoKey` come from the change; search indexes
   its path. A removed post's view drops the diff.
+- **Your own code (F30):** `posts.original` holds `{title, language, code}`
+  for code that isn't from a repository. It is the one excerpt the server
+  doesn't fetch, because it is the author's own text: `cleanOriginal`
+  (`convex/model.ts`) normalizes it and checks it with `originalProblem`
+  (`lib/source.ts`: 200 lines, the post code limit in characters, a title of
+  80, a language from `ORIGINAL_LANGUAGES`). A post or thread part has its
+  own code or a repository's (code, a change or option code), never both, so
+  it creates no `codeRefs`, no repository tags and no `repoKey`; search
+  indexes the title. Every renderer labels it "Not from a repository"
+  (`ORIGINAL_LABEL`): the card, embeds, share images and the RSS feed.
+  Write keeps it in the tab's draft (`sessionStorage`), not in the server
+  draft, whose address holds coordinates only; scheduled posts carry it.
 - `drafts`: Write's drafts on the server (`by_user ["userId", "updatedAt"]`),
   at most 20 per person; saving a new one past that deletes the oldest.
   Write saves the open draft a second after typing stops (`drafts.save`,

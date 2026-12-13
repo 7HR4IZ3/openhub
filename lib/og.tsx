@@ -9,7 +9,7 @@ import {
   codeImageRows,
   type CodeSpan,
 } from "@/lib/code-image";
-import { parsePatch, segmentsOf, shortSha } from "@/lib/source";
+import { ORIGINAL_LABEL, parsePatch, segmentsOf, shortSha } from "@/lib/source";
 
 /*
  * Share cards (Open Graph images) in the house style: warm paper, the
@@ -209,7 +209,7 @@ function clip(line: string): string {
 export function PostCardImage({ post }: { post: PostView }) {
   const author = post.author!;
   const source = post.sources[0];
-  const hasCode = !!source || !!post.diff;
+  const hasCode = !!source || !!post.diff || !!post.original;
   const body = cardText(post.body, hasCode ? 160 : 300);
   let code: React.ReactNode = null;
   if (source) {
@@ -220,6 +220,17 @@ export function PostCardImage({ post }: { post: PostView }) {
       <Code
         title={`${source.owner}/${source.repo} · ${source.path.split("/").pop()}:${first.start}-${first.end}`}
         lines={lines.map((text) => ({ text: clip(text) }))}
+      />
+    );
+  } else if (post.original) {
+    const o = post.original;
+    code = (
+      <Code
+        title={`${o.title ?? "Untitled"} · ${ORIGINAL_LABEL}`}
+        lines={o.code
+          .split("\n")
+          .slice(0, MAX_CODE_LINES)
+          .map((text) => ({ text: clip(text) }))}
       />
     );
   } else if (post.diff) {

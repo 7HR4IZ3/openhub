@@ -200,6 +200,15 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   `diff-card.tsx`): the lines, ref and commit, and licence sit in the
   header in small mono `ink-3` from 640px, before the buttons, and in a
   footer row on phones (`CardMeta`).
+- **Your own code** (F30, `components/posts/original-card.tsx`,
+  `original-field.tsx`): code that isn't from a repository has the same
+  card shape, with a code icon, the title (or "Untitled") and a bordered
+  pill reading "Not from a repository"; lines and language are the meta.
+  There is no commit, licence or reader link. Adding code in the composer
+  or Write offers two tabs, "Repository" and "Your own"; the second has a
+  title field, a language select and the code editor, and is offered only
+  while the post quotes nothing from a repository. The card's pencil edits
+  it in place; the cross removes it.
 
 - **Post actions** (`components/posts/post-card.tsx`): one row of outline
   icons: the three reactions, Reply and Repost on the left, Bookmark and

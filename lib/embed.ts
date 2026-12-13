@@ -10,6 +10,7 @@ import type { PostSource } from "@/convex/schema";
 import { withGaps } from "@/lib/code-image";
 import { POST_ELEMENTS, remarkLinks, shortLabel } from "@/lib/post-markdown";
 import {
+  ORIGINAL_LABEL,
   diffLines,
   formatLineHashes,
   formatLineLabel,
@@ -196,6 +197,13 @@ export function embedPostHtml(
       )} · ${escapeHtml(source.ref ?? "")} @ ${shortSha(source.commitSha)}${
         source.license ? ` · ${escapeHtml(source.license)}` : ""
       }${more > 0 ? ` · <a href="${postUrl}">+${more} ${more === 1 ? "file" : "files"}</a>` : ""}</div></figure>`,
+    );
+  } else if (post.original) {
+    const o = post.original;
+    parts.push(
+      `<figure class="code"><figcaption><span><b>${escapeHtml(o.title ?? "Untitled")}</b></span><span class="pill">${ORIGINAL_LABEL}</span></figcaption><div class="rows">${codeRows(
+        o.code.split("\n").map((text, i) => ({ kind: "same", text, n: String(i + 1) })),
+      )}</div><div class="meta">${escapeHtml(o.language)}</div></figure>`,
     );
   } else if (post.diff) {
     const d = post.diff;

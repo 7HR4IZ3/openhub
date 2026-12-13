@@ -1645,3 +1645,40 @@ export function formatCodeInput(c: CodeInput): string {
   }
   return s;
 }
+
+// ------------------------------------------------------- original code (F30)
+
+/** Your own code in a post: not from a repository, and labelled so. */
+export type OriginalCode = { title: string | null; language: string; code: string };
+
+export const MAX_ORIGINAL_LINES = MAX_POST_LINES;
+export const MAX_ORIGINAL_TITLE = 80;
+/** The label every rendering of your own code carries. */
+export const ORIGINAL_LABEL = "Not from a repository";
+
+/** Languages your own code can be marked as: every language the reader colours, and plain text. */
+export const ORIGINAL_LANGUAGES: string[] = [...new Set(["text", ...Object.values(EXTENSION_LANGS)])].sort((a, b) =>
+  a === "text" ? -1 : b === "text" ? 1 : a.localeCompare(b),
+);
+
+/** Your own code as it is stored: line endings made `\n`, blank lines at either end dropped, the title trimmed. */
+export function normalizeOriginal(o: OriginalCode): OriginalCode {
+  const code = o.code
+    .replace(/\r\n?/g, "\n")
+    .replace(/^(?:[ \t]*\n)+/, "")
+    .replace(/(?:\n[ \t]*)+$/, "");
+  const title = o.title?.trim() || null;
+  return { title, language: o.language, code };
+}
+
+/** Why your own code can't be posted, or null. */
+export function originalProblem(o: OriginalCode): string | null {
+  const n = normalizeOriginal(o);
+  if (n.code.trim() === "") return "Write some code first.";
+  if (!ORIGINAL_LANGUAGES.includes(n.language)) return "Choose a language from the list.";
+  if (n.title && n.title.length > MAX_ORIGINAL_TITLE) return `Keep the title under ${MAX_ORIGINAL_TITLE} characters.`;
+  if (splitLines(n.code).length > MAX_ORIGINAL_LINES)
+    return `Your own code can be at most ${MAX_ORIGINAL_LINES} lines.`;
+  if (n.code.length > MAX_POST_CODE_CHARS) return "That's too much code for one post.";
+  return null;
+}
