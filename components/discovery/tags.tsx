@@ -3,6 +3,7 @@
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
+import { useSeededQuery } from "@/components/data/seed";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PostList } from "@/components/posts/post-list";
 import { PageHeader } from "@/components/shell/page-header";
@@ -14,7 +15,7 @@ import { cn, formatCount } from "@/lib/utils";
 /** A topic's or a language's page: its posts, newest first. */
 export function TagView({ kind, name }: { kind: TagKind; name: string }) {
   const tag = `${kind === "topic" ? "t" : "l"}:${name}`;
-  const summary = useQuery(api.tags.summary, { tag });
+  const summary = useSeededQuery(api.tags.summary, { tag });
   const Icon = kind === "topic" ? HashIcon : CodeIcon;
   return (
     <>

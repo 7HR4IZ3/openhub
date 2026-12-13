@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { TagView } from "@/components/discovery/tags";
+import { TagPage } from "@/components/discovery/tag-page";
 import { isValidLanguage } from "@/lib/source";
 
 /** A route segment as text; a malformed escape is left as it is. */
@@ -22,5 +22,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LanguagePage({ params }: Props) {
   const language = decode((await params).language);
   if (!isValidLanguage(language)) notFound();
-  return <TagView kind="language" name={language} />;
+  return <TagPage kind="language" name={language} />;
 }

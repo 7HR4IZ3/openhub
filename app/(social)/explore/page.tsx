@@ -12,6 +12,8 @@ import { StartingPoints } from "@/components/discovery/starting-points";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
 import { PeopleResults, PostResults } from "@/components/discovery/search-results";
 import { Trending } from "@/components/discovery/trending";
+import { Seeded } from "@/components/data/seeded";
+import { seedQuery } from "@/lib/seed";
 import { RepoIcon, SparkleIcon } from "@/components/ui/action-icons";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Tabs } from "@/components/ui/tabs";
@@ -133,7 +135,11 @@ export default async function ExplorePage({
         </Link>
       )}
 
-      {!q && <Trending />}
+      {!q && (
+        <Seeded seeds={seedQuery(api.trending.get, {})}>
+          <Trending />
+        </Seeded>
+      )}
       {!q && <ReadablePicks limit={5} more />}
 
       {/* From 1024px the right rail shows these instead. */}

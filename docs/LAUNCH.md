@@ -351,6 +351,16 @@ after a deploy that touches it.
       moment, then colour, in light and dark. DevTools → Network shows one
       `POST /api/highlight` per screenful and no `shiki` or `.wasm`
       download.
+- [ ] Signed out, open Home, a profile, a post and `/t/<topic>` with
+      JavaScript turned off: the posts are there. Turn JavaScript back on:
+      no flash of grey placeholders, and the intro shows straight away.
+- [ ] Signed in, reload Home: the composer shows at once (no grey block),
+      and For you matches what it showed before. With your Following tab
+      chosen, Home opens on Following.
+- [ ] Privacy: keep your Likes private and open `/u/<you>/likes` signed
+      out, and as someone you blocked: the page source holds none of the
+      liked posts. Someone who blocked you: their profile's page source
+      holds none of their posts. Signed in as yourself, your likes show.
 
 ## Known gaps
 

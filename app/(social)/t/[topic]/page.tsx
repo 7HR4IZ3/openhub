@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { TagView } from "@/components/discovery/tags";
+import { TagPage } from "@/components/discovery/tag-page";
 import { isValidTopic } from "@/lib/source";
 
 /** A route segment as text; a malformed escape is left as it is. */
@@ -27,5 +27,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function TopicPage({ params }: Props) {
   const topic = decode((await params).topic);
   if (!isValidTopic(topic)) notFound();
-  return <TagView kind="topic" name={topic} />;
+  return <TagPage kind="topic" name={topic} />;
 }

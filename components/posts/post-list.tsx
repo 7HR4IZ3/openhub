@@ -1,8 +1,9 @@
 "use client";
 
-import { usePaginatedQuery } from "convex/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { api } from "@/convex/_generated/api";
+import { useSeededPaginatedQuery } from "@/components/data/seed";
+import { POST_LIST_PAGE } from "@/lib/seed-key";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { PostView } from "@/convex/model";
 import { ShowMore } from "@/components/ui/show-more";
@@ -24,51 +25,55 @@ type Source =
 
 type Entry = { post: PostView; context: FeedContext | null };
 
-const PAGE = 15;
+const PAGE = POST_LIST_PAGE;
 
 function usePosts(source: Source) {
-  const feed = usePaginatedQuery(api.posts.feed, source.kind === "feed" ? {} : "skip", { initialNumItems: PAGE });
-  const repo = usePaginatedQuery(
+  const feed = useSeededPaginatedQuery(api.posts.feed, source.kind === "feed" ? {} : "skip", { initialNumItems: PAGE });
+  const repo = useSeededPaginatedQuery(
     api.posts.byRepo,
     source.kind === "repo" ? { owner: source.owner, repo: source.repo } : "skip",
     { initialNumItems: PAGE },
   );
-  const questions = usePaginatedQuery(
+  const questions = useSeededPaginatedQuery(
     api.posts.questionsByRepo,
     source.kind === "questions" ? { owner: source.owner, repo: source.repo } : "skip",
     { initialNumItems: PAGE },
   );
-  const author = usePaginatedQuery(
+  const author = useSeededPaginatedQuery(
     api.posts.byAuthor,
     source.kind === "author" ? { authorId: source.authorId } : "skip",
     { initialNumItems: PAGE },
   );
-  const replies = usePaginatedQuery(
+  const replies = useSeededPaginatedQuery(
     api.posts.repliesByAuthor,
     source.kind === "replies" ? { authorId: source.authorId } : "skip",
     { initialNumItems: PAGE },
   );
-  const liked = usePaginatedQuery(api.posts.liked, source.kind === "liked" ? { userId: source.userId } : "skip", {
+  const liked = useSeededPaginatedQuery(api.posts.liked, source.kind === "liked" ? { userId: source.userId } : "skip", {
     initialNumItems: PAGE,
   });
-  const bookmarks = usePaginatedQuery(api.social.bookmarks, source.kind === "bookmarks" ? {} : "skip", {
+  const bookmarks = useSeededPaginatedQuery(api.social.bookmarks, source.kind === "bookmarks" ? {} : "skip", {
     initialNumItems: PAGE,
   });
-  const folder = usePaginatedQuery(
+  const folder = useSeededPaginatedQuery(
     api.bookmarks.inFolder,
     source.kind === "folder" ? { folderId: source.folderId } : "skip",
     { initialNumItems: PAGE },
   );
-  const search = usePaginatedQuery(api.search.posts, source.kind === "search" ? { q: source.q } : "skip", {
+  const search = useSeededPaginatedQuery(api.search.posts, source.kind === "search" ? { q: source.q } : "skip", {
     initialNumItems: PAGE,
   });
-  const following = usePaginatedQuery(api.feeds.following, source.kind === "following" ? {} : "skip", {
+  const following = useSeededPaginatedQuery(api.feeds.following, source.kind === "following" ? {} : "skip", {
     initialNumItems: PAGE,
   });
-  const quotes = usePaginatedQuery(api.posts.quotes, source.kind === "quotes" ? { postId: source.postId } : "skip", {
-    initialNumItems: PAGE,
-  });
-  const tag = usePaginatedQuery(api.tags.posts, source.kind === "tag" ? { tag: source.tag } : "skip", {
+  const quotes = useSeededPaginatedQuery(
+    api.posts.quotes,
+    source.kind === "quotes" ? { postId: source.postId } : "skip",
+    {
+      initialNumItems: PAGE,
+    },
+  );
+  const tag = useSeededPaginatedQuery(api.tags.posts, source.kind === "tag" ? { tag: source.tag } : "skip", {
     initialNumItems: PAGE,
   });
   if (source.kind === "following") {

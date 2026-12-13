@@ -4,6 +4,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { Suspense, type ReactNode } from "react";
 import { ConvexAuthNextjsServerProvider } from "@/lib/convexAuth";
+import { ServerSession } from "@/components/data/server-session";
 import "./globals.css";
 
 const newsreader = Newsreader({
@@ -34,7 +35,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${newsreader.variable}`}>
       <body className="min-h-dvh">
         <Suspense>
-          <ConvexAuthNextjsServerProvider>{children}</ConvexAuthNextjsServerProvider>
+          <ConvexAuthNextjsServerProvider>
+            <ServerSession>{children}</ServerSession>
+          </ConvexAuthNextjsServerProvider>
         </Suspense>
       </body>
     </html>

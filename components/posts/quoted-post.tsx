@@ -51,9 +51,15 @@ export function QuotedPost({ quoted, className }: { quoted: QuotedPostView; clas
           <span className="text-ink-3" aria-hidden>
             ·
           </span>
-          <Link href={href} className="shrink-0 text-ink-3 hover:underline" title={new Date(quoted.createdAt).toLocaleString()}>
+          <Link
+            href={href}
+            className="shrink-0 text-ink-3 hover:underline"
+            title={new Date(quoted.createdAt).toLocaleString()}
+          >
             <span className="sr-only">Quoted post, </span>
-            <time dateTime={new Date(quoted.createdAt).toISOString()}>{timeAgo(quoted.createdAt)}</time>
+            <time dateTime={new Date(quoted.createdAt).toISOString()} suppressHydrationWarning>
+              {timeAgo(quoted.createdAt)}
+            </time>
           </Link>
         </header>
         {quoted.body && <PostBody text={quoted.body} className="mt-1 line-clamp-4 text-[16px]" />}

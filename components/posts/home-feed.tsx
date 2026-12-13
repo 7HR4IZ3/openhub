@@ -1,12 +1,12 @@
 "use client";
 
 import { WhoToRead } from "@/components/people/who-to-read";
-import { useQuery } from "convex/react";
 import Link from "next/link";
 import { SearchGlyph } from "@/components/ui/nav-icons";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
-import { bucketOf } from "@/convex/ranking";
+import { useSeededQuery } from "@/components/data/seed";
+import { FOR_YOU_STEP } from "@/lib/seed-key";
 import { useViewer } from "@/components/shell/account";
 import { PageHeader } from "@/components/shell/page-header";
 import { Tabs } from "@/components/ui/tabs";
@@ -18,11 +18,15 @@ import { PostList, PostSkeletons } from "./post-list";
 
 type Tab = "forYou" | "following";
 const KEY = "openhub.home-tab";
-const STEP = 20;
+const STEP = FOR_YOU_STEP;
 const MAX = 100;
 
-/** Home: "For you" for everyone, and "Following" once signed in. The last tab chosen is remembered. */
-export function HomeFeed() {
+/**
+ * Home: "For you" for everyone, and "Following" once signed in. The last tab
+ * chosen is remembered. `bucket` is the server's ranking time bucket, so the
+ * feed it preloaded is the one the browser subscribes to.
+ */
+export function HomeFeed({ bucket }: { bucket: number }) {
   const { loading, viewer } = useViewer();
   const [tab, setTab] = useState<Tab>("forYou");
 
@@ -37,7 +41,9 @@ export function HomeFeed() {
     window.localStorage.setItem(KEY, next);
     window.scrollTo({ top: 0 });
   };
-  const active: Tab = viewer ? tab : "forYou";
+  // For you shows at once, even before sign-in is known; a remembered
+  // Following tab waits for the session.
+  const active: Tab | null = tab === "following" ? (viewer ? "following" : loading ? null : "forYou") : "forYou";
 
   return (
     <>
@@ -64,22 +70,21 @@ export function HomeFeed() {
         )}
       </PageHeader>
       <HomeIntro />
-      {loading ? (
+      {active === null ? (
         <PostSkeletons />
       ) : active === "following" ? (
         <PostList source={{ kind: "following" }} empty={<FollowingEmpty />} />
       ) : (
-        <ForYou />
+        <ForYou bucket={bucket} />
       )}
     </>
   );
 }
 
-function ForYou() {
+function ForYou({ bucket }: { bucket: number }) {
   // One time bucket per visit keeps the order stable while reading.
-  const [bucket] = useState(() => bucketOf(Date.now()));
   const [limit, setLimit] = useState(STEP);
-  const result = useQuery(api.feeds.forYou, { bucket, limit });
+  const result = useSeededQuery(api.feeds.forYou, { bucket, limit });
   // Keep showing the last page while a longer one loads.
   const [shown, setShown] = useState(result);
   if (result !== undefined && result !== shown) setShown(result);

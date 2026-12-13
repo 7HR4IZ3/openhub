@@ -15,14 +15,20 @@ import { useAction, useConvexAuth, useQuery } from "convex/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/convex/_generated/api";
+import { useServerSession } from "@/components/data/session";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function useViewer() {
   const { isLoading, isAuthenticated } = useConvexAuth();
-  const viewer = useQuery(api.users.viewer, isAuthenticated ? {} : "skip");
-  return { loading: isLoading || (isAuthenticated && viewer === undefined), viewer: viewer ?? null };
+  const live = useQuery(api.users.viewer, isAuthenticated ? {} : "skip");
+  // What the server rendered for stands in until the browser's own check
+  // finishes, so pages hydrate complete instead of as placeholders.
+  const session = useServerSession();
+  if (live !== undefined) return { loading: false, viewer: live };
+  if (session !== null && (isLoading || isAuthenticated)) return { loading: false, viewer: session.viewer };
+  return { loading: isLoading || isAuthenticated, viewer: null };
 }
 
 export function SignInLink({ className, label = "Sign in with GitHub" }: { className?: string; label?: string }) {

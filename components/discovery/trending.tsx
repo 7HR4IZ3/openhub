@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useSeededQuery } from "@/components/data/seed";
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
@@ -18,7 +18,7 @@ const FIRST = 5;
  * minutes for everyone; the viewer's blocks and mutes still apply.
  */
 export function Trending() {
-  const data = useQuery(api.trending.get, {});
+  const data = useSeededQuery(api.trending.get, {});
   const [all, setAll] = useState(false);
 
   if (data === undefined) {

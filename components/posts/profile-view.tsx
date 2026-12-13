@@ -6,7 +6,8 @@ import { LibraryIcon, LinkIcon, PencilIcon } from "@/components/ui/action-icons"
 import { Tabs } from "@/components/ui/tabs";
 import { CollectionList } from "@/components/collections/collection-list";
 import { PostCard } from "./post-card";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
+import { useSeededQuery } from "@/components/data/seed";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -35,7 +36,7 @@ export function ProfileView({
   /** Top languages from GitHub, rendered on the server (`ProfilePage`). */
   languages?: ReactNode;
 }) {
-  const profile = useQuery(api.users.profile, { login });
+  const profile = useSeededQuery(api.users.profile, { login });
   const user = profile === undefined ? undefined : (profile?.user ?? null);
   const { viewer } = useViewer();
   const signOut = useSignOut();

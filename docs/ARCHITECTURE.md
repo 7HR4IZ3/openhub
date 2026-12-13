@@ -609,6 +609,31 @@ listing it has loaded for as long as the repository stays open.
   show the same excerpts to many readers. The browser never downloads Shiki:
   running it there cost about 600ms of main-thread time per feed on a
   mid-range phone.
+- Pages that open on posts render their first page on the server. Home,
+  Explore's trending posts, profiles (Posts and Replies tabs), a post with
+  its replies and thread, and topic and language pages load their data with
+  `seedQuery` and `seedPage` (`lib/seed.ts`) and wrap their client view in
+  `<Seeded>` (`components/data/seeded.tsx`). The client hooks
+  `useSeededQuery` and `useSeededPaginatedQuery` (`components/data/seed.tsx`)
+  answer from that seed until the live subscription returns, then follow it,
+  so the HTML holds the posts and hydration matches it. Seeds are found by
+  the query's name and its arguments (`seedKey` in `lib/seed-key.ts`), so a
+  seed only answers the exact call it was loaded for; page sizes live there
+  too, for both sides. `<Seeded>` renders the same view unseeded as its
+  Suspense fallback, so a slow query never holds up a page or a navigation.
+- Seeds load as the reader: `lib/seed.ts` passes their own Convex session
+  token, so visibility, blocks and private Likes apply exactly as in the
+  browser, and these pages are rendered per request and never cached as
+  shared. A failed seed loads nothing and the view loads in the browser as
+  before.
+- The root layout's `ServerSession` (`components/data/server-session.tsx`)
+  reads who is signed in from the session cookie (and their `users.viewer`
+  row) and `useViewer` uses it until the browser's own session check
+  finishes, so signed-in and signed-out parts render complete on the server
+  instead of as placeholders.
+- Relative times ("12m") can differ by a minute between the server and the
+  browser; their elements carry `suppressHydrationWarning` and refresh with
+  the next live update.
 - Post text is a safe Markdown subset (no images or headings). READMEs allow
   sanitized HTML, and their relative links and images are rewritten to the
   reader and to GitHub at the same commit.
@@ -623,14 +648,21 @@ line or `[data-ready]` element appears; TBT is the main thread's blocking
 time (long tasks beyond 50ms); JS is the gzip size of the page's scripts.
 Numbers are medians of warm loads.
 
-| Page               | Ready, before | TBT, before | JS, before | Now (ready / TBT / JS) |
-| ------------------ | ------------- | ----------- | ---------- | ---------------------- |
-| Home               | 1246ms        | 352ms       | 578K       | 1221 / 264 / 333K      |
-| Explore            | 1269ms        | 953ms       | 577K       | 1214 / 149 / 335K      |
-| Repository         | 192ms         | 520ms       | 564K       | 189 / 379 / 335K       |
-| File in the reader | 198ms         | 260ms       | 343K       | 192 / 195 / 335K       |
-| Profile            | 1276ms        | 903ms       | 580K       | 1264 / 187 / 335K      |
-| Post               | 1126ms        | 377ms       | 575K       | 1084 / 103 / 333K      |
+| Page               | Ready, before | TBT, before | JS, before  | Now (ready / TBT / JS) |
+| ------------------ | ------------- | ----------- | ----------- | ---------------------- |
+| Page               | Ready, before | LCP, before | TBT, before | JS, before             | Now (ready / LCP / TBT / JS) |
+| ------------------ | ------------- | ----------- | ----------- | ----------             | ---------------------------- |
+| Home               | 1246ms        | 1020ms      | 352ms       | 578K                   | 198 / 468 / 581 / 334K       |
+| Explore            | 1269ms        | 364ms       | 953ms       | 577K                   | 197 / 416 / 150 / 336K       |
+| Repository         | 192ms         | 432ms       | 520ms       | 564K                   | 189 / 424 / 379 / 335K       |
+| File in the reader | 198ms         | 452ms       | 260ms       | 343K                   | 192 / 432 / 195 / 335K       |
+| Profile            | 1276ms        | 1372ms      | 903ms       | 580K                   | 193 / 412 / 374 / 335K       |
+| Post               | 1126ms        | 1176ms      | 377ms       | 575K                   | 199 / 376 / 273 / 333K       |
 
-- Code colour for excerpts moved to the server (see Rendering): Shiki and its
-  WebAssembly regex engine no longer load in the browser.
+1. Code colour for excerpts moved to the server (see Rendering): Shiki and its
+   WebAssembly regex engine no longer load in the browser. Blocking time on
+   Explore fell from 953ms to 149ms.
+2. First pages render on the server (see Rendering), and who is signed in is
+   known there too. Posts appear about 1 second sooner. Hydrating
+   server-rendered cards now happens in one task, so blocking time on pages
+   full of cards went up; the next steps make cards cheaper.

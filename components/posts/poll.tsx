@@ -262,7 +262,7 @@ export function PollCard({ post, className }: { post: PostView; className?: stri
       </ul>
       <p className="mt-2 text-[13px] text-ink-3">
         {formatCount(poll.total)} {poll.total === 1 ? "vote" : "votes"} ·{" "}
-        {poll.closed ? "Final results" : timeLeft(poll.closesAt, now)}
+        <span suppressHydrationWarning>{poll.closed ? "Final results" : timeLeft(poll.closesAt, now)}</span>
       </p>
       {error && (
         <p role="alert" className="mt-1 text-[13px] text-danger">

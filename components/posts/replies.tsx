@@ -1,7 +1,9 @@
 "use client";
 
 import { ShowMore } from "@/components/ui/show-more";
-import { usePaginatedQuery, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
+import { useSeededPaginatedQuery } from "@/components/data/seed";
+import { REPLIES_PAGE } from "@/lib/seed-key";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -14,11 +16,11 @@ import { useLineReply } from "./line-comments";
 import { PostCard, type AnswerFor } from "./post-card";
 import { PostSkeletons } from "./post-list";
 
-const PAGE = 30;
+const PAGE = REPLIES_PAGE;
 
 /** The reply box and the direct replies to `post`, oldest first. */
 export function Replies({ post }: { post: PostView }) {
-  const { results, status, loadMore } = usePaginatedQuery(
+  const { results, status, loadMore } = useSeededPaginatedQuery(
     api.posts.replies,
     { postId: post._id },
     { initialNumItems: PAGE },

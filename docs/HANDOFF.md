@@ -55,7 +55,8 @@ each working session.
   measured with a production build against a local Convex backend and a
   GitHub stand-in, on a throttled phone profile. See "Performance" in
   `docs/ARCHITECTURE.md` for the method and numbers. Built so far: code
-  colour for excerpts comes from the server (`/api/highlight`).
+  colour for excerpts comes from the server (`/api/highlight`); first pages
+  of posts render on the server as the reader (`<Seeded>`, `ServerSession`).
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

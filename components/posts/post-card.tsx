@@ -145,7 +145,9 @@ export function PostCard({
               className="shrink-0 text-ink-3 hover:underline"
               title={new Date(post.createdAt).toLocaleString()}
             >
-              <time dateTime={new Date(post.createdAt).toISOString()}>{timeAgo(post.createdAt)}</time>
+              <time dateTime={new Date(post.createdAt).toISOString()} suppressHydrationWarning>
+                {timeAgo(post.createdAt)}
+              </time>
             </Link>
             {post.editedAt !== null &&
               (detail ? (
