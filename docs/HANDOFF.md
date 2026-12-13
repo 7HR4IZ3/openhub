@@ -67,6 +67,8 @@ each working session.
 - Each slice: tests, visual check, docs (ROADMAP, DESIGN, ARCHITECTURE,
   LAUNCH hand checks, the plan's "As built" note), all checks, one commit,
   pushed.
+- Push to `main` only (`git push origin HEAD:main`). Don't push to the
+  session's `claude/...` working branch.
 
 ## Next
 
