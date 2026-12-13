@@ -42,6 +42,7 @@ small, pinned code excerpts that posts quote.
 | `components/settings` | `/settings/privacy`: blocked accounts and mutes |
 | `components/moderation` | The report dialog and `/admin/reports` (queue and log) |
 | `convex/` | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `quote.ts` (every code fetch), `bookmarks.ts` (folders), `snippets.ts` (the library), `collections.ts`, `pools.ts` (workpools), `migrations.ts` |
+| `app/[owner]/[repo]/[[...rest]]` | The GitHub URL swap: redirects a GitHub path on OpenHub's domain to the reader (`swapTarget` in `lib/source.ts`) |
 | `proxy.ts` | Refreshes the session before each request; keeps signed-out users off `/compose`, `/bookmarks`, `/snippets` and the other private pages |
 
 ## Data model (Convex)
@@ -436,6 +437,15 @@ only skips blocked pairs, to keep feeds dense.
   `lib/rss.ts` drops removed and held posts again before writing the XML.
 - Both are rendered per request (`force-dynamic`); the CDN may keep a feed
   for 10 minutes.
+- **GitHub URL swap:** `app/[owner]/[repo]/[[...rest]]/route.ts` catches
+  any two-or-more-segment path that no OpenHub route claims (static routes
+  win) and answers with a 307 from `swapTarget` (`lib/source.ts`): `tree`
+  to a folder; `blob`, `blame` and `raw` to a file; `commit` and `compare`
+  to `/compose?link=`, which pins the change; any other repository page to
+  the repository. GitHub's own top-level names and OpenHub's routes are a
+  404. The `Location` has no fragment, so browsers keep `#L10-L20`. The
+  handler fetches nothing; the reader decides whether the repository is
+  public.
 
 ## Caching
 

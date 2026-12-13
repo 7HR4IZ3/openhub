@@ -204,6 +204,16 @@ after a deploy that touches it.
       each page's source has a `<link rel="alternate" type="application/rss+xml">`.
       An unknown login answers 404.
 
+### Phase 4b: reach
+
+- [ ] Swap `github.com` for OpenHub's domain in a file link with lines,
+      e.g. `https://<openhub>/tokio-rs/tokio/blob/master/tokio/src/lib.rs#L10-L20`:
+      the reader opens at those lines, highlighted. A folder link opens
+      the folder, a repository link the repository, an issue or pull
+      request link the repository. A commit or compare link opens Write
+      with the change (after sign-in). `https://<openhub>/settings/profile`
+      and `https://<openhub>/<owner>` alone answer 404.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the
@@ -212,3 +222,6 @@ after a deploy that touches it.
   `npx convex dev` or a deploy regenerates it.
 - Comparing across forks (`base...owner:repo:head`) was built from GitHub's
   documentation; the build sandbox couldn't reach GitHub's API to try it.
+- The GitHub URL swap can't open an owner named like an OpenHub route
+  (`u`, `t`, `posts`, `explore`, `repos`, …): OpenHub's page wins. A branch
+  with a slash in a swapped link is read as its first segment.

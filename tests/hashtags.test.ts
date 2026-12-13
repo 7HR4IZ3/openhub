@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { extractHashtags, postTagsFrom, readerUrlForGitHub } from "@/lib/source";
+import { extractHashtags, postTagsFrom, readerUrlForGitHub, swapTarget } from "@/lib/source";
 import { asUser, lines, makeUser, page, ref, setup, stubGitHub, type T } from "./helpers";
 
 describe("extractHashtags", () => {
@@ -108,5 +108,56 @@ describe("hashtag tags", () => {
     ]);
     expect(await tagged(t, "t:lexers")).toEqual([]);
     expect(await tagged(t, "t:tokenizers")).toEqual([id]);
+  });
+});
+
+describe("swapTarget (GitHub URL swap)", () => {
+  it("opens repositories, folders and files in the reader", () => {
+    expect(swapTarget("/tokio-rs/tokio")).toBe("/repos/tokio-rs/tokio");
+    expect(swapTarget("/tokio-rs/tokio.git")).toBe("/repos/tokio-rs/tokio");
+    expect(swapTarget("/tokio-rs/tokio/tree/master")).toBe("/repos/tokio-rs/tokio/tree/master");
+    expect(swapTarget("/tokio-rs/tokio/tree/master/tokio/src")).toBe("/repos/tokio-rs/tokio/tree/master/tokio/src");
+    expect(swapTarget("/tokio-rs/tokio/blob/master/tokio/src/lib.rs")).toBe(
+      "/repos/tokio-rs/tokio/blob/master/tokio/src/lib.rs",
+    );
+    expect(swapTarget("/a/b/blame/main/src/x.rs")).toBe("/repos/a/b/blob/main/src/x.rs");
+    expect(swapTarget("/a/b/raw/main/src/x.rs")).toBe("/repos/a/b/blob/main/src/x.rs");
+    expect(swapTarget("/a/b/blob/main/My%20File.md")).toBe("/repos/a/b/blob/main/My%20File.md");
+  });
+
+  it("opens commits and comparisons in Write", () => {
+    const sha = "a".repeat(40);
+    expect(swapTarget(`/a/b/commit/${sha}`)).toBe(
+      `/compose?link=${encodeURIComponent(`https://github.com/a/b/commit/${sha}`)}`,
+    );
+    expect(swapTarget("/a/b/compare/main...feat/x")).toBe(
+      `/compose?link=${encodeURIComponent("https://github.com/a/b/compare/main...feat/x")}`,
+    );
+    expect(swapTarget("/a/b/compare/main...fork:dev")).toBe(
+      `/compose?link=${encodeURIComponent("https://github.com/a/b/compare/main...fork%3Adev")}`,
+    );
+  });
+
+  it("opens the repository for its other pages", () => {
+    expect(swapTarget("/a/b/issues/1")).toBe("/repos/a/b");
+    expect(swapTarget("/a/b/pull/12/files")).toBe("/repos/a/b");
+    expect(swapTarget("/a/b/commit/not-a-sha")).toBe("/repos/a/b");
+    expect(swapTarget("/a/b/tree")).toBe("/repos/a/b");
+  });
+
+  it("refuses GitHub's and OpenHub's own pages and unsafe paths", () => {
+    for (const path of [
+      "/",
+      "/tokio-rs",
+      "/settings/profile",
+      "/orgs/rust-lang/repositories",
+      "/u/ada/replies",
+      "/explore/x",
+      "/a/b/blob/main/../../etc",
+      "/a/b%2Fc",
+      "/a/%E0%A4%A",
+    ]) {
+      expect(swapTarget(path), path).toBeNull();
+    }
   });
 });

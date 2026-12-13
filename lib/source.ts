@@ -625,6 +625,46 @@ export function readerUrlForGitHub(href: string): string | null {
   return null;
 }
 
+/** Top-level paths OpenHub serves itself: a GitHub owner with one of these names can't be swapped. */
+export const OPENHUB_ROUTES = new Set(
+  "admin api auth bookmarks compose embed explore lang notifications posts repos rss settings signin snippets t u".split(
+    " ",
+  ),
+);
+
+/**
+ * The GitHub URL swap (F52): where `https://<openhub>/<path>` should land
+ * when `<path>` is a GitHub path, or null for a 404. Files and folders open
+ * in the reader (the browser keeps the `#L10-L20` fragment across the
+ * redirect), commits and comparisons open in Write, and any other page of a
+ * repository opens the repository. `pathname` is the raw, encoded path.
+ */
+export function swapTarget(pathname: string): string | null {
+  let parts: string[];
+  try {
+    parts = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+  const [owner, rawRepo, kind, ref, ...rest] = parts;
+  const repo = rawRepo?.replace(/\.git$/, "");
+  if (!owner || !repo) return null;
+  const lower = owner.toLowerCase();
+  if (GITHUB_RESERVED.has(lower) || OPENHUB_ROUTES.has(lower)) return null;
+  if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) return null;
+  const path = rest.join("/");
+  if (path && !isSafeRepoPath(path)) return null;
+  if (kind === "tree" && ref) return readerTreeUrl(owner, repo, ref, path || undefined);
+  if ((kind === "blob" || kind === "blame" || kind === "raw") && ref) {
+    return path ? readerBlobUrl(owner, repo, ref, path) : readerTreeUrl(owner, repo, ref);
+  }
+  if (kind === "commit" || kind === "compare") {
+    const link = `https://github.com/${parts.slice(0, 4).map(encodeURIComponent).join("/")}${path ? `/${encodePath(path)}` : ""}`;
+    if (parseGitHubChangeUrl(link)) return `/compose?link=${encodeURIComponent(link)}`;
+  }
+  return readerTreeUrl(owner, repo);
+}
+
 /*
  * Polls: 2–4 options of up to 50 characters, open for one of four
  * durations. One vote each, never changed.

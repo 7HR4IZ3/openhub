@@ -58,6 +58,15 @@ becomes `https://<openhub>/tokio-rs/tokio/blob/master/tokio/src/lib.rs#L10-L20`.
 **Done when:** tests cover each kind of link, reserved names, unsafe paths
 and `.git`, and `docs/LAUNCH.md` has a hand check in a real browser.
 
+**As built:** `swapTarget` in `lib/source.ts`, `tests/hashtags.test.ts`.
+`OPENHUB_ROUTES` refuses paths under OpenHub's own top-level routes
+(`/explore/x`), in case Next.js falls through to the catch-all when a
+static route has no such child. `/<owner>/<repo>/tree` or `blob` with no
+ref opens the repository. Checked against a production build: a file link
+with `#L10-L20` lands on the reader with the fragment kept in Chromium,
+and GitHub's own pages and a bare owner answer 404. No UI changed, so there
+was nothing to check at 390, 768 or 1440px.
+
 ### 4b.2 Copy as image (F31) — M
 
 - **Renderer:** `CodeImage` in `lib/og.tsx`: the excerpt's repository,
