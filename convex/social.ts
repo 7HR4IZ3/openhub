@@ -186,9 +186,10 @@ export const unfollow = mutation({
   },
 });
 
-const vFollowEntry = v.object({ user: vPublicUser, viewerFollows: v.boolean(), isViewer: v.boolean() });
+export const vFollowEntry = v.object({ user: vPublicUser, viewerFollows: v.boolean(), isViewer: v.boolean() });
 
-async function followEntries(ctx: QueryCtx, ids: Id<"users">[]) {
+/** People as list entries, without suspended accounts (except the viewer). */
+export async function followEntries(ctx: QueryCtx, ids: Id<"users">[]) {
   const viewerId = await getAuthUserId(ctx);
   const entries = [];
   for (const id of ids) {

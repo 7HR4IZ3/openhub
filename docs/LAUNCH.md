@@ -55,6 +55,7 @@ setting, a manual step or a hand check adds a line here.
 | Phase 4 (edits, hashtags, polls, drafts, scheduling, diffs, images)         | nothing: optional fields and new `pollVotes`, `drafts`, `scheduledPosts` and `uploads` tables. Older text posts' hashtags aren't backfilled. The daily "delete unused image uploads" cron starts with the deploy. | —                                 |
 | Phase 3b.1 (topic follows)                                                  | nothing: new `tagFollows` and `tagStats` tables, an optional `feedItems.tag` and its index                                                                                                                        | —                                 |
 | Phase 3b.2 (suggested people)                                               | nothing: a new `suggestionDismissals` table                                                                                                                                                                       | —                                 |
+| Phase 3b.4 (repository hub)                                                 | `migrations:runAll --prod` fills `fileStats` and `repoPeople` from older posts (it recounts, so it is safe to run again)                                                                                          | run once after the 3b.4 deploy    |
 | Phase 3b.5 (readable picks)                                                 | nothing; to fill "Good first reads" before the daily cron, `npx convex run picks:refresh --prod`                                                                                                                  | —                                 |
 | Phase 3b.6 (Likes, Edit profile)                                            | nothing: a new `reactions.by_user_kind` index, built on deploy, and optional `users.likesPublic` and `showLanguages`. Everyone's likes start private.                                                             | —                                 |
 | Phase 4b (videos, poll options' code, thread parts, own GitHub tokens)      | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`, `scheduledPosts.parts[].diff` and `.poll`), and new `githubTokens` and `githubConnects` tables      | —                                 |
@@ -322,6 +323,13 @@ after a deploy that touches it.
       `language:go` in the box with the Rust pill on still searches Rust.
       A repository with OpenHub posts shows the reply glyph and its count;
       Discussed keeps only those. × clears every filter.
+- [ ] After `migrations:runAll`, open a repository with posts: files and
+      folders that posts quote end with an accent dot in the tree (and in
+      the folder list on a phone), stronger with more posts; hover shows
+      the count. Discussion → Top lists its most-engaged posts; People
+      lists who posts about it (with counts), then its followers. Post
+      about a new file: its dot appears; delete the post: it goes. A
+      person you blocked, or a suspended account, isn't in People.
 - [ ] After `picks:refresh` (or a day's cron), Explore shows "Good first
       reads" above "New this week": five repositories with reason chips,
       and a count leading to `/explore/reads`. The language chips narrow

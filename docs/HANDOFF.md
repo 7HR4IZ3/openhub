@@ -47,7 +47,9 @@ each working session.
   `/settings/profile`, asked for during the slice), 3b.1 (following
   topics and languages), 3b.2 (suggested people), 3b.3 (Explore's
   repository filters and discussion counts), 3b.5 (readable picks: "Good
-  first reads"). The "As
+  first reads"), 3b.4 (the repository hub: Top and People tabs, heat dots
+  in the file tree). Phase 3b is complete; 3b.4 needs its migrations run
+  (LAUNCH). The "As
   built" notes in `docs/plans/phase-3b.md` record what differs.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand

@@ -17,6 +17,7 @@ import {
   emptyReactionCounts,
   MAX_POST_CHARS,
   pollRefs,
+  postCounts,
   postSources,
   vPostView,
   vDiffRef,
@@ -36,6 +37,7 @@ import {
   type PostImage,
   type PostSource,
 } from "./schema";
+import { engagement } from "./ranking";
 import { blockedPair, canSee, toVisibleViews } from "./visibility";
 import {
   countLinks,
@@ -90,6 +92,51 @@ export const byRepo = query({
       .order("desc")
       .paginate(paginationOpts);
     return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, LIST) };
+  },
+});
+
+/** Recent top-level posts read for a repository's Top tab. */
+const TOP_SCAN = 200;
+/** Posts the Top tab shows. */
+const TOP_POSTS = 30;
+
+/**
+ * A repository's best posts: of its last 200 top-level posts, the 30 with
+ * the most engagement (`ranking.engagement`, no freshness decay), newer
+ * first on ties.
+ */
+export const topByRepo = query({
+  args: { owner: v.string(), repo: v.string() },
+  returns: v.array(vPostView),
+  handler: async (ctx, { owner, repo }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const recent = await ctx.db
+      .query("posts")
+      .withIndex("by_repo_kind", (q) => q.eq("repoKey", repoKey(owner, repo)).eq("isReply", false))
+      .order("desc")
+      .take(TOP_SCAN);
+    const ranked = recent
+      .filter((p) => !p.removedAt && !p.heldAt)
+      .map((p) => {
+        const c = postCounts(p);
+        const value = engagement({
+          reactions: c.reactionTotal,
+          replies: c.replyCount,
+          reposts: c.repostCount,
+          quotes: c.quoteCount,
+          bookmarks: p.bookmarkCount ?? 0,
+        });
+        return { p, value };
+      })
+      .sort((a, b) => b.value - a.value || b.p._creationTime - a.p._creationTime);
+    // A few spare, since the viewer's blocks and mutes can drop some.
+    const views = await toVisibleViews(
+      ctx,
+      viewerId,
+      ranked.slice(0, TOP_POSTS + 10).map((r) => r.p),
+      LIST,
+    );
+    return views.slice(0, TOP_POSTS);
   },
 });
 

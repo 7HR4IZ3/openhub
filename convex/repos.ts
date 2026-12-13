@@ -2,12 +2,16 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { action, internalQuery, query } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { action, internalQuery, query, type QueryCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./functions";
 import { fetchRepoMeta } from "./github";
 import { userToken } from "./githubTokens";
 import { requireUser, requireWriterById } from "./guards";
 import { enforceLimit } from "./limits";
+import { vPublicUser } from "./model";
+import { followEntries } from "./social";
+import { blockedPair } from "./visibility";
 import { DISCUSSED_CAP, isValidRepoPart, repoKey } from "../lib/source";
 
 /** Whether the repository is already known to be public (it has a stats row). */
@@ -156,5 +160,90 @@ export const discussed = query({
       if (visible > 0) out.push({ repoKey: key, posts: visible });
     }
     return out;
+  },
+});
+
+/** Paths read for the file tree's heat dots. */
+export const HEAT_PATHS = 500;
+
+/**
+ * The repository hub's heat (F39): the most-discussed files, with how many
+ * visible posts quote each. The client sums them into folders. Counts are
+ * public, the same for everyone.
+ */
+export const fileHeat = query({
+  args: { owner: v.string(), repo: v.string() },
+  returns: v.array(v.object({ path: v.string(), posts: v.number() })),
+  handler: async (ctx, { owner, repo }) => {
+    const rows = await ctx.db
+      .query("fileStats")
+      .withIndex("by_repo_posts", (q) => q.eq("repoKey", repoKey(owner, repo)))
+      .order("desc")
+      .take(HEAT_PATHS);
+    return rows.map((r) => ({ path: r.path, posts: r.posts }));
+  },
+});
+
+const vPersonEntry = v.object({
+  user: vPublicUser,
+  viewerFollows: v.boolean(),
+  isViewer: v.boolean(),
+  /** Posts and replies about the repository; null for a follower. */
+  posts: v.union(v.number(), v.null()),
+});
+
+/** List entries for people, without suspended accounts or anyone blocked either way with the viewer. */
+async function personEntries(ctx: QueryCtx, people: { userId: Id<"users">; posts: number | null }[]) {
+  const viewerId = await getAuthUserId(ctx);
+  const visible = [];
+  for (const p of people) {
+    if (viewerId !== null && (await blockedPair(ctx, viewerId, p.userId))) continue;
+    visible.push(p);
+  }
+  const entries = await followEntries(
+    ctx,
+    visible.map((p) => p.userId),
+  );
+  const posts = new Map(visible.map((p) => [p.userId, p.posts]));
+  return entries.map((e) => ({ ...e, posts: posts.get(e.user._id) ?? null }));
+}
+
+/** People who post about a repository, most posts first. */
+export const people = query({
+  args: { owner: v.string(), repo: v.string(), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(vPersonEntry),
+  handler: async (ctx, { owner, repo, paginationOpts }) => {
+    const page = await ctx.db
+      .query("repoPeople")
+      .withIndex("by_repo_posts", (q) => q.eq("repoKey", repoKey(owner, repo)))
+      .order("desc")
+      .paginate(paginationOpts);
+    return {
+      ...page,
+      page: await personEntries(
+        ctx,
+        page.page.map((r) => ({ userId: r.userId, posts: r.posts })),
+      ),
+    };
+  },
+});
+
+/** People who follow a repository, most recent first. */
+export const followers = query({
+  args: { owner: v.string(), repo: v.string(), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(vPersonEntry),
+  handler: async (ctx, { owner, repo, paginationOpts }) => {
+    const page = await ctx.db
+      .query("repoFollows")
+      .withIndex("by_repo", (q) => q.eq("repoKey", repoKey(owner, repo)))
+      .order("desc")
+      .paginate(paginationOpts);
+    return {
+      ...page,
+      page: await personEntries(
+        ctx,
+        page.page.map((r) => ({ userId: r.userId, posts: null })),
+      ),
+    };
   },
 });

@@ -209,6 +209,33 @@ The plan as written:
   quoting several files), the migrations, and the people list's visibility
   rules; the tree checked at the three widths in both themes.
 
+**As built** (shipped): as planned, with these choices.
+
+- A post counts while it is neither held nor removed. The posts trigger
+  adds it on insert, and on any update that changes that (approval,
+  removal, restore, the author deleting a post that has replies) adds or
+  takes it away; deleting a counted post takes it away
+  (`convex/repoStats.ts`). Poll options' code counts like a post's
+  sources. `repoPeople` counts replies with code too (any post whose
+  `repoKey` is the repository).
+- The migrations recount rather than add, so running them twice is safe:
+  `fileStats` runs over `codeRefs` and recounts each file once (at its
+  first ref; up to 4,000 refs a file), and `repoPeople` runs over posts
+  and recounts each repository once (at its first post; up to 8,000
+  posts). Both run after `codeRefsBackfill` in `migrations:runAll`.
+- Top is its own query, `posts.topByRepo` (30 posts from the last 200,
+  by `ranking.engagement`), rather than a `sort` on the paginated
+  `posts.byRepo`: a ranked list doesn't page by cursor.
+- Heat dots: an accent dot at 45%, 70% or full strength for 1–2, 3–9 and
+  10+ posts (`heatLevel`), with the count on hover, at the end of each row
+  in the tree and in the folder list (so phones see them without the
+  drawer). Folders sum the files under them (`heatByPath`). The tree reads
+  `repos.fileHeat` once, in the tree's provider.
+- People: "Posting about <repo>" (a reply glyph and each person's count),
+  then "Following <repo>" (an eye glyph), each with Follow pills and Show
+  more. Suspended people and anyone blocked either way with the viewer
+  are left out.
+
 ### 3b.5 Readable picks (F40) — M
 
 - **Scoring:** `readableScore(meta)` in `lib/source.ts`, pure and tested.

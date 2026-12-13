@@ -1,11 +1,13 @@
 "use client";
 
 import { ChevronRightIcon, Cross2Icon, ReloadIcon } from "@radix-ui/react-icons";
+import { useQuery } from "convex/react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TreeEntry } from "@/lib/github";
-import { parentDirs, parseReaderPath, readerBlobUrl, readerTreeUrl } from "@/lib/source";
+import { api } from "@/convex/_generated/api";
+import { heatByPath, heatLevel, parentDirs, parseReaderPath, readerBlobUrl, readerTreeUrl } from "@/lib/source";
 import { cn } from "@/lib/utils";
 import { EntryIcon, FolderGlyph } from "./file-list";
 
@@ -24,6 +26,8 @@ type TreeContext = {
   retry: (path: string) => void;
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
+  /** Posts about each discussed file and folder (F39). */
+  heat: Map<string, number>;
 };
 
 const Ctx = createContext<TreeContext | null>(null);
@@ -58,7 +62,9 @@ export function RepoTreeProvider({
   const pathname = usePathname() ?? "";
   const loc = parseReaderPath(pathname);
   const here =
-    loc && loc.owner.toLowerCase() === owner.toLowerCase() && loc.repo.toLowerCase() === repo.toLowerCase() ? loc : null;
+    loc && loc.owner.toLowerCase() === owner.toLowerCase() && loc.repo.toLowerCase() === repo.toLowerCase()
+      ? loc
+      : null;
   const refName = here?.ref ?? defaultBranch;
   const mode = here?.mode ?? "root";
   const path = here?.path ?? "";
@@ -71,6 +77,8 @@ export function RepoTreeProvider({
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [drawerOpen, setDrawerOpen] = useState(false);
   const requested = useRef(new Set<string>(initial ? [key(defaultBranch, "")] : []));
+  const heatRows = useQuery(api.repos.fileHeat, { owner, repo });
+  const heat = useMemo(() => heatByPath(heatRows ?? []), [heatRows]);
 
   const load = useCallback(
     (ref: string, dir: string, force = false) => {
@@ -127,8 +135,9 @@ export function RepoTreeProvider({
       retry: (p) => load(refName, p, true),
       drawerOpen,
       setDrawerOpen,
+      heat,
     };
-  }, [owner, repo, refName, mode, path, trail, dirs, overrides, drawerOpen, load]);
+  }, [owner, repo, refName, mode, path, trail, dirs, overrides, drawerOpen, load, heat]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -145,7 +154,10 @@ export function RepoTree({ className, inDrawer = false }: { className?: string; 
         )}
       >
         <span className="text-[13px] font-semibold">Files</span>
-        <span className="truncate rounded-full bg-sunken px-2 py-0.5 font-mono text-[11.5px] text-ink-2" title={refName}>
+        <span
+          className="truncate rounded-full bg-sunken px-2 py-0.5 font-mono text-[11.5px] text-ink-2"
+          title={refName}
+        >
           {refName}
         </span>
       </div>
@@ -255,13 +267,36 @@ function TreeItem({ entry, depth }: { entry: TreeEntry; depth: number }) {
             className="flex h-full min-w-0 flex-1 items-center gap-2 outline-none focus-visible:underline"
           >
             {isDir ? <FolderGlyph className="shrink-0 text-ink-2" /> : <EntryIcon entry={entry} />}
-            <span className="truncate">{entry.name}</span>
+            <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+            <HeatDot path={entry.path} />
             <PendingDot />
           </Link>
         )}
       </div>
       {open && <TreeLevel dir={entry.path} depth={depth + 1} />}
     </li>
+  );
+}
+
+const HEAT_OPACITY = ["", "opacity-45", "opacity-70", "opacity-100"];
+
+/**
+ * How discussed a file or folder is: an accent dot, stronger with more
+ * posts, and the count on hover. Nothing when no one has posted about it.
+ * Used in the tree and in the folder list; outside the reader it shows
+ * nothing.
+ */
+export function HeatDot({ path, className }: { path: string; className?: string }) {
+  const tree = useContext(Ctx);
+  const posts = tree?.heat.get(path) ?? 0;
+  const level = heatLevel(posts);
+  if (level === 0) return null;
+  const label = `${posts} ${posts === 1 ? "post" : "posts"}`;
+  return (
+    <span className={cn("flex size-4 shrink-0 items-center justify-center", className)} title={label}>
+      <span aria-hidden className={cn("size-1.5 rounded-full bg-accent", HEAT_OPACITY[level])} />
+      <span className="sr-only">{label}</span>
+    </span>
   );
 }
 

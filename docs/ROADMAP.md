@@ -72,7 +72,7 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 - [x] **F35 Search posts and people.** Full-text search beside repository search.
 - [ ] **F36 Topic and language pages.** `/t/rust`: top posts, active repositories, people. _(Pages with the newest posts, and topic chips on repositories and posts, are done; active repositories and people are next.)_
 - [x] **F37 Explore filters.** Language, stars, recently active, has discussion, good first read (3b.5).
-- [ ] **F39 Repository hub.** Top posts, most-discussed files (a heatmap on the tree), active people, followers.
+- [x] **F39 Repository hub.** Top posts, most-discussed files (a heatmap on the tree), active people, followers.
 - [x] **F40 Readable picks.** Small, well-structured repositories for learners.
 - [x] **F41 Discussion markers in the reader.** Lines that posts quote are marked in the gutter; open the thread in place.
 - [x] **F46 Richer profiles.** Bio, links, pinned post, top languages, and Posts, Replies, Snippets, Collections and Likes tabs. _(Top languages come from the person's public GitHub repositories and can be hidden; Likes are private unless the person makes them public. Both are set on `/settings/profile`, with the bio and website. Snippets stay a private library at `/snippets`, so profiles have no Snippets tab.)_

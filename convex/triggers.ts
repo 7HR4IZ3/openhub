@@ -5,6 +5,7 @@ import type { MutationCtx } from "./_generated/server";
 import { extractMentions } from "../lib/source";
 import { emptyReactionCounts } from "./model";
 import { addCodeRefs, deleteCodeRefs } from "./codeRefs";
+import { countPost, counts } from "./repoStats";
 import { addPostTags, deletePostTags } from "./tagWrite";
 import type { Anchor, AnchorCount } from "./schema";
 import { notify } from "./notify";
@@ -97,10 +98,14 @@ triggers.register("posts", async (ctx, change) => {
     // Held and removed posts are filtered when read, so every post's code is recorded.
     await addCodeRefs(ctx, change.id, change.newDoc);
     await addPostTags(ctx, change.id, change.newDoc);
+    if (counts(change.newDoc)) await countPost(ctx, change.newDoc, 1);
     // A held post is counted, notified and fanned out once it is approved.
     if (!change.newDoc.heldAt) await publish(ctx, change.id, change.newDoc);
   } else if (change.operation === "update") {
     if (change.oldDoc.heldAt && !change.newDoc.heldAt) await publish(ctx, change.id, change.newDoc);
+    // Approved, removed or restored: the repository hub's counts follow.
+    const was = counts(change.oldDoc);
+    if (was !== counts(change.newDoc)) await countPost(ctx, was ? change.oldDoc : change.newDoc, was ? -1 : 1);
     // An edit notifies only the people it mentions for the first time.
     const edited = change.newDoc.editedAt !== change.oldDoc.editedAt && change.newDoc.body !== change.oldDoc.body;
     if (edited && !change.newDoc.heldAt && !change.newDoc.removedAt && !ctx.quiet) {
@@ -126,6 +131,7 @@ triggers.register("posts", async (ctx, change) => {
     if (post.quoteOfId && !post.heldAt) await bump(ctx, post.quoteOfId, "quoteCount", -1);
     await deleteCodeRefs(ctx, change.id);
     await deletePostTags(ctx, change.id);
+    if (counts(post)) await countPost(ctx, post, -1);
     await unaccept(ctx, post, change.id);
     // Only the last continuation can be deleted outright (earlier ones have a reply), so numbers stay 1…n.
     if (post.threadIndex && post.rootId) await bump(ctx, post.rootId, "threadCount", -1);

@@ -1265,3 +1265,26 @@ export function choosePicks<P extends { score: number; language: string; stars: 
   }
   return out;
 }
+
+/*
+ * The repository hub's heat (F39): how many posts quote each file, summed
+ * into every folder above it, for the dots in the file tree.
+ */
+
+/** Per path, the posts about it: a file's own, a folder's summed from the files under it. */
+export function heatByPath(files: readonly { path: string; posts: number }[]): Map<string, number> {
+  const heat = new Map<string, number>();
+  for (const { path, posts } of files) {
+    if (posts <= 0) continue;
+    heat.set(path, (heat.get(path) ?? 0) + posts);
+    for (const dir of parentDirs(path)) {
+      if (dir) heat.set(dir, (heat.get(dir) ?? 0) + posts);
+    }
+  }
+  return heat;
+}
+
+/** A dot's strength: 1 for a post or two, 2 from 3, 3 from 10. */
+export function heatLevel(posts: number): 0 | 1 | 2 | 3 {
+  return posts <= 0 ? 0 : posts >= 10 ? 3 : posts >= 3 ? 2 : 1;
+}

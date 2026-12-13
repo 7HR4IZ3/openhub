@@ -4,6 +4,7 @@ import type { DataModel } from "./_generated/dataModel";
 import { quietInternalMutation } from "./functions";
 import { emptyReactionCounts, postSources } from "./model";
 import { addCodeRefs } from "./codeRefs";
+import { recountFile, recountPeople } from "./repoStats";
 import { postSearchText, userSearchText } from "../lib/source";
 
 /**
@@ -142,6 +143,38 @@ export const codeRefsBackfill = migrations.define({
   },
 });
 
+/**
+ * Phase 3b.4: the repository hub's file counts, recounted from `codeRefs`
+ * once per file (at the file's first ref), so running it again only
+ * corrects drift.
+ */
+export const fileStats = migrations.define({
+  table: "codeRefs",
+  batchSize: 20,
+  migrateOne: async (ctx, ref) => {
+    const first = await ctx.db
+      .query("codeRefs")
+      .withIndex("by_file", (q) => q.eq("repoKey", ref.repoKey).eq("path", ref.path))
+      .first();
+    if (first?._id === ref._id) await recountFile(ctx, ref.repoKey, ref.path);
+  },
+});
+
+/** Phase 3b.4: who posts about each repository, recounted once per repository (at its first post). */
+export const repoPeople = migrations.define({
+  table: "posts",
+  batchSize: 20,
+  migrateOne: async (ctx, post) => {
+    if (!post.repoKey) return;
+    const key = post.repoKey;
+    const first = await ctx.db
+      .query("posts")
+      .withIndex("by_repo_kind", (q) => q.eq("repoKey", key))
+      .first();
+    if (first?._id === post._id) await recountPeople(ctx, key);
+  },
+});
+
 export const runAll = migrations.runner([
   internal.migrations.postsToV3,
   internal.migrations.commentsToReplies,
@@ -150,4 +183,6 @@ export const runAll = migrations.runner([
   internal.migrations.postsSearchText,
   internal.migrations.usersSearchText,
   internal.migrations.codeRefsBackfill,
+  internal.migrations.fileStats,
+  internal.migrations.repoPeople,
 ]);

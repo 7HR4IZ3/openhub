@@ -292,7 +292,15 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   asker sees Accept answer (or Undo accept) in each direct reply's "…"
   menu. The accepted answer is pinned above the other replies on a faint
   accent wash, under an accent "Accepted answer" line with the check. A
-  repository's Discussion has Posts and Questions tabs.
+  repository's Discussion has Posts, Top, Questions and People tabs. Top
+  is its best-engaged posts; People lists "Posting about <repo>" (reply
+  glyph, each person's post count) then "Following <repo>" (eye glyph),
+  as people rows with Follow pills.
+- **Heat dots** (`HeatDot` in `components/reader/repo-tree.tsx`): a
+  discussed file or folder ends its row in the file tree and in the
+  folder list with a 6px accent dot, at 45%, 70% or full opacity for
+  1–2, 3–9 and 10+ posts; hovering shows the count. Folders count the
+  posts about the files under them.
 - **Threads in feeds and on the post page:** a feed card of a thread's
   first post has an accent "Show this thread" link with the thread icon
   under its content. The first post's page shows the continuations right

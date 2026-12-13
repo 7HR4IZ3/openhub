@@ -281,6 +281,17 @@ small, pinned code excerpts that posts quote.
   the viewer can see (`toVisibleViews`), and returns the ranges quoted at
   the commit being read (`marks`) and the posts, each flagged `atCommit`.
   Ranges at other commits are listed but not marked, since lines move.
+- **Repository hub** (`convex/repoStats.ts`): `fileStats { repoKey,
+path, posts }` (`by_file`, `by_repo_posts`) and `repoPeople { repoKey,
+userId, posts, lastAt }` (`by_pair`, `by_repo_posts`), kept by the
+  posts trigger: a post counts while neither held nor removed, once per
+  file it quotes, and a row goes at 0. `repos.fileHeat` reads the 500
+  most-discussed files (the client sums folders with `heatByPath`);
+  `repos.people` and `repos.followers` page `repoPeople` and
+  `repoFollows`, leaving out suspended people and blocks either way.
+  `posts.topByRepo` ranks the last 200 top-level posts by engagement.
+  Migrations `fileStats` and `repoPeople` recount from `codeRefs` and
+  posts.
 - **Tags** (`convex/tags.ts`, `convex/tagWrite.ts`): `fetchSources` saves
   each public repository's GitHub topics and primary language in
   `repoTags` (as `t:<topic>` and `l:<language>`, lowercased, the language

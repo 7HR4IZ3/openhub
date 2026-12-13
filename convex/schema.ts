@@ -347,6 +347,30 @@ export default defineSchema({
   }).index("by_kind_rank", ["kind", "rank"]),
 
   /**
+   * The repository hub (F39): how many visible posts quote each file, kept
+   * by the posts trigger (`convex/repoStats.ts`). A post counts once per
+   * file however many ranges it quotes; held and removed posts don't
+   * count. A row goes when its count reaches 0.
+   */
+  fileStats: defineTable({
+    repoKey: v.string(),
+    path: v.string(),
+    posts: v.number(),
+  })
+    .index("by_file", ["repoKey", "path"])
+    .index("by_repo_posts", ["repoKey", "posts"]),
+
+  /** Who posts about a repository: visible posts and replies per person, and the latest. */
+  repoPeople: defineTable({
+    repoKey: v.string(),
+    userId: v.id("users"),
+    posts: v.number(),
+    lastAt: v.number(),
+  })
+    .index("by_pair", ["repoKey", "userId"])
+    .index("by_repo_posts", ["repoKey", "posts"]),
+
+  /**
    * Readable picks (F40): small public repositories that are good first
    * reads, chosen daily by `picks.refresh` from GitHub searches. A refresh
    * replaces the shown rows; a hidden row (an admin's `picks.hide`) is

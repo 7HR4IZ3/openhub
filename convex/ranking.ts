@@ -28,9 +28,13 @@ export type Signals = {
 export const WINDOW_HOURS = 72;
 export const BUCKET_MS = 10 * 60 * 1000;
 
+/** A post's engagement, the top of `score` without the age: a repository's Top tab ranks by it. */
+export function engagement(s: Pick<Signals, "reactions" | "replies" | "reposts" | "quotes" | "bookmarks">): number {
+  return 1 + s.reactions + 2 * s.replies + 3 * s.reposts + 2 * s.quotes + s.bookmarks;
+}
+
 export function score(s: Signals): number {
-  const engagement = 1 + s.reactions + 2 * s.replies + 3 * s.reposts + 2 * s.quotes + s.bookmarks;
-  let value = engagement / Math.pow(Math.max(0, s.ageHours) + 2, 1.5);
+  let value = engagement(s) / Math.pow(Math.max(0, s.ageHours) + 2, 1.5);
   if (s.followsAuthor) value *= 1.6;
   if (s.followsRepo) value *= 1.4;
   if (s.followsTag) value *= 1.3;

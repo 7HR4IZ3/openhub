@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { TreeEntry } from "@/lib/github";
 import { readerBlobUrl, readerTreeUrl } from "@/lib/source";
 import { cn } from "@/lib/utils";
+import { HeatDot } from "./repo-tree";
 
 export function FolderGlyph({ className }: { className?: string }) {
   return (
@@ -74,7 +75,8 @@ export function FileList({
         const inner = (
           <>
             <EntryIcon entry={e} />
-            <span className={cn("truncate", isDir && "font-medium")}>{e.name}</span>
+            <span className={cn("min-w-0 flex-1 truncate", isDir && "font-medium")}>{e.name}</span>
+            <HeatDot path={e.path} />
           </>
         );
         const cls = cn(
