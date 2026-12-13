@@ -1,9 +1,9 @@
 "use client";
 
-import { BookmarkIcon, CalendarIcon, ExitIcon, GearIcon, GitHubLogoIcon, LockClosedIcon } from "@radix-ui/react-icons";
-import { LibraryIcon, LinkIcon } from "@/components/ui/action-icons";
+import type { ReactNode } from "react";
+import { BookmarkIcon, CalendarIcon, ExitIcon, GitHubLogoIcon, LockClosedIcon } from "@radix-ui/react-icons";
+import { LibraryIcon, LinkIcon, PencilIcon } from "@/components/ui/action-icons";
 import { Tabs } from "@/components/ui/tabs";
-import { EditProfile } from "@/components/people/edit-profile";
 import { CollectionList } from "@/components/collections/collection-list";
 import { PostCard } from "./post-card";
 import { useMutation, useQuery } from "convex/react";
@@ -23,9 +23,18 @@ import { PostList, PostSkeletons } from "./post-list";
 
 const joined = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
 
-export type ProfileTab = "posts" | "replies" | "collections";
+export type ProfileTab = "posts" | "replies" | "likes" | "collections";
 
-export function ProfileView({ login, tab = "posts" }: { login: string; tab?: ProfileTab }) {
+export function ProfileView({
+  login,
+  tab = "posts",
+  languages,
+}: {
+  login: string;
+  tab?: ProfileTab;
+  /** Top languages from GitHub, rendered on the server (`ProfilePage`). */
+  languages?: ReactNode;
+}) {
   const profile = useQuery(api.users.profile, { login });
   const user = profile === undefined ? undefined : (profile?.user ?? null);
   const { viewer } = useViewer();
@@ -92,7 +101,11 @@ export function ProfileView({ login, tab = "posts" }: { login: string; tab?: Pro
                   </Button>
                   {isSelf && profile && (
                     <>
-                      <EditProfile bio={profile.bio} website={profile.website} />
+                      <Button asChild variant="outline" size="sm" className="rounded-full">
+                        <Link href="/settings/profile" aria-label="Edit profile" title="Edit profile">
+                          <PencilIcon className="size-[15px]" />
+                        </Link>
+                      </Button>
                       <Button asChild variant="outline" size="sm" className="rounded-full md:hidden">
                         <Link href="/bookmarks" aria-label="Bookmarks" title="Bookmarks">
                           <BookmarkIcon />
@@ -103,18 +116,6 @@ export function ProfileView({ login, tab = "posts" }: { login: string; tab?: Pro
                           <LibraryIcon />
                         </Link>
                       </Button>
-                      <Button asChild variant="outline" size="sm" className="rounded-full md:hidden">
-                        <Link href="/settings/privacy" aria-label="Privacy settings" title="Privacy settings">
-                          <GearIcon />
-                        </Link>
-                      </Button>
-                      {viewer && viewer.role !== "user" && (
-                        <Button asChild variant="outline" size="sm" className="rounded-full md:hidden">
-                          <Link href="/admin/reports" aria-label="Moderation" title="Moderation">
-                            <LockClosedIcon />
-                          </Link>
-                        </Button>
-                      )}
                       <Button variant="outline" size="sm" className="rounded-full" onClick={signOut}>
                         <ExitIcon /> <span className="max-sm:sr-only">Sign out</span>
                       </Button>
@@ -145,6 +146,7 @@ export function ProfileView({ login, tab = "posts" }: { login: string; tab?: Pro
                 )}
               </p>
               {profile?.bio && <p className="mt-3 max-w-[60ch] text-[15px] leading-snug text-pretty">{profile.bio}</p>}
+              {profile?.showLanguages && languages}
               <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-ink-3">
                 {profile?.website && (
                   <a
@@ -179,6 +181,9 @@ export function ProfileView({ login, tab = "posts" }: { login: string; tab?: Pro
               items={[
                 { key: "posts", label: "Posts", href: base, active: tab === "posts" },
                 { key: "replies", label: "Replies", href: `${base}/replies`, active: tab === "replies" },
+                ...(isSelf || profile?.likesPublic || tab === "likes"
+                  ? [{ key: "likes", label: "Likes", href: `${base}/likes`, active: tab === "likes" }]
+                  : []),
                 {
                   key: "collections",
                   label: "Collections",
@@ -199,6 +204,7 @@ export function ProfileView({ login, tab = "posts" }: { login: string; tab?: Pro
               login={user.login}
               isSelf={isSelf}
               pinned={profile?.pinned ?? null}
+              likesPublic={profile?.likesPublic ?? false}
             />
           )}
         </>
@@ -213,12 +219,14 @@ function ProfileTabBody({
   login,
   isSelf,
   pinned,
+  likesPublic,
 }: {
   tab: ProfileTab;
   userId: Id<"users">;
   login: string;
   isSelf: boolean;
   pinned: PostView | null;
+  likesPublic: boolean;
 }) {
   const quiet = (text: string) => <p className="px-4 py-12 text-center text-sm text-ink-3">{text}</p>;
   if (tab === "collections") {
@@ -227,6 +235,26 @@ function ProfileTabBody({
         ownerId={userId}
         login={login}
         empty={quiet(isSelf ? "Collections you make public show here." : "No public collections yet.")}
+      />
+    );
+  }
+  if (tab === "likes") {
+    if (!isSelf && !likesPublic) return quiet(`@${login} keeps their likes private.`);
+    return (
+      <PostList
+        key="likes"
+        source={{ kind: "liked", userId }}
+        before={
+          isSelf && !likesPublic ? (
+            <p className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-[13px] text-ink-3">
+              <LockClosedIcon className="shrink-0" /> Only you can see your likes.
+              <Link href="/settings/profile" className="font-medium text-accent hover:underline">
+                Change
+              </Link>
+            </p>
+          ) : undefined
+        }
+        empty={quiet(isSelf ? "Posts you love show here." : "No likes yet.")}
       />
     );
   }

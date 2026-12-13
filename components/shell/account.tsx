@@ -8,6 +8,7 @@ import {
   GearIcon,
   GitHubLogoIcon,
   LockClosedIcon,
+  Pencil1Icon,
   PersonIcon,
 } from "@radix-ui/react-icons";
 import { useAction, useConvexAuth, useQuery } from "convex/react";
@@ -100,6 +101,14 @@ export function AccountControl({ collapsed }: { collapsed?: boolean }) {
               className="flex items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-sunken"
             >
               <PersonIcon /> Your profile
+            </Link>
+          </Menu.Item>
+          <Menu.Item asChild>
+            <Link
+              href="/settings/profile"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-sunken"
+            >
+              <Pencil1Icon /> Edit profile
             </Link>
           </Menu.Item>
           <Menu.Item asChild>

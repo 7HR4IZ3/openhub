@@ -63,10 +63,18 @@ export function TagChip({ tag, className }: { tag: string; className?: string })
   );
 }
 
-export function TagChips({ tags, className }: { tags: string[]; className?: string }) {
+export function TagChips({
+  tags,
+  className,
+  label = "Topics",
+}: {
+  tags: string[];
+  className?: string;
+  label?: string;
+}) {
   if (tags.length === 0) return null;
   return (
-    <ul className={cn("flex flex-wrap gap-1.5", className)} aria-label="Topics">
+    <ul className={cn("flex flex-wrap gap-1.5", className)} aria-label={label}>
       {tags.map((tag) => (
         <li key={tag} className="max-w-full shrink-0">
           <TagChip tag={tag} />

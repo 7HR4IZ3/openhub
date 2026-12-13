@@ -53,7 +53,8 @@ setting, a manual step or a hand check adds a line here.
 | Phase 3 (search, reader markers)                                            | `migrations:runAll --prod` fills `searchText` on older posts and people, and `codeRefs` for older posts                                                                                                           | run once after the Phase 3 deploy |
 | Phase 3 (topics)                                                            | `npx convex run tags:backfill --prod` tags older posts with their repositories' GitHub topics and language                                                                                                        | run once, after the migrations    |
 | Phase 4 (edits, hashtags, polls, drafts, scheduling, diffs, images)         | nothing: optional fields and new `pollVotes`, `drafts`, `scheduledPosts` and `uploads` tables. Older text posts' hashtags aren't backfilled. The daily "delete unused image uploads" cron starts with the deploy. | —                                 |
-| Phase 4b (videos, poll options' code, thread parts, own GitHub tokens)     | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`, `scheduledPosts.parts[].diff` and `.poll`), and new `githubTokens` and `githubConnects` tables                                                                                                     | —                                 |
+| Phase 3b.6 (Likes, Edit profile)                                            | nothing: a new `reactions.by_user_kind` index, built on deploy, and optional `users.likesPublic` and `showLanguages`. Everyone's likes start private.                                                             | —                                 |
+| Phase 4b (videos, poll options' code, thread parts, own GitHub tokens)      | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`, `scheduledPosts.parts[].diff` and `.poll`), and new `githubTokens` and `githubConnects` tables      | —                                 |
 
 ### Scheduled jobs (Convex dashboard → Crons)
 
@@ -220,8 +221,9 @@ after a deploy that touches it.
       the reader opens at those lines, highlighted. A folder link opens
       the folder, a repository link the repository, an issue or pull
       request link the repository. A commit or compare link opens Write
-      with the change (after sign-in). `https://<openhub>/settings/profile`
-      and `https://<openhub>/<owner>` alone answer 404.
+      with the change (after sign-in). `https://<openhub>/settings/keys`
+      and `https://<openhub>/<owner>` alone answer 404
+      (`/settings/profile` is OpenHub's own Edit profile page now).
 
 - [ ] In the reader, select lines and tap the picture icon: the clipboard
       holds a PNG of those lines (paste into a chat). In Firefox or where
@@ -283,6 +285,25 @@ after a deploy that touches it.
       token was revoked). Connect again from the same tab. Revoke OpenHub on
       GitHub, then publish: it still works (server token), and the row is
       gone.
+
+### Phase 3b: discovery
+
+- [ ] Open a profile of someone with public GitHub repositories: up to
+      three language chips show under the bio (from their own
+      repositories, not forks) and link to `/lang/<language>`. A profile
+      whose login has no GitHub repositories shows none, without an error.
+- [ ] As A, love two posts and give a third the idea reaction. A's Likes
+      tab lists the two loved posts, newest first, under "Only you can see
+      your likes". B and a signed-out visitor see no Likes tab, and
+      `/u/A/likes` says A keeps their likes private. A turns on Public
+      likes in Edit profile and saves: B now sees the tab and the two
+      posts. Remove one as a moderator: it leaves the list. After B blocks
+      A, B sees "You blocked @A" on A's profile instead of any tab.
+- [ ] Account menu → Edit profile (`/settings/profile`): change the bio and
+      website and save; the profile shows them. Turn off Top languages:
+      the chips go. Unpin the pinned post from here. On a phone, your
+      profile's buttons fit on one row, and Privacy (and Moderation for
+      moderators) open from the Settings section.
 
 ## Known gaps
 

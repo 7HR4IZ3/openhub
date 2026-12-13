@@ -219,6 +219,10 @@ export default defineSchema({
     website: v.optional(v.union(v.string(), v.null())),
     /** One of their own top-level posts, shown first on their profile. */
     pinnedPostId: v.optional(v.union(v.id("posts"), v.null())),
+    /** Whether others may see the posts they loved (their Likes tab). Private when unset. */
+    likesPublic: v.optional(v.boolean()),
+    /** Whether their profile shows their top GitHub languages. Shown when unset. */
+    showLanguages: v.optional(v.boolean()),
   })
     .index("by_githubId", ["githubId"])
     .index("by_login", ["login"])
@@ -455,6 +459,7 @@ export default defineSchema({
   })
     .index("by_post_user", ["postId", "userId"])
     .index("by_user", ["userId"])
+    .index("by_user_kind", ["userId", "kind"])
     .index("by_post_kind", ["postId", "kind"]),
 
   follows: defineTable({

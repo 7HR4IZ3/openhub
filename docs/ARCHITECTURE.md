@@ -42,7 +42,7 @@ small, pinned code excerpts that posts quote.
 | `lib/github.ts`                  | Server-only GitHub REST adapter (`import "server-only"`)                                                                                                                                                                                                                                                                                                                                                |
 | `lib/highlight.ts`               | Server-side Shiki highlighting for the reader                                                                                                                                                                                                                                                                                                                                                           |
 | `lib/source.ts`                  | Pure helpers shared by Next.js and Convex: line ranges, path safety, URL building, language detection                                                                                                                                                                                                                                                                                                   |
-| `components/settings`            | `/settings/privacy`: blocked accounts and mutes                                                                                                                                                                                                                                                                                                                                                         |
+| `components/settings`            | `/settings/profile` (Edit profile) and `/settings/privacy`: blocked accounts and mutes                                                                                                                                                                                                                                                                                                                  |
 | `components/moderation`          | The report dialog and `/admin/reports` (queue and log)                                                                                                                                                                                                                                                                                                                                                  |
 | `convex/`                        | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `quote.ts` (every code fetch), `bookmarks.ts` (folders), `snippets.ts` (the library), `collections.ts`, `pools.ts` (workpools), `migrations.ts` |
 | `app/[owner]/[repo]/[[...rest]]` | The GitHub URL swap: redirects a GitHub path on OpenHub's domain to the reader (`swapTarget` in `lib/source.ts`)                                                                                                                                                                                                                                                                                        |
@@ -235,6 +235,16 @@ small, pinned code excerpts that posts quote.
   `pin`. A pin is your own top-level post; `users.profile` returns it as a
   view, or null once removed or held, and every view carries `pinned`.
   `posts.repliesByAuthor` lists replies through `by_author_kind`.
+  `posts.liked` lists the posts a person loved (`reactions.by_user_kind`,
+  `kind: "like"`, newest first) through `toVisibleViews`: to themselves
+  always, to others only when `users.likesPublic` is true, and never
+  across a block or for a suspended account. `users.showLanguages` (shown
+  when unset) and `likesPublic` (private when unset) are set by
+  `updateProfile` from `/settings/profile`. Top languages aren't stored: `ProfilePage`
+  (`components/people/profile-page.tsx`) asks GitHub on the Next.js server
+  (`getUserLanguages` in `lib/github.ts`, the account's own public
+  repositories, cached a day; `topLanguages` in `lib/source.ts`) and
+  streams the chips into the client profile.
 - **Search** (`convex/search.ts`): `posts.searchText` (the body, each
   source's owner, repo and path; written on insert, `postSearchText` in
   `lib/source.ts`) and `users.searchText` (login and name, written at

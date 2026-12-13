@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { fetchQuery } from "convex/nextjs";
 import { api } from "@/convex/_generated/api";
-import { ProfileView } from "@/components/posts/profile-view";
+import { ProfilePage as Profile } from "@/components/people/profile-page";
 import { cardText } from "@/lib/og";
 
 export async function generateMetadata({ params }: { params: Promise<{ login: string }> }): Promise<Metadata> {
@@ -20,5 +20,5 @@ export async function generateMetadata({ params }: { params: Promise<{ login: st
 
 export default async function ProfilePage({ params }: { params: Promise<{ login: string }> }) {
   const { login } = await params;
-  return <ProfileView login={decodeURIComponent(login)} />;
+  return <Profile login={decodeURIComponent(login)} />;
 }

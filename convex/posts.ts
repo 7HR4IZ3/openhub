@@ -36,7 +36,7 @@ import {
   type PostImage,
   type PostSource,
 } from "./schema";
-import { canSee, toVisibleViews } from "./visibility";
+import { blockedPair, canSee, toVisibleViews } from "./visibility";
 import {
   countLinks,
   EDIT_WINDOW_MS,
@@ -134,6 +134,37 @@ export const byAuthor = query({
       .order("desc")
       .paginate(paginationOpts);
     return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, LIST) };
+  },
+});
+
+/**
+ * The posts a person loved, newest reaction first: their profile's Likes
+ * tab. Private unless they made it public (`users.likesPublic`): others then
+ * get nothing. Each post still passes the viewer's own visibility rules, and
+ * nothing is listed across a block, or for a suspended account but to itself.
+ */
+export const liked = query({
+  args: { userId: v.id("users"), paginationOpts: paginationOptsValidator },
+  returns: vPage,
+  handler: async (ctx, { userId, paginationOpts }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const user = await ctx.db.get(userId);
+    const hidden =
+      user === null ||
+      (viewerId !== userId &&
+        (user.likesPublic !== true ||
+          !!user.suspendedAt ||
+          (viewerId !== null && (await blockedPair(ctx, viewerId, userId)))));
+    if (hidden) return { page: [], isDone: true, continueCursor: "" };
+    const page = await ctx.db
+      .query("reactions")
+      .withIndex("by_user_kind", (q) => q.eq("userId", userId).eq("kind", "like"))
+      .order("desc")
+      .paginate(paginationOpts);
+    const posts = (await Promise.all(page.page.map((r) => ctx.db.get(r.postId)))).filter(
+      (p): p is Doc<"posts"> => p !== null,
+    );
+    return { ...page, page: await toVisibleViews(ctx, viewerId, posts, LIST) };
   },
 });
 

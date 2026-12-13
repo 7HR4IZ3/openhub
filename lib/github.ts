@@ -1,7 +1,15 @@
 import "server-only";
 import { callWithFallback } from "./github-fallback";
 import { dropUserGithubToken, userGithubToken } from "./github-user";
-import { compareHeadSpec, encodePath, isFullSha, isSafeRepoPath, isValidRepoPart, type ForkRef } from "./source";
+import {
+  compareHeadSpec,
+  encodePath,
+  isFullSha,
+  isSafeRepoPath,
+  isValidRepoPart,
+  topLanguages,
+  type ForkRef,
+} from "./source";
 
 /**
  * Server-only adapter for public GitHub data. Calls use GITHUB_API_TOKEN, a
@@ -277,6 +285,25 @@ export async function suggestRepos(input: string, limit = 8): Promise<RepoSummar
   });
   const data = (await res.json()) as { items: RawRepo[] };
   return data.items.filter((r) => !r.private).map(toSummary);
+}
+
+/**
+ * A GitHub account's top languages, from its own public repositories (the
+ * 100 pushed most recently), as `l:` tags. Cached for a day; an unknown
+ * account or a GitHub failure gives none, since the profile only decorates
+ * with them.
+ */
+export async function getUserLanguages(login: string): Promise<string[]> {
+  if (!isValidRepoPart(login)) return [];
+  try {
+    const res = await gh(`/users/${encodeURIComponent(login)}/repos?type=owner&sort=pushed&per_page=100`, {
+      revalidate: 86_400,
+    });
+    const repos = (await res.json()) as (RawRepo & { fork: boolean })[];
+    return topLanguages(repos.filter((r) => !r.private));
+  } catch {
+    return [];
+  }
 }
 
 /** Repositories created in the last week, ranked by stars. */

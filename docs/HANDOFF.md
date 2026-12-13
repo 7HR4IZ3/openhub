@@ -39,6 +39,13 @@ each working session.
   attachments on phones, colour initials, code-card details in the header
   from 640px, poll option code under an accent rule, "Start here" in
   Explore's rail, and privacy tabs that fit a phone.
+- Phase 3b is being built in the plan's order (3b.6, 3b.1, 3b.2, 3b.3,
+  3b.5, 3b.4). The owner answered its questions: followed topics reach
+  Following as well as For you; profile languages come from GitHub; Likes
+  are private unless a person makes theirs public. Built so far: 3b.6 (top
+  languages, Likes tab, and a full Edit profile page at
+  `/settings/profile`, asked for during the slice). The "As
+  built" notes in `docs/plans/phase-3b.md` record what differs.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).
@@ -77,7 +84,5 @@ each working session.
 ## Next
 
 The owner deploys and runs the hand checks in `docs/LAUNCH.md` ("Phase 4b:
-reach" and the newer ones after it). Phase 3b is planned in
-`docs/plans/phase-3b.md`; three decisions there wait on the owner (topics
-in the Following feed, top languages from OpenHub posts, private Likes).
-Build it in the order the plan gives, starting with 3b.6.
+reach" and "Phase 3b: discovery"). Continue Phase 3b with the next slice
+not marked "As built" in `docs/plans/phase-3b.md`.

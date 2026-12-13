@@ -425,12 +425,36 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   Geist and Newsreader. It follows the reader's colour scheme, or
   `?theme=light|dark`.
 - **Profile** (`components/posts/profile-view.tsx`): under the name, the
-  bio in Geist Sans and a row with the website (an outline link icon,
-  accent) and the join date. Route tabs Posts, Replies and Collections.
+  bio in Geist Sans, then up to three language chips (the tag chips' `<>`
+  pills, linking to `/lang/<language>`) for the languages of the person's
+  own public GitHub repositories, which appear once GitHub answers, then a
+  row with the website (an outline link icon, accent) and the join date.
+  Route tabs Posts, Replies, Likes and Collections; all four fit a phone.
+  Likes lists the posts the person loved, newest first. It is always on
+  your own profile, under a line with a lock ("Only you can see your
+  likes. Change") while private, and on others' only once they make it
+  public; opened by URL while private it says "@x keeps their likes
+  private." Hidden languages leave no gap.
   The pinned post leads Posts with a "Pinned" context line and an outline
   pin. Your own profile has an outline pencil button that opens Edit
-  profile (bio with a counter near the limit, website). "Pin to profile" /
-  "Unpin from profile" is in your own post's "…" menu.
+  profile; on phones its row also holds Bookmarks, Library and Sign out.
+  "Pin to profile" / "Unpin from profile" is in your own post's "…" menu.
+- **Edit profile** (`components/settings/profile-settings.tsx`,
+  `/settings/profile`, also in the account menu): the header has the title
+  and a solid Save pill, disabled until something changes, which turns
+  into an accent check and "Saved". Then sections with serif titles,
+  separated by rules: your avatar, name and @login over a sunken note with
+  the GitHub mark saying they come from GitHub, and an accent "Change on
+  GitHub ↗"; About (Bio with its counter, Website with a link glyph in the
+  field); On your profile (rows of an outline glyph, a title, a line in
+  ink-3 and a switch: Public likes with the heart, Top languages with
+  `<>`; the glyph turns accent when on); Pinned post (a bordered card with
+  the pin, up to three lines of the post in the serif and an outline
+  Unpin, or a line on how to pin); Settings (link rows with a chevron to
+  Privacy and, for moderators, Moderation). ⌘/Ctrl+Enter saves.
+- **Switch** (`components/ui/switch.tsx`): 40×24, a sunken track with a
+  strong-line border and an ink-3 knob when off, an accent track with a
+  surface knob when on.
 - **Profile menu** (`components/people/profile-menu.tsx`): a 32px "…" pill
   beside Follow with Mute / Unmute and Block / Unblock. A profile you block
   shows "You blocked @x", a line on what that means and an Unblock button
@@ -464,8 +488,8 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   GitHub, says what the token is for and shows one row: the GitHub mark,
   "Connected" (with an accent check) or "Not connected", and an outline
   Connect or Disconnect pill. Signing in passes through GitHub a second time
-  with nothing to click. Reached from the account menu, and on phones from a gear on your own
-  profile.
+  with nothing to click. Reached from the account menu, and from Edit
+  profile's Settings section.
 - **Notifications:** one row per group, with the kind's icon in a 40px
   column, up to three overlapping avatars, "Ana and 4 others reacted to your
   post", the time, and two lines of the post. Unread rows have a 3px accent

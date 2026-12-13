@@ -89,6 +89,10 @@ export const profile = query({
       collectionCount: v.number(),
       bio: v.union(v.string(), v.null()),
       website: v.union(v.string(), v.null()),
+      /** Whether their Likes tab is public. Others see the tab only then. */
+      likesPublic: v.boolean(),
+      /** Whether the profile shows their top GitHub languages. */
+      showLanguages: v.boolean(),
       /** The pinned post, when the viewer can see it. */
       pinned: v.union(vPostView, v.null()),
       viewerFollows: v.boolean(),
@@ -136,6 +140,8 @@ export const profile = query({
       collectionCount: hideCollections ? 0 : await listedCount(ctx, user._id),
       bio: user.bio ?? null,
       website: user.website ?? null,
+      likesPublic: user.likesPublic === true,
+      showLanguages: user.showLanguages !== false,
       pinned: await pinnedView(ctx, viewerId, user),
       viewerFollows: viewerId !== null && !isViewer && (await pair(viewerId, user._id)),
       followsViewer: viewerId !== null && !isViewer && (await pair(user._id, viewerId)),
@@ -155,9 +161,18 @@ async function pinnedView(ctx: QueryCtx, viewerId: Id<"users"> | null, user: Doc
   return view ?? null;
 }
 
-/** Your bio and website. Empty values clear them. */
+/**
+ * Your bio and website, whether your likes are public and whether your
+ * profile shows your top languages. Empty texts clear them.
+ */
 export const updateProfile = mutation({
-  args: { bio: v.union(v.string(), v.null()), website: v.union(v.string(), v.null()) },
+  args: {
+    bio: v.union(v.string(), v.null()),
+    website: v.union(v.string(), v.null()),
+    /** Left out, a setting stays as it is. */
+    likesPublic: v.optional(v.boolean()),
+    showLanguages: v.optional(v.boolean()),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const user = await requireWriter(ctx, "edit your profile");
@@ -166,7 +181,12 @@ export const updateProfile = mutation({
     const typed = args.website?.trim() ?? "";
     const website = typed ? normalizeWebsite(typed) : null;
     if (typed && website === null) throw new ConvexError("That website isn't a valid link.");
-    await ctx.db.patch(user._id, { bio: bio || null, website });
+    await ctx.db.patch(user._id, {
+      bio: bio || null,
+      website,
+      ...(args.likesPublic === undefined ? {} : { likesPublic: args.likesPublic }),
+      ...(args.showLanguages === undefined ? {} : { showLanguages: args.showLanguages }),
+    });
     return null;
   },
 });

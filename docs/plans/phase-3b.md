@@ -17,7 +17,7 @@ before their slice starts; the rest stand unless you say otherwise.
 1. **Topics are GitHub's.** A topic is a post tag (`t:<topic>`,
    `l:<language>`) as Phase 3a writes them in `postTags`. Following one
    follows that tag. OpenHub still invents no taxonomy.
-2. **Followed topics reach both feeds (owner).** They fan out into
+2. **Followed topics reach both feeds (owner: yes).** They fan out into
    Following like followed repositories do (a new `feedItems.reason` of
    `"tag"`), and they raise a post's score in For you. The alternative is
    For you only, which avoids fan-out for busy topics but makes "Following"
@@ -34,14 +34,13 @@ before their slice starts; the rest stand unless you say otherwise.
 5. **Readable picks come from a daily cron** over a fixed set of GitHub
    searches, scored by a pure function, using the server token only. Admins
    can hide a pick.
-6. **Top languages come from OpenHub posts (owner).** "Writes about" shows
-   the languages a person's posts quote most, from `postTags`. GitHub's own
-   language stats would need a call per profile and say less about what
-   they discuss here. Recommended: OpenHub posts.
-7. **Likes are visible to you only (owner).** The Likes tab lists the posts
-   you loved, on your own profile only. The roadmap says "Likes" without
-   saying who sees them; private avoids exposing what people react to.
-   Recommended: private.
+6. **Top languages come from GitHub (owner).** The recommendation was
+   OpenHub posts; the owner chose GitHub. The profile shows the languages
+   most common across the person's own public repositories, from one
+   cached GitHub call made by the Next.js server.
+7. **Likes are private, and can be made public (owner).** The Likes tab
+   is yours alone until you turn on "Public likes" in Edit profile; then
+   anyone can open it.
 
 ---
 
@@ -167,6 +166,39 @@ score, reasons, rank, hidden }`, `by_rank`. About 100 GitHub calls a day
 
 ### 3b.6 Top languages and Likes (F46, rest) — S
 
+**As built** (shipped; the owner chose GitHub languages, and Likes private
+by default with a switch to make them public):
+
+- `getUserLanguages(login)` in `lib/github.ts` reads
+  `/users/<login>/repos?type=owner&sort=pushed&per_page=100` (cached a
+  day, server token first and the viewer's own token when it is
+  rate-limited, like every reader call) and `topLanguages` in
+  `lib/source.ts` keeps the three primary languages most of their own
+  repositories use, forks left out, ties to the more recently pushed. An
+  unknown account or a GitHub failure shows no chips. `users.showLanguages`
+  (shown when unset) hides them.
+- `ProfilePage` (`components/people/profile-page.tsx`) is the server
+  wrapper every profile tab uses: it streams the chips into
+  `ProfileView`'s `languages` slot inside `Suspense`, so the page doesn't
+  wait for GitHub. Nothing changes in `users.profile`.
+- `posts.liked({ userId, paginationOpts })` reads `reactions.by_user_kind`
+  newest first and passes the posts through `toVisibleViews`. Others get
+  nothing unless `users.likesPublic` is true, and nothing across a block
+  either way or for a suspended account. `/u/<login>/likes` sits between
+  Replies and Collections: always on your own profile (with a lock line
+  while private), on others' only when public.
+- Added on request: a full Edit profile page, `/settings/profile`
+  (`components/settings/profile-settings.tsx`), replacing the dialog: what
+  comes from GitHub (with a link to change it there), bio and website,
+  switches for Public likes and Top languages (`components/ui/switch.tsx`),
+  the pinned post with Unpin, and links to Privacy and (for moderators)
+  Moderation, which leave the phone profile's button row. One Save in the
+  header sends `users.updateProfile`, which now also takes `likesPublic`
+  and `showLanguages` (left out, each stays as it is).
+- Tests: `tests/profiles.test.ts`.
+
+The plan as written:
+
 - **Top languages:** `users.profile` returns `languages`: the three
   `l:` tags most common across the person's last 200 top-level posts
   (`posts.by_author_kind`, then `postTags.by_post`). The profile shows them as
@@ -198,10 +230,9 @@ score, reasons, rank, hidden }`, `by_rank`. About 100 GitHub calls a day
 | 3b.4  | `migrations:runAll --prod` fills `fileStats` and `repoPeople`    |
 | 3b.6  | nothing: a new index on `reactions` (Convex builds it on deploy) |
 
-## Open questions for the owner
+## Owner's answers
 
-1. Topics in the Following feed as well as For you? (Decision 2; recommended
-   yes.)
-2. Top languages from OpenHub posts rather than GitHub? (Decision 6;
-   recommended yes.)
-3. Likes private to you? (Decision 7; recommended yes.)
+1. Topics in the Following feed as well as For you: yes.
+2. Top languages from OpenHub posts rather than GitHub: no, from GitHub.
+3. Likes private: private by default, and each person can make theirs
+   public.

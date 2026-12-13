@@ -10,6 +10,7 @@ const SIGNED_IN_ONLY = [
   "/snippets",
   "/notifications",
   "/settings/privacy",
+  "/settings/profile",
   "/admin/reports",
 ];
 

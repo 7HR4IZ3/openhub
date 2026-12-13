@@ -556,6 +556,33 @@ export function repoTagsFrom(topics: readonly string[], language: string | null)
   return tags;
 }
 
+/** How many languages a profile shows. */
+export const PROFILE_LANGUAGES = 3;
+
+/**
+ * A person's top languages from their own public GitHub repositories, as
+ * `l:` tags: the primary language most of them use, forks left out. Ties go
+ * to the language of the more recently pushed repository (GitHub lists them
+ * that way).
+ */
+export function topLanguages(
+  repos: readonly { language: string | null; fork: boolean }[],
+  limit = PROFILE_LANGUAGES,
+): string[] {
+  const counts = new Map<string, number>();
+  for (const r of repos) {
+    if (r.fork || !r.language) continue;
+    const name = r.language.toLowerCase();
+    if (!isValidLanguage(name)) continue;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  // Map keeps first-seen order, and sort is stable, so ties keep it.
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([name]) => languageTag(name));
+}
+
 /** `t:rust` → `{ kind: "topic", name: "rust" }`; null if malformed. */
 export function parseTag(tag: string): { kind: TagKind; name: string } | null {
   const name = tag.slice(2);
