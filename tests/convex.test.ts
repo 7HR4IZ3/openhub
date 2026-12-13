@@ -84,7 +84,7 @@ describe("reactions", () => {
     const ada = await makeUser(t);
     const bob = await makeUser(t);
     const postId = await makePost(t, ada);
-    await asUser(t, bob).mutation(api.social.react, { postId, kind: "clean" });
+    await asUser(t, bob).mutation(api.social.react, { postId, kind: "til" });
     await asUser(t, ada).mutation(api.posts.remove, { postId });
     await drain(t);
     const left = await t.run((ctx) => ctx.db.query("reactions").collect());
@@ -229,7 +229,9 @@ describe("rate limits", () => {
     for (let i = 0; i < 30; i++) {
       await asUser(t, ada).mutation(api.posts.createText, { body: `Post ${i}` });
     }
-    await expect(asUser(t, ada).mutation(api.posts.createText, { body: "One more" })).rejects.toThrow(/posting quickly/);
+    await expect(asUser(t, ada).mutation(api.posts.createText, { body: "One more" })).rejects.toThrow(
+      /posting quickly/,
+    );
   });
 });
 

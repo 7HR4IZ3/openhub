@@ -132,7 +132,7 @@ export const vPostView = v.object({
   /** A diff post's change. */
   diff: v.union(vPostDiff, v.null()),
   /** The post's images, served from Convex storage. */
-  images: v.array(v.object({ url: v.string(), alt: v.string() })),
+  images: v.array(v.object({ url: v.string() })),
   /** A poll's options; each count is null until the viewer has voted, the poll has closed, or for its author. */
   poll: v.union(
     v.object({

@@ -5,7 +5,7 @@ import { useMutation } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { IMAGE_TYPES, isImageType, MAX_ALT_CHARS, MAX_IMAGE_BYTES, MAX_IMAGES } from "@/lib/source";
+import { IMAGE_TYPES, isImageType, MAX_IMAGE_BYTES, MAX_IMAGES } from "@/lib/source";
 import { errorMessage } from "./composer";
 
 export type DraftImage = {
@@ -14,14 +14,13 @@ export type DraftImage = {
   preview: string;
   /** Set once the upload is registered. */
   storageId: Id<"_storage"> | null;
-  alt: string;
 };
 
 export const IMAGE_ACCEPT = IMAGE_TYPES.join(",");
 
-/** Every image uploaded and described. */
+/** Every image uploaded. */
 export function imagesReady(images: DraftImage[]): boolean {
-  return images.every((i) => i.storageId !== null && i.alt.trim().length > 0 && i.alt.length <= MAX_ALT_CHARS);
+  return images.every((i) => i.storageId !== null);
 }
 
 /**
@@ -61,7 +60,7 @@ export function useImageUploads(onError: (message: string) => void) {
         const key = crypto.randomUUID();
         const preview = URL.createObjectURL(file);
         previews.current.add(preview);
-        setImages((list) => [...list, { key, preview, storageId: null, alt: "" }]);
+        setImages((list) => [...list, { key, preview, storageId: null }]);
         try {
           const url = await uploadUrl();
           const res = await fetch(url, { method: "POST", headers: { "Content-Type": file.type }, body: file });
@@ -82,20 +81,11 @@ export function useImageUploads(onError: (message: string) => void) {
     images,
     add,
     remove: drop,
-    describe: (key: string, alt: string) => setImages((list) => list.map((i) => (i.key === key ? { ...i, alt } : i))),
   };
 }
 
-/** Each image's preview, a required description and ×. */
-export function ImageFields({
-  images,
-  onDescribe,
-  onRemove,
-}: {
-  images: DraftImage[];
-  onDescribe: (key: string, alt: string) => void;
-  onRemove: (key: string) => void;
-}) {
+/** Each image's preview, with × to remove it. */
+export function ImageFields({ images, onRemove }: { images: DraftImage[]; onRemove: (key: string) => void }) {
   if (images.length === 0) return null;
   return (
     <ul className="mb-3 grid grid-cols-2 gap-3">
@@ -127,19 +117,6 @@ export function ImageFields({
               <Cross2Icon />
             </button>
           </div>
-          <label htmlFor={`alt-${image.key}`} className="sr-only">
-            Describe image {i + 1}
-          </label>
-          <textarea
-            id={`alt-${image.key}`}
-            value={image.alt}
-            onChange={(e) => onDescribe(image.key, e.target.value)}
-            maxLength={MAX_ALT_CHARS}
-            rows={2}
-            required
-            placeholder="Describe this image"
-            className="mt-1.5 block w-full resize-none rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[16px] leading-snug placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]"
-          />
         </li>
       ))}
     </ul>

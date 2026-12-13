@@ -771,7 +771,6 @@ export function parsePatch(patch: string): PatchLine[] {
 
 export const MAX_IMAGES = 4;
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-export const MAX_ALT_CHARS = 1000;
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
 
 export function isImageType(type: string | null | undefined): boolean {

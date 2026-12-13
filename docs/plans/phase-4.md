@@ -30,7 +30,7 @@ scheduled posts (F14), suggested changes (F13), diff posts (F12), images
    days. A vote can't be changed. Results show once you've voted, when the
    poll closes, or to its author.
 5. **Images:** up to 4 per post, PNG, JPEG, WebP or GIF, at most 8 MB each,
-   alt text required. Uploads not attached to a post within a day are
+   no captions. Uploads not attached to a post within a day are
    deleted.
 6. **Public output only.** Share cards and RSS read posts as a signed-out
    visitor would, so held, removed and suspended content never leaves.
@@ -234,7 +234,9 @@ the upload as yours. `register` deletes a file of the wrong type or size at
 once and returns the reason instead of throwing, since throwing would undo
 the delete. Images go on a single post or reply (text, code or a change),
 not on threads, polls or scheduled posts: an upload unused for a day is
-cleaned up, and a post can be scheduled further out than that. Text is
+cleaned up, and a post can be scheduled further out than that. Alt text
+was built and then removed at the owner's request: images are attached
+without captions or an ALT badge. Text is
 still required alongside images. A removed post's view drops its images;
 an author's delete removes the files at once, even when the post stays as
 a tombstone for its replies. A file uploaded but never registered isn't

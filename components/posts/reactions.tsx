@@ -15,10 +15,15 @@ type Reaction = {
   hover: string;
 };
 
+/** The reactions offered: love, idea and bug. */
 export const REACTIONS: Reaction[] = [
-  { kind: "like", label: "Like", Icon: HeartIcon, on: "text-like", hover: "hover:bg-like/10 hover:text-like" },
-  { kind: "til", label: "Learned something", Icon: BulbIcon, on: "text-til", hover: "hover:bg-til/10 hover:text-til" },
+  { kind: "like", label: "Love", Icon: HeartIcon, on: "text-like", hover: "hover:bg-like/10 hover:text-like" },
+  { kind: "til", label: "Idea", Icon: BulbIcon, on: "text-til", hover: "hover:bg-til/10 hover:text-til" },
   { kind: "bug", label: "Looks like a bug", Icon: BugIcon, on: "text-bug", hover: "hover:bg-bug/10 hover:text-bug" },
+];
+
+/** Reactions no longer offered. Older ones still count and are listed under who reacted. */
+const RETIRED: Reaction[] = [
   {
     kind: "clean",
     label: "Clean code",
@@ -39,7 +44,7 @@ export const ACTION_ICON = "size-[18px] shrink-0 transition-transform group-acti
 /** The count beside an action icon. */
 export const ACTION_COUNT = "text-[13px] whitespace-nowrap tabular-nums";
 
-export const reactionMeta = (kind: ReactionKind) => REACTIONS.find((r) => r.kind === kind)!;
+export const reactionMeta = (kind: ReactionKind) => [...REACTIONS, ...RETIRED].find((r) => r.kind === kind)!;
 
 /**
  * One button per reaction kind, each with its count. A reader has one

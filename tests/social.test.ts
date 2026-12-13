@@ -98,7 +98,11 @@ describe("notifications", () => {
     expect(box.list[0]?.actors.map((a) => a.login)).toEqual(["e", "d", "c"]);
 
     // Changing or removing a reaction sends nothing new.
-    await asUser(t, people[0]!).mutation(api.social.react, { postId, kind: "wow" });
+    await asUser(t, people[0]!).mutation(api.social.react, { postId, kind: "bug" });
+    // Only love, idea and bug are offered now.
+    await expect(asUser(t, people[0]!).mutation(api.social.react, { postId, kind: "wow" })).rejects.toThrow(
+      /isn't available/,
+    );
     await asUser(t, people[1]!).mutation(api.social.react, { postId, kind: null });
     expect((await inbox(t, ada)).list[0]?.count).toBe(4);
 

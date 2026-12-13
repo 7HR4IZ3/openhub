@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { PostDiff } from "@/convex/schema";
 import { ShowMore } from "@/components/ui/show-more";
+import { CardActions } from "./source-card";
 import { parsePatch, readerBlobUrl, shortSha } from "@/lib/source";
 import { cn } from "@/lib/utils";
 
@@ -25,10 +26,13 @@ export function DiffCard({
   diff,
   collapseAfter = 16,
   className,
+  actions,
 }: {
   diff: DiffView;
   collapseAfter?: number;
   className?: string;
+  /** Buttons at the end of the header, after a divider. */
+  actions?: React.ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   const rows = useMemo(() => parsePatch(diff.patch), [diff.patch]);
@@ -67,6 +71,7 @@ export function DiffCard({
         >
           <ExternalLinkIcon />
         </a>
+        <CardActions>{actions}</CardActions>
       </figcaption>
       <div className="overflow-x-auto font-mono text-[13px] leading-[1.6]">
         <table className="w-full border-collapse">

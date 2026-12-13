@@ -29,10 +29,13 @@ export function SourceCard({
   collapseAfter = 14,
   className,
   lines,
+  actions,
 }: {
   source: SourceRef;
   collapseAfter?: number;
   className?: string;
+  /** Buttons at the end of the header, after a divider (Write's suggest and remove). */
+  actions?: React.ReactNode;
   /** Selectable lines with comment marks, on a post's own page. */
   lines?: Pick<React.ComponentProps<typeof CodeSnippet>, "selected" | "marked" | "onLineClick">;
 }) {
@@ -72,6 +75,7 @@ export function SourceCard({
         >
           <ExternalLinkIcon />
         </a>
+        <CardActions>{actions}</CardActions>
       </figcaption>
       {source.proposed !== undefined ? (
         <SuggestionDiff
@@ -100,6 +104,18 @@ export function SourceCard({
     </figure>
   );
 }
+
+/** A card header's own buttons, set apart from its links by a hairline. */
+export function CardActions({ children }: { children?: React.ReactNode }) {
+  if (!children) return null;
+  return (
+    <span className="-my-1 -mr-1.5 flex shrink-0 items-center gap-0.5 border-l border-line pl-1.5">{children}</span>
+  );
+}
+
+/** A round icon button for `CardActions`. */
+export const CARD_ACTION =
+  "grid size-7 place-items-center rounded-full text-ink-3 transition-colors hover:bg-sunken hover:text-ink";
 
 /**
  * Several excerpts in a feed card: a strip of file tabs over one card, so the

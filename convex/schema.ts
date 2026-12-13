@@ -41,8 +41,8 @@ export type PostSource = Infer<typeof vPostSource>;
  * One file's change in a commit (`baseSha` null) or between two commits,
  * fetched from GitHub by the server: the unified diff `patch` and its counts.
  */
-/** An image on a post: an upload in Convex storage and its alt text. */
-export const vPostImage = v.object({ storageId: v.id("_storage"), alt: v.string() });
+/** An image on a post: an upload in Convex storage. */
+export const vPostImage = v.object({ storageId: v.id("_storage") });
 export type PostImage = Infer<typeof vPostImage>;
 
 export const vPostDiff = v.object({
@@ -75,6 +75,8 @@ export const vForkOf = v.union(
 export type ForkOf = Infer<typeof vForkOf>;
 
 export const REACTION_KINDS = ["like", "til", "bug", "clean", "wow"] as const;
+/** The reactions people can choose now: love, idea and bug. "clean" and "wow" remain only on older reactions. */
+export const OFFERED_REACTIONS: readonly ReactionKind[] = ["like", "til", "bug"];
 export type ReactionKind = (typeof REACTION_KINDS)[number];
 export const vReactionKind = v.union(
   v.literal("like"),

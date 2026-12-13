@@ -37,7 +37,7 @@ import { QuotedPost } from "./quoted-post";
 import { DiffCard, type DiffView } from "./diff-card";
 import { IMAGE_ACCEPT, ImageFields, imagesReady, useImageUploads, type DraftImage } from "./image-fields";
 import { PostImages } from "./post-images";
-import { SourceCard, SourceTabs, type SourceRef } from "./source-card";
+import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
 /**
  * The Write page: a post, or a thread of several, each part with its own
@@ -210,7 +210,7 @@ export function WriteForm({
     (!poll || pollDraftValid(poll));
   // A poll goes on a single top-level post.
   const pollInput = poll && !thread && !replyToId ? { options: poll.options, duration: poll.duration } : null;
-  const images = uploads.images.map((i) => ({ storageId: i.storageId!, alt: i.alt }));
+  const images = uploads.images.map((i) => ({ storageId: i.storageId! }));
   const hasImages = uploads.images.length > 0;
 
   /** Published or scheduled: the draft has served its purpose. */
@@ -353,7 +353,6 @@ export function WriteForm({
                     list: uploads.images,
                     canAdd: !poll && uploads.images.length < MAX_IMAGES,
                     add: (files) => void uploads.add(files),
-                    describe: uploads.describe,
                     remove: uploads.remove,
                   }
                 : null
@@ -377,18 +376,21 @@ export function WriteForm({
                     (previewing ? (
                       <DiffCard diff={diff.view} />
                     ) : (
-                      <div className="relative">
-                        <DiffCard diff={diff.view} collapseAfter={30} />
-                        <button
-                          type="button"
-                          onClick={() => go(pinned, bodies, "", proposals, false)}
-                          aria-label="Remove the change"
-                          title="Remove"
-                          className="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-ink-2 shadow-sm hover:text-ink"
-                        >
-                          <Cross2Icon />
-                        </button>
-                      </div>
+                      <DiffCard
+                        diff={diff.view}
+                        collapseAfter={30}
+                        actions={
+                          <button
+                            type="button"
+                            onClick={() => go(pinned, bodies, "", proposals, false)}
+                            aria-label="Remove the change"
+                            title="Remove"
+                            className={CARD_ACTION}
+                          >
+                            <Cross2Icon />
+                          </button>
+                        }
+                      />
                     ))}
                   {quoted && <QuotedPost quoted={quoted} className={diff ? "mt-3" : undefined} />}
                 </>
@@ -529,7 +531,6 @@ function Part({
     list: DraftImage[];
     canAdd: boolean;
     add: (files: File[]) => void;
-    describe: (key: string, alt: string) => void;
     remove: (key: string) => void;
   } | null;
   /** The only part of a new post can carry a poll. */
@@ -579,7 +580,7 @@ function Part({
             withProposals.map((source, j) => <SourceCard key={j} source={source} className="mt-3" collapseAfter={14} />)
           )}
           {images && images.list.length > 0 && (
-            <PostImages images={images.list.map((i) => ({ url: i.preview, alt: i.alt }))} className="mt-3" />
+            <PostImages images={images.list.map((i) => ({ url: i.preview }))} className="mt-3" />
           )}
           {poll?.draft && <PollPreview poll={poll.draft} />}
           {attachment && <div className="mt-3">{attachment}</div>}
@@ -589,33 +590,39 @@ function Part({
           {sources.length > 0 && (
             <ul className="mb-2 space-y-3 pt-1">
               {sources.map((preview, j) => (
-                <li key={`${preview.path}:${preview.startLine}-${preview.endLine}:${j}`} className="relative">
-                  <SourceCard source={withProposals[j]!} collapseAfter={sources.length > 1 ? 12 : 30} />
+                <li key={`${preview.path}:${preview.startLine}-${preview.endLine}:${j}`}>
+                  <SourceCard
+                    source={withProposals[j]!}
+                    collapseAfter={sources.length > 1 ? 12 : 30}
+                    actions={
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => (proposals[j] === undefined ? onPropose(j, preview.code) : onPropose(j, null))}
+                          aria-pressed={proposals[j] !== undefined}
+                          aria-label={
+                            proposals[j] === undefined ? "Suggest a change to these lines" : "Drop the suggestion"
+                          }
+                          title={proposals[j] === undefined ? "Suggest a change" : "Drop the suggestion"}
+                          className={cn(CARD_ACTION, proposals[j] !== undefined && "text-accent")}
+                        >
+                          <PencilIcon active={proposals[j] !== undefined} className="size-[15px]" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveSource(j)}
+                          aria-label={`Remove ${preview.path.split("/").pop()}`}
+                          title="Remove"
+                          className={CARD_ACTION}
+                        >
+                          <Cross2Icon />
+                        </button>
+                      </>
+                    }
+                  />
                   {proposals[j] !== undefined && (
                     <ProposalField value={proposals[j]!} onChange={(text) => onPropose(j, text)} />
                   )}
-                  <button
-                    type="button"
-                    onClick={() => (proposals[j] === undefined ? onPropose(j, preview.code) : onPropose(j, null))}
-                    aria-pressed={proposals[j] !== undefined}
-                    aria-label={proposals[j] === undefined ? "Suggest a change to these lines" : "Drop the suggestion"}
-                    title={proposals[j] === undefined ? "Suggest a change" : "Drop the suggestion"}
-                    className={cn(
-                      "absolute -top-2 right-7 grid size-7 place-items-center rounded-full border border-line-strong bg-surface shadow-sm hover:text-ink",
-                      proposals[j] !== undefined ? "text-accent" : "text-ink-2",
-                    )}
-                  >
-                    <PencilIcon active={proposals[j] !== undefined} className="size-[15px]" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveSource(j)}
-                    aria-label={`Remove ${preview.path.split("/").pop()}`}
-                    title="Remove"
-                    className="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-ink-2 shadow-sm hover:text-ink"
-                  >
-                    <Cross2Icon />
-                  </button>
                 </li>
               ))}
             </ul>
@@ -672,7 +679,7 @@ function Part({
               </button>
             )}
           </div>
-          {images && <ImageFields images={images.list} onDescribe={images.describe} onRemove={images.remove} />}
+          {images && <ImageFields images={images.list} onRemove={images.remove} />}
           {poll?.draft && <PollFields poll={poll.draft} onChange={poll.change} />}
           {attachment && <div className="mb-3">{attachment}</div>}
           {adding && <AddCodeField onAdd={onAddLink} onCancel={onToggleAdd} />}

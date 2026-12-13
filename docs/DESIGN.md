@@ -43,8 +43,8 @@ for concentrating, so it is quiet and dense.
 | `like` | `#d0335e` | `#f0608a` | Like reaction |
 | `til` | `#b7791f` | `#f2b84b` | TIL reaction |
 | `bug` | `#2f855a` | `#5fcf8f` | Bug? reaction |
-| `clean` | `#0e7c86` | `#4fd1db` | Clean reaction |
-| `wow` | `#7c3aed` | `#b794f6` | Mind-blown reaction |
+| `clean` | `#0e7c86` | `#4fd1db` | Older "clean" reactions, in the list of who reacted |
+| `wow` | `#7c3aed` | `#b794f6` | Older "mind-blown" reactions, in the list of who reacted |
 | `mark` | `#fff3c9` | `#3a3218` | Selected lines |
 | `added` / `removed` | `#e3f4e8` / `#fbe9e7` | `#15301f` / `#3a1c19` | Diff lines in a suggestion or a diff post |
 
@@ -111,7 +111,7 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 ### Social components
 
 - **Post actions** (`components/posts/post-card.tsx`): two rows of outline
-  icons. The first holds the five reactions, aligned left. The second has
+  icons. The first holds the three reactions, aligned left. The second has
   Reply and Repost on the left, and Bookmark and Share on the right. Counts
   sit beside icons only when above zero. Each button is at least 36px and
   grows with its count (`ACTION_BUTTON` in
@@ -129,13 +129,11 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 - **Images** (`components/posts/post-images.tsx`): one image is shown
   whole (up to 520px tall); two sit side by side, three as one tall and two
   stacked, four in a 2×2 grid, all in one rounded frame with hairline gaps.
-  Each has a small "ALT" badge (the one word, since the description is what
-  it opens) that shows the description over the image. A tap opens a native
-  `<dialog>` lightbox: the image on a near-black backdrop, its description
-  below, round translucent × and arrows, arrow keys and Escape. In Write the
-  outlined picture icon sits after the code icon; each image is a 4:3
-  preview with a round × and a required "Describe this image" field, and a
-  spinner while it uploads. Polls, threads and scheduling are hidden while
+  No captions or badges. A tap opens a native `<dialog>` lightbox: the
+  image on a near-black backdrop, round translucent × and arrows, arrow
+  keys and Escape. In Write the outlined picture icon sits after the code
+  icon; each image is a 4:3 preview with a round × and a spinner while it
+  uploads. Polls, threads and scheduling are hidden while
   images are attached.
 - **Diff posts** (`components/posts/diff-card.tsx`): a card like a source
   card. The header has a file icon, `owner/repo` (to the repository) and the
@@ -146,7 +144,7 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   removed on `removed` and each `@@` hunk header in a sunken band. Long
   diffs collapse behind the chevron. The footer has the commits in mono
   (`@ abc1234`, or `abc1234…def5678` for a comparison) and the licence. In
-  Write the card sits under the text with a round × to remove it; adding
+  Write the card sits under the text with × in its header to remove it; adding
   code, threads and scheduling are hidden while it is attached. A change
   with several files first shows a list of them with `+n −m`; files GitHub
   shows no diff for are dimmed.
@@ -155,8 +153,8 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   (the one word that says the code is the author's, not the repository's)
   and shows a plain-text line diff instead of highlighted code: removed
   lines on `removed` with their original numbers and a red −, added lines
-  on `added` with a green +. In Write, each excerpt has a round pencil
-  beside its ×; it opens a Geist Mono field with the lines, and the card
+  on `added` with a green +. In Write, each excerpt has a pencil beside
+  its × in the card header; it opens a Geist Mono field with the lines, and the card
   above shows the diff as you type. The reader's selection toolbar has the
   same pencil, which opens Write with the field open.
 - **Drafts and scheduling:** Write's header has a page icon that opens
@@ -203,8 +201,10 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   post page stacks every excerpt. A quoted post shows its first excerpt and
   a "+N" pill.
 - **Write** (`components/posts/write-form.tsx`): a post, or a thread of up
-  to ten. Each part has its excerpts first, each with a round × at its
-  top-right corner, then its text, then a row with the add-code icon (code
+  to ten. Each part has its excerpts first, each with its own buttons
+  (suggest, remove) at the end of the card header after a hairline divider
+  (`CardActions` in `source-card.tsx`), never floating over the card's
+  links, then its text, then a row with the add-code icon (code
   brackets with a plus), which opens a field for a GitHub link to lines,
   and the characters left. Parts after the first have an × beside their
   text. With your avatar column (from 640px), a 2px thread line joins the
@@ -241,9 +241,10 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   under its content. The first post's page shows the continuations right
   after it, joined by the thread line, then the reply box and other
   replies.
-- **Reactions** (`components/posts/reactions.tsx`): every kind is always
-  visible, with no picker: heart (like), bulb (TIL), bug (bug?), sparkle
-  (clean), bolt (mind-blown). A person has one reaction per post; tapping
+- **Reactions** (`components/posts/reactions.tsx`): three, always
+  visible, with no picker: heart (love), bulb (idea), bug. Older "clean"
+  and "mind-blown" reactions still count in the total and show under who
+  reacted, but can't be chosen any more. A person has one reaction per post; tapping
   another moves it and tapping yours removes it. The chosen one takes its
   kind's colour.
 - **Home** (`components/posts/home-feed.tsx`): signed-in readers get two

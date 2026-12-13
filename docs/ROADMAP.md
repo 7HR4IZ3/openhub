@@ -45,7 +45,7 @@ moderator roles. See
 - [x] **F6 Mute and block.** Mute users, repositories and words. Blocking hides both ways and stops interaction.
 - [x] **F8 Reposts and quote posts.** Repost to followers; a quote post embeds the original card with its code.
 - [x] **F19 Bookmarks.** Private saves and a Bookmarks page.
-- [x] **F23 Reactions.** Reactions replace likes: one reaction per person per post, from a small code-flavoured set (like, TIL, bug?, clean, mind-blown). Moved up from phase 5, because it changes the data model.
+- [x] **F23 Reactions.** Reactions replace likes: one reaction per person per post, from a small code-flavoured set: love, idea and bug (clean and mind-blown were dropped in Phase 4). Moved up from phase 5, because it changes the data model.
 - [x] **F21 Threaded replies.** Replies are posts: they can be reacted to and carry their own code (Write with `?replyTo=`).
 - [x] **F49 Notifications.** Reactions, replies, reposts, quotes, follows and mentions, grouped, live, with unread counts.
 - [x] **F51 Reports and moderation.** Report posts and users, a moderation queue, spam limits for new accounts.
@@ -81,7 +81,7 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 
 Planned in [`plans/phase-4.md`](plans/phase-4.md).
 
-- [ ] **F9 Image and video attachments.** Up to four images or one short clip, alt text required. (Images done in Phase 4a; video is in 4b.)
+- [ ] **F9 Image and video attachments.** Up to four images or one short clip. (Images done in Phase 4a, without captions; video is in 4b.)
 - [x] **F12 Diff posts.** Quote a commit or a comparison between two refs as a diff. (One file per post, up to 300 diff lines.)
 - [x] **F13 Suggested-change posts.** "Here's how I'd write it", side by side with the original lines.
 - [x] **F14 Drafts and scheduling.** Autosaved drafts and scheduled publishing.

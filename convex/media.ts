@@ -6,7 +6,7 @@ import { internalMutation, mutation } from "./functions";
 import { requireWriter } from "./guards";
 import { enforceLimit } from "./limits";
 import type { PostImage } from "./schema";
-import { isImageType, MAX_ALT_CHARS, MAX_IMAGE_BYTES, MAX_IMAGES } from "../lib/source";
+import { isImageType, MAX_IMAGE_BYTES, MAX_IMAGES } from "../lib/source";
 
 /*
  * Images on posts (F9). The browser asks for an upload URL (rate limited),
@@ -70,8 +70,8 @@ export const register = mutation({
 
 /**
  * Checks a new post's images: at most four, each your own unused upload of
- * an accepted type and size, with 1–1,000 characters of alt text. Returns
- * them cleaned, with the uploads to mark once the post exists.
+ * an accepted type and size. Returns them with the uploads to mark once the
+ * post exists.
  */
 export async function checkImages(
   ctx: MutationCtx,
@@ -94,12 +94,8 @@ export async function checkImages(
     }
     const problem = await storedImageProblem(ctx, image.storageId);
     if (problem !== null) throw new ConvexError(problem);
-    const alt = image.alt.trim();
-    if (alt.length === 0) throw new ConvexError("Describe each image for people who can't see it.");
-    if (alt.length > MAX_ALT_CHARS)
-      throw new ConvexError(`Image descriptions can be at most ${MAX_ALT_CHARS} characters.`);
     uploads.push(upload._id);
-    cleaned.push({ storageId: image.storageId, alt });
+    cleaned.push({ storageId: image.storageId });
   }
   return { images: cleaned, uploads };
 }

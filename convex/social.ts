@@ -7,7 +7,7 @@ import { mutation } from "./functions";
 import { assertActive, requireUser, requireWriter } from "./guards";
 import { enforceLimit } from "./limits";
 import { toPublicUser, vPostView, vPublicUser } from "./model";
-import { vReactionKind } from "./schema";
+import { OFFERED_REACTIONS, vReactionKind } from "./schema";
 import { blockedPair, canSee, toVisibleViews } from "./visibility";
 
 // ---------------------------------------------------------------- reactions
@@ -22,6 +22,7 @@ export const react = mutation({
   returns: v.union(vReactionKind, v.null()),
   handler: async (ctx, { postId, kind }) => {
     const user = await requireWriter(ctx, "react to posts");
+    if (kind !== null && !OFFERED_REACTIONS.includes(kind)) throw new ConvexError("That reaction isn't available.");
     const post = await ctx.db.get(postId);
     if (post === null || post.removedAt || !(await canSee(ctx, user._id, post))) {
       throw new ConvexError("This post isn't available.");
@@ -212,7 +213,13 @@ export const followers = query({
       .withIndex("by_followee", (q) => q.eq("followeeId", userId))
       .order("desc")
       .paginate(paginationOpts);
-    return { ...page, page: await followEntries(ctx, page.page.map((f) => f.followerId)) };
+    return {
+      ...page,
+      page: await followEntries(
+        ctx,
+        page.page.map((f) => f.followerId),
+      ),
+    };
   },
 });
 
@@ -226,6 +233,12 @@ export const following = query({
       .withIndex("by_follower", (q) => q.eq("followerId", userId))
       .order("desc")
       .paginate(paginationOpts);
-    return { ...page, page: await followEntries(ctx, page.page.map((f) => f.followeeId)) };
+    return {
+      ...page,
+      page: await followEntries(
+        ctx,
+        page.page.map((f) => f.followeeId),
+      ),
+    };
   },
 });

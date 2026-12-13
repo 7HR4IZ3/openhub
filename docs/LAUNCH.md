@@ -173,9 +173,14 @@ after a deploy that touches it.
 - [ ] A commit in a private repository, a binary file, and a file with more
       than 300 diff lines are refused with a message.
 - [ ] Add up to four images in Write (PNG, JPEG, GIF, WebP): each shows a
-      preview while uploading, Post stays disabled until every image has a
-      description. The post shows 1–4 images in a grid; ALT shows the
-      description; a tap opens the full-screen view, with arrows and Escape.
+      preview and a spinner while uploading, and Post waits for the
+      uploads. The post shows 1–4 images in a grid; a tap opens the
+      full-screen view, with arrows and Escape.
+- [ ] Posts show three reactions: love, idea and bug. A post with older
+      "clean" or "mind-blown" reactions still counts them in its total.
+- [ ] In Write, the pencil and × on an excerpt, and the × on a change, sit
+      inside the card header and never cover its GitHub link (check at
+      390px).
 - [ ] An SVG or a file over 8 MB is refused with a message. A new account's
       eleventh upload in a day is refused.
 - [ ] Deleting a post with images makes their URLs stop working (open one

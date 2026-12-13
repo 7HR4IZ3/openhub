@@ -244,7 +244,8 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
   const [copied, setCopied] = useState(false);
   const reaction = optimistic ? optimistic.reaction : post.viewerReaction;
   const counts = optimistic?.counts ?? post.reactionCounts;
-  const total = REACTIONS.reduce((n, r) => n + counts[r.kind], 0);
+  // Every kind counts, including reactions no longer offered.
+  const total = Object.values(counts).reduce((n, c) => n + c, 0);
   const bookmarked = saved ?? post.viewerBookmarked;
 
   function requireSignIn() {

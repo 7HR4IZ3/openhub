@@ -96,8 +96,8 @@ small, pinned code excerpts that posts quote.
   owner and, once published, its post (`by_storage`, `by_post ["postId",
   "createdAt"]`). `checkImages` (`convex/media.ts`) runs inside the post's
   mutation: at most four, each the author's own unused upload, PNG, JPEG,
-  GIF or WebP per the `_storage` system table, at most 8 MB, with 1–1,000
-  characters of alt text. `posts.images` keeps storage ids and alt text;
+  GIF or WebP per the `_storage` system table, at most 8 MB. Images have no
+  captions. `posts.images` keeps storage ids;
   views turn them into URLs (`ctx.storage.getUrl`), and a removed post's
   view has none. `deleteChildren` and an author's delete remove the files;
   the `media.cleanup` cron deletes uploads still unused after a day. A
@@ -136,8 +136,9 @@ small, pinned code excerpts that posts quote.
   the poll has closed, or the viewer wrote it. Only a single top-level post
   that isn't a question can carry a poll (2–4 options of up to 50
   characters; 1 hour, 1, 3 or 7 days: `cleanPoll` in `convex/model.ts`).
-- `reactions`: one per person per post, with a `kind` (`like`, `til`, `bug`,
-  `clean`, `wow`).
+- `reactions`: one per person per post, with a `kind`. `social.react`
+  accepts `like` (love), `til` (idea) and `bug` (`OFFERED_REACTIONS`);
+  `clean` and `wow` stay valid in the schema for older reactions.
 - `follows`: `followerId`, `followeeId` (`by_follower`, `by_followee`,
   `by_pair`). The trigger keeps `users.followerCount` and `followingCount`.
 - `repoFollows` (`userId`, `repoKey`; `by_user`, `by_repo`, `by_pair`) and

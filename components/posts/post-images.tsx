@@ -9,8 +9,7 @@ type Image = PostView["images"][number];
 
 /**
  * A post's images: one wide, two side by side, three as one tall and two
- * stacked, four in a square. Each opens the lightbox; "ALT" shows its
- * description in place.
+ * stacked, four in a square. Each opens the lightbox.
  */
 export function PostImages({ images, className }: { images: Image[]; className?: string }) {
   const [open, setOpen] = useState<number | null>(null);
@@ -30,6 +29,7 @@ export function PostImages({ images, className }: { images: Image[]; className?:
           <Tile
             key={image.url}
             image={image}
+            label={`Open image ${i + 1} of ${n}`}
             single={n === 1}
             onOpen={() => setOpen(i)}
             className={cn(n === 3 && i === 0 && "row-span-2")}
@@ -43,46 +43,31 @@ export function PostImages({ images, className }: { images: Image[]; className?:
 
 function Tile({
   image,
+  label,
   single,
   onOpen,
   className,
 }: {
   image: Image;
+  label: string;
   single: boolean;
   onOpen: () => void;
   className?: string;
 }) {
-  const [showAlt, setShowAlt] = useState(false);
   return (
-    <div className={cn("relative min-h-0 bg-sunken", className)}>
-      <button type="button" onClick={onOpen} className="block size-full" aria-label={`Open image: ${image.alt}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- served from Convex storage, sized by the grid */}
-        <img
-          src={image.url}
-          alt={image.alt}
-          loading="lazy"
-          className={cn("size-full object-cover", single && "max-h-[520px] min-h-40 object-contain")}
-        />
-      </button>
-      <button
-        type="button"
-        onClick={() => setShowAlt((s) => !s)}
-        aria-expanded={showAlt}
-        aria-label="Image description"
-        className="absolute bottom-2 left-2 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-white backdrop-blur-sm hover:bg-black/80"
-      >
-        ALT
-      </button>
-      {showAlt && (
-        <div className="absolute inset-x-2 bottom-9 max-h-[70%] overflow-auto rounded-lg bg-black/80 px-3 py-2 text-[13px] leading-snug text-white backdrop-blur-sm">
-          {image.alt}
-        </div>
-      )}
-    </div>
+    <button type="button" onClick={onOpen} aria-label={label} className={cn("block min-h-0 bg-sunken", className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- served from Convex storage, sized by the grid */}
+      <img
+        src={image.url}
+        alt=""
+        loading="lazy"
+        className={cn("size-full object-cover", single && "max-h-[520px] min-h-40 object-contain")}
+      />
+    </button>
   );
 }
 
-/** A full-screen view of one image at a time, with its description. */
+/** A full-screen view of one image at a time. */
 function Lightbox({
   images,
   index,
@@ -126,8 +111,11 @@ function Lightbox({
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- served from Convex storage */}
-          <img src={image.url} alt={image.alt} className="max-h-[80dvh] max-w-full rounded-md object-contain" />
-          <p className="max-w-[60ch] text-center text-[14px] leading-snug text-white/85">{image.alt}</p>
+          <img
+            src={image.url}
+            alt={many ? `Image ${index! + 1} of ${images.length}` : "Image"}
+            className="max-h-[88dvh] max-w-full rounded-md object-contain"
+          />
         </div>
       )}
       <button

@@ -23,34 +23,31 @@ async function stored(t: T, storageId: Id<"_storage">) {
 }
 
 describe("images", () => {
-  it("publishes your own images with alt text and shows them", async () => {
+  it("publishes your own images and shows them", async () => {
     const t = setup();
     const ana = await makeUser(t);
     const a = await upload(t, ana);
     const b = await upload(t, ana, "image/jpeg");
     const postId = await asUser(t, ana).mutation(api.posts.createText, {
       body: "Before and after",
-      images: [
-        { storageId: a, alt: "  The old layout  " },
-        { storageId: b, alt: "The new layout" },
-      ],
+      images: [{ storageId: a }, { storageId: b }],
     });
     const post = await t.query(api.posts.get, { postId });
-    expect(post!.images.map((i) => i.alt)).toEqual(["The old layout", "The new layout"]);
+    expect(post!.images).toHaveLength(2);
     expect(post!.images.every((i) => typeof i.url === "string" && i.url.length > 0)).toBe(true);
     // An upload goes on one post only.
     await expect(
-      asUser(t, ana).mutation(api.posts.createText, { body: "Again", images: [{ storageId: a, alt: "Again" }] }),
+      asUser(t, ana).mutation(api.posts.createText, { body: "Again", images: [{ storageId: a }] }),
     ).rejects.toThrow(/isn't available/);
   });
 
-  it("refuses someone else's upload, a wrong type or size, and missing alt text", async () => {
+  it("refuses someone else's upload, a wrong type or size, and too many images", async () => {
     const t = setup();
     const ana = await makeUser(t);
     const ben = await makeUser(t);
     const bens = await upload(t, ben);
     await expect(
-      asUser(t, ana).mutation(api.posts.createText, { body: "Mine", images: [{ storageId: bens, alt: "x" }] }),
+      asUser(t, ana).mutation(api.posts.createText, { body: "Mine", images: [{ storageId: bens }] }),
     ).rejects.toThrow(/isn't available/);
     // Registering it doesn't make it yours.
     await expect(asUser(t, ana).mutation(api.media.register, { storageId: bens })).rejects.toThrow(/isn't available/);
@@ -67,18 +64,15 @@ describe("images", () => {
 
     const mine = await upload(t, ana);
     await expect(
-      asUser(t, ana).mutation(api.posts.createText, { body: "No alt", images: [{ storageId: mine, alt: "   " }] }),
-    ).rejects.toThrow(/Describe each image/);
-    await expect(
       asUser(t, ana).mutation(api.posts.createText, {
         body: "Too many",
-        images: Array.from({ length: 5 }, () => ({ storageId: mine, alt: "x" })),
+        images: Array.from({ length: 5 }, () => ({ storageId: mine })),
       }),
     ).rejects.toThrow(/at most 4/);
     await expect(
       asUser(t, ana).mutation(api.posts.createText, {
         body: "Poll",
-        images: [{ storageId: mine, alt: "x" }],
+        images: [{ storageId: mine }],
         poll: { options: ["a", "b"], duration: 60 * 60 * 1000 },
       }),
     ).rejects.toThrow(/poll or images/);
@@ -99,7 +93,7 @@ describe("images", () => {
     const used = await upload(t, ana);
     const postId = await asUser(t, ana).mutation(api.posts.createText, {
       body: "Kept",
-      images: [{ storageId: used, alt: "A diagram" }],
+      images: [{ storageId: used }],
     });
 
     await t.mutation(internal.media.cleanup, {});
@@ -122,7 +116,7 @@ describe("images", () => {
     const img = await upload(t, ana);
     const postId = await asUser(t, ana).mutation(api.posts.createText, {
       body: "Look",
-      images: [{ storageId: img, alt: "A chart" }],
+      images: [{ storageId: img }],
     });
     await asUser(t, ben).mutation(api.posts.reply, { postId, body: "Nice" });
     await asUser(t, ana).mutation(api.posts.remove, { postId });
