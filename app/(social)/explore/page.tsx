@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/shell/app-shell";
+import { PageHeader } from "@/components/shell/page-header";
 import { SearchBox } from "@/components/discovery/right-rail";
 import { RepoRow } from "@/components/discovery/repo-row";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
@@ -53,9 +53,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader className="py-3">
-        <h1 className="sr-only">Explore</h1>
-        <SearchBox defaultValue={q} autoFocus={!q} />
+      <PageHeader>
+        <div className="flex items-center gap-3 px-4 py-2.5">
+          <h1 className="sr-only">Explore</h1>
+          <div className="min-w-0 flex-1">
+            <SearchBox defaultValue={q} autoFocus={!q} />
+          </div>
+        </div>
       </PageHeader>
 
       {slash && (

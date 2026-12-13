@@ -7,7 +7,8 @@ for concentrating, so it is quiet and dense.
 ## Principles
 
 - **Words and code first.** No decorative panels, gradients or illustrations.
-  Hierarchy comes from type, spacing and thin rules.
+  Hierarchy comes from type, spacing and thin rules. The one exception is the
+  profile banner, a blurred wash of the person's own avatar.
 - **One accent.** Ink blue is used for links and focus only. Likes use rose.
   Selected code lines use a soft amber highlight with a left edge.
 - **Honest states.** Loading shows skeletons. Empty states say what to do next.
@@ -40,18 +41,39 @@ The theme follows the system setting (`prefers-color-scheme`).
 
 ## Layout
 
-- **Desktop (≥1280px):** labelled left navigation (244px), a 640px reading
-  column, and a 320px right rail with search and new repositories.
-- **Tablet (768–1279px):** icon-only navigation. The right rail appears from 1024px.
-- **Phone (<768px):** top bar with wordmark and account, bottom tab bar.
-  Selection actions float above the tab bar.
-- **Reader:** wide shell without the right rail. On directory pages,
+- **Desktop (≥1280px):** labelled left navigation (260px), a 620px reading
+  column, and a 350px right rail with search and new repositories.
+- **Tablet (768–1279px):** icon-only navigation (76px). The right rail appears from 1024px.
+- **Phone (<768px):** no global top bar. Each page has one compact sticky
+  header (`components/shell/page-header.tsx`): the avatar or a back button, the
+  title, and optional actions. A bottom tab bar holds Home, Explore, and your
+  profile (or Sign in). Signed-in users get a floating Write button on Home,
+  Explore and profiles. The page header and the tab bar slide away while
+  scrolling down and come back on any scroll up
+  (`components/shell/use-scroll-hidden.ts`). The tab bar is hidden on Write
+  and Sign in. The viewport uses `viewport-fit=cover`, and the bars pad
+  themselves with `env(safe-area-inset-bottom)`.
+- **Reader:** wide shell without the right rail. The path bar is the sticky
+  header. On phones it starts with an up-one-folder button, or back at the
+  repository root, and long paths scroll sideways. On directory pages,
   Discussion is a column on the right. On file pages, a folder sidebar sits on
-  the left, collapsed into a disclosure on phones.
+  the left, collapsed into a disclosure on phones. Above the code, a file bar
+  shows lines, size and language, a Raw link, and the wrap toggle.
+
+## Code blocks
+
+Line numbers are a CSS counter rendered in a sticky `::before` gutter, so they
+stay pinned while long lines scroll sideways. Clicking inside the gutter
+selects; clicking code does not, so code stays copyable. With wrap on, the
+number hangs in a fixed left padding. On phones, code is 12px on a 19px line.
 
 ## Components
 
-Buttons have 6–8px corners and no shadows. Cards use 12px corners and a 1px
-`line` border. Menus and the selection toolbar are the only elements with a
-soft shadow. Icons are Radix Icons. Touch targets are at least 36px, and 44px
-in the mobile navigation.
+Buttons have 6–8px corners and no shadows. Pills (Write, search, profile
+actions, the GitHub link in the repository header) are fully rounded. Cards
+use 12px corners and a 1px `line` border. Menus, the floating Write button and
+the selection toolbar are the only elements with a soft shadow. Interface
+icons are Radix Icons. The navigation uses its own 24px glyphs
+(`components/ui/nav-icons.tsx`), which are filled when active. Touch targets
+are at least 36px, and 44px in the mobile navigation. Route-level
+`loading.tsx` skeletons mirror the real layout (the reader and Explore).

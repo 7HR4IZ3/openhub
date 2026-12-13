@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/shell/app-shell";
+import { PageHeader } from "@/components/shell/page-header";
 import { Composer } from "@/components/posts/composer";
 import { SourceCard, type SourceRef } from "@/components/posts/source-card";
 import { getContents, getRepo, GitHubError, resolveCommit } from "@/lib/github";
@@ -20,9 +20,7 @@ type Search = Partial<Record<"owner" | "repo" | "sha" | "ref" | "path" | "start"
 
 function Header() {
   return (
-    <PageHeader>
-      <h1 className="flex h-14 items-center font-serif text-[21px] font-semibold tracking-tight">Write</h1>
-    </PageHeader>
+    <PageHeader title="Write" back="/" />
   );
 }
 

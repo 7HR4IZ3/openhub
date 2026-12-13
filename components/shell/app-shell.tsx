@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { MobileBars, SideNav } from "./nav";
+import { MobileTabBar, SideNav } from "./nav";
 
 /**
  * Three-column app frame: navigation, a reading column, and an optional rail.
@@ -23,45 +23,28 @@ export function AppShell({
       >
         Skip to content
       </a>
-      <MobileBars />
-      <div
-        className={cn(
-          "mx-auto flex w-full gap-0 md:px-4",
-          wide ? "max-w-[1600px]" : "max-w-[1240px]",
-        )}
-      >
-        <aside className="hidden w-[72px] shrink-0 md:block xl:w-[244px]">
+      <div className={cn("mx-auto flex w-full md:px-3", wide ? "max-w-[1680px]" : "max-w-[1265px]")}>
+        <aside className="hidden w-[76px] shrink-0 md:block xl:w-[260px]">
           <SideNav />
         </aside>
         <main
           id="main"
           className={cn(
-            "min-w-0 flex-1 pb-24 md:border-x md:border-line md:pb-0",
-            !wide && "max-w-[640px]",
+            "min-h-dvh min-w-0 flex-1 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:border-x md:border-line md:pb-0",
+            !wide && "max-w-[620px]",
           )}
         >
           {children}
         </main>
         {rail && !wide && (
-          <aside className="hidden w-[320px] shrink-0 pl-8 lg:block">
-            <div className="sticky top-0 flex max-h-dvh flex-col gap-6 overflow-y-auto py-4">{rail}</div>
+          <aside className="hidden w-[350px] shrink-0 pl-7 lg:block">
+            <div className="sticky top-0 flex max-h-dvh flex-col gap-5 overflow-y-auto py-3 [scrollbar-width:none]">
+              {rail}
+            </div>
           </aside>
         )}
       </div>
-    </div>
-  );
-}
-
-/** Sticky page header inside the main column. */
-export function PageHeader({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={cn(
-        "sticky top-14 z-20 border-b border-line bg-bg/90 px-4 backdrop-blur md:top-0",
-        className,
-      )}
-    >
-      {children}
+      <MobileTabBar />
     </div>
   );
 }

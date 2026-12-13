@@ -102,8 +102,16 @@
   tab-size: 4;
 }
 
-/* Numbered, selectable lines. The number is drawn with a counter so it is
-   never part of copied text. */
+/* Numbered, selectable lines. The number is a sticky pseudo-element: it never
+   ends up in copied text and stays put while long lines scroll sideways. */
+.code-lines {
+  --code-bg: var(--surface);
+  background: var(--code-bg);
+}
+.code-lines .shiki {
+  display: inline-block;
+  min-width: 100%;
+}
 .code-lines code {
   display: block;
   white-space: normal;
@@ -111,22 +119,27 @@
 }
 .code-lines .line {
   display: block;
-  position: relative;
-  padding-left: calc(var(--gutter, 4ch) + 28px);
-  padding-right: 16px;
   min-height: 20px;
+  padding-right: 20px;
   white-space: pre;
   counter-increment: line;
 }
 .code-lines .line::before {
   content: counter(line);
-  position: absolute;
+  position: sticky;
   left: 0;
-  width: calc(var(--gutter, 4ch) + 12px);
-  padding-right: 12px;
+  z-index: 1;
+  display: inline-block;
+  box-sizing: content-box;
+  width: var(--gutter, 3ch);
+  padding: 0 14px 0 12px;
+  margin-right: 8px;
   text-align: right;
   color: var(--ink-3);
+  background: var(--code-bg);
+  box-shadow: 1px 0 0 var(--line);
   user-select: none;
+  -webkit-user-select: none;
 }
 .code-lines.is-selectable .line::before {
   cursor: pointer;
@@ -134,13 +147,47 @@
 .code-lines.is-selectable .line:hover::before {
   color: var(--ink);
 }
-.code-lines .line[data-selected] {
+.code-lines .line[data-selected],
+.code-lines .line[data-selected]::before {
   background: var(--mark) !important;
-  box-shadow: inset 3px 0 0 var(--mark-edge);
+}
+.code-lines .line[data-selected]::before {
+  color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--mark-edge), 1px 0 0 var(--line);
+}
+
+/* Wrapped mode: the number hangs in the gutter of each logical line. */
+.code-wrap .shiki {
+  display: block;
 }
 .code-wrap .line {
+  position: relative;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  padding-left: calc(var(--gutter, 3ch) + 34px);
+}
+.code-wrap .line::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  margin: 0;
+  left: 0;
+}
+
+@media (max-width: 640px) {
+  .shiki {
+    font-size: 12px;
+    line-height: 19px;
+  }
+  .code-lines .line {
+    min-height: 19px;
+  }
+  .code-lines .line::before {
+    padding: 0 10px 0 8px;
+  }
+  .code-wrap .line {
+    padding-left: calc(var(--gutter, 3ch) + 26px);
+  }
 }
 
 /* ----------------------------------------------------------------- prose */

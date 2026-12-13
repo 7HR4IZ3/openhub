@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
+  encodePath,
   formatLineHash,
   formatLineLabel,
   githubBlobUrl,
@@ -13,7 +14,7 @@ import {
   readerBlobUrl,
   type LineRange,
 } from "@/lib/source";
-import { cn } from "@/lib/utils";
+import { cn, formatBytes } from "@/lib/utils";
 
 /**
  * Read-only file view. Click a line number to select it; shift-click to
@@ -28,9 +29,13 @@ export function CodeViewer({
   sha,
   refName,
   path,
+  size,
+  language,
 }: {
   html: string;
   lineCount: number;
+  size: number;
+  language: string | null;
   owner: string;
   repo: string;
   sha: string;
@@ -85,8 +90,11 @@ export function CodeViewer({
     const line = (e.target as HTMLElement).closest<HTMLElement>("[data-line]");
     if (!line) return;
     // Only clicks in the number gutter select; the code itself stays copyable.
-    const gutterPx = parseFloat(getComputedStyle(line).paddingLeft) - 8;
-    if (e.clientX - line.getBoundingClientRect().left > gutterPx) return;
+    // The number gutter is a sticky ::before pinned to the scroller's left edge.
+    const g = getComputedStyle(line, "::before");
+    const gutterPx = parseFloat(g.width) + parseFloat(g.paddingLeft) + parseFloat(g.paddingRight);
+    const left = e.currentTarget.getBoundingClientRect().left;
+    if (e.clientX - left > gutterPx) return;
     const n = Number(line.dataset.line);
     if (e.shiftKey && anchor.current !== null) {
       select({ start: Math.min(anchor.current, n), end: Math.max(anchor.current, n) });
@@ -114,15 +122,33 @@ export function CodeViewer({
 
   return (
     <div className="relative">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5 text-[12px] text-ink-3">
-        <span>
+      <div className="flex h-10 items-center justify-between gap-3 border-b border-line px-3 text-[12px] text-ink-3 md:px-4">
+        <p className="min-w-0 truncate">
           {lineCount.toLocaleString()} {lineCount === 1 ? "line" : "lines"}
-          <span className="max-sm:hidden"> · Click a line number to select, shift-click to extend</span>
-        </span>
-        <label className="flex cursor-pointer items-center gap-1.5 select-none">
-          <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} className="accent-ink" />
-          Wrap
-        </label>
+          <span aria-hidden> · </span>
+          {formatBytes(size)}
+          {language && (
+            <>
+              <span aria-hidden> · </span>
+              {language}
+            </>
+          )}
+          <span className="max-lg:hidden"> · Click a line number to select, shift-click to extend</span>
+        </p>
+        <div className="flex shrink-0 items-center gap-3">
+          <a
+            href={`https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${encodePath(path)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-ink-2 hover:text-ink"
+          >
+            Raw
+          </a>
+          <label className="flex cursor-pointer items-center gap-1.5 font-medium text-ink-2 select-none hover:text-ink">
+            <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} className="accent-ink" />
+            Wrap
+          </label>
+        </div>
       </div>
       <div
         ref={container}
@@ -133,11 +159,11 @@ export function CodeViewer({
       />
 
       {range && (
-        <div className="sticky bottom-20 z-10 flex justify-center px-3 pb-3 md:bottom-4">
+        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex justify-center px-3 pb-1 md:bottom-4 md:pb-3">
           <div
             role="toolbar"
             aria-label="Selected lines"
-            className="flex max-w-full items-center gap-0.5 sm:gap-1 rounded-xl border border-line-strong bg-surface p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.10)]"
+            className="flex max-w-full items-center gap-0.5 sm:gap-1 rounded-2xl border border-line-strong bg-surface/95 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur-xl"
           >
             <span className="px-2 text-[13px] font-medium whitespace-nowrap">{formatLineLabel(range)}</span>
             {tooMany ? (

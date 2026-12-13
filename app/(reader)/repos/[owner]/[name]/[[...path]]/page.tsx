@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { ArrowLeftIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackButton } from "@/components/shell/page-header";
 import { CodeViewer } from "@/components/reader/code-viewer";
 import { FileList } from "@/components/reader/file-list";
 import { MarkdownDoc } from "@/components/reader/markdown-doc";
@@ -75,11 +77,30 @@ export default async function RepoPage({ params }: { params: Promise<Params> }) 
 
 function Breadcrumbs({ owner, repo, refName, path }: { owner: string; repo: string; refName: string; path: string }) {
   const parts = path ? path.split("/") : [];
+  const parent = parts.length > 1 ? parts.slice(0, -1).join("/") : "";
+  // Up one folder, or back out of the reader from the repository root.
+  const up = parts.length > 0 ? readerTreeUrl(owner, repo, refName, parent) : null;
   return (
-    <nav aria-label="Path" className="sticky top-14 z-10 border-b border-line bg-bg/90 px-4 py-2.5 backdrop-blur md:top-0 md:px-6">
-      <ol className="flex min-w-0 flex-wrap items-center gap-1 font-mono text-[13px]">
+    <nav
+      aria-label="Path"
+      className="sticky top-0 z-20 flex h-11 items-center gap-1 border-b border-line bg-bg/90 pr-4 pl-2 backdrop-blur-xl md:px-6"
+    >
+      {up ? (
+        <Link
+          href={up}
+          aria-label="Up one folder"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-sunken md:hidden"
+        >
+          <ArrowLeftIcon className="size-[18px]" />
+        </Link>
+      ) : (
+        <span className="md:hidden">
+          <BackButton fallback="/explore" />
+        </span>
+      )}
+      <ol className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto font-mono text-[13px] whitespace-nowrap [scrollbar-width:none]">
         <li>
-          <Link href={readerTreeUrl(owner, repo, refName)} className="font-medium hover:underline">
+          <Link href={readerTreeUrl(owner, repo, refName)} className={parts.length ? "hover:underline" : "font-medium"}>
             {repo}
           </Link>
         </li>
@@ -87,14 +108,14 @@ function Breadcrumbs({ owner, repo, refName, path }: { owner: string; repo: stri
           const sub = parts.slice(0, i + 1).join("/");
           const last = i === parts.length - 1;
           return (
-            <li key={sub} className="flex min-w-0 items-center gap-1">
+            <li key={sub} className="flex items-center gap-1">
               <span className="text-ink-3">/</span>
               {last ? (
-                <span className="truncate font-medium" aria-current="page">
+                <span className="font-medium" aria-current="page">
                   {part}
                 </span>
               ) : (
-                <Link href={readerTreeUrl(owner, repo, refName, sub)} className="truncate hover:underline">
+                <Link href={readerTreeUrl(owner, repo, refName, sub)} className="text-ink-2 hover:text-ink hover:underline">
                   {part}
                 </Link>
               )}
@@ -120,7 +141,7 @@ async function TreeView({ repo, sha, refName, dir }: { repo: RepoSummary; sha: s
   const readmeDir = readme?.path.includes("/") ? readme.path.slice(0, readme.path.lastIndexOf("/")) : "";
 
   return (
-    <div className="grid lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 lg:border-r lg:border-line">
         <section aria-label="Files" className="border-b border-line">
           <FileList entries={entries} owner={repo.owner} repo={repo.name} refName={refName} dir={dir} />
@@ -161,9 +182,9 @@ async function BlobView({ repo, sha, refName, path }: { repo: RepoSummary; sha: 
   );
 
   return (
-    <div className="grid lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)]">
       <aside aria-label="Files in this folder" className="hidden border-r border-line lg:block">
-        <div className="sticky top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto p-2">{fileList}</div>
+        <div className="sticky top-11 max-h-[calc(100dvh-2.75rem)] overflow-y-auto p-2">{fileList}</div>
       </aside>
       <div className="min-w-0">
         {siblings.length > 0 && (
@@ -196,6 +217,8 @@ async function BlobView({ repo, sha, refName, path }: { repo: RepoSummary; sha: 
             sha={sha}
             refName={refName}
             path={path}
+            size={file.size}
+            language={languageFromPath(path) === "text" ? null : languageFromPath(path)}
           />
         )}
       </div>

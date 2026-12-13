@@ -1,14 +1,13 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/shell/app-shell";
+import { Wordmark } from "@/components/ui/wordmark";
+import { PageHeader } from "@/components/shell/page-header";
 import { HomeIntro } from "@/components/posts/home-intro";
 import { PostList } from "@/components/posts/post-list";
 
 export default function HomePage() {
   return (
     <>
-      <PageHeader>
-        <h1 className="flex h-14 items-center font-serif text-[21px] font-semibold tracking-tight">Home</h1>
-      </PageHeader>
+      <PageHeader title="Home" mobileTitle={<Wordmark />} />
       <HomeIntro />
       <PostList
         source={{ kind: "feed" }}

@@ -1,24 +1,29 @@
 "use client";
 
-import { HomeIcon, MagnifyingGlassIcon, Pencil2Icon, PersonIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
-import { Avatar } from "@/components/ui/avatar";
+import { GitHubGlyph, HomeGlyph, PenGlyph, PersonGlyph, SearchGlyph } from "@/components/ui/nav-icons";
 import { Wordmark } from "@/components/ui/wordmark";
 import { cn } from "@/lib/utils";
 import { AccountControl, useViewer } from "./account";
+import { useScrollHidden } from "./use-scroll-hidden";
 
-type Item = { href: string; label: string; icon: ComponentType<{ className?: string }>; match: (p: string) => boolean };
+type Item = {
+  href: string;
+  label: string;
+  icon: ComponentType<{ active?: boolean; className?: string }>;
+  match: (p: string) => boolean;
+};
 
-function useItems(): Item[] {
-  const { viewer } = useViewer();
+function useItems(): { items: Item[]; loading: boolean } {
+  const { viewer, loading } = useViewer();
   const items: Item[] = [
-    { href: "/", label: "Home", icon: HomeIcon, match: (p) => p === "/" || p.startsWith("/posts") },
+    { href: "/", label: "Home", icon: HomeGlyph, match: (p) => p === "/" || p.startsWith("/posts") },
     {
       href: "/explore",
       label: "Explore",
-      icon: MagnifyingGlassIcon,
+      icon: SearchGlyph,
       match: (p) => p.startsWith("/explore") || p.startsWith("/repos"),
     },
   ];
@@ -26,26 +31,33 @@ function useItems(): Item[] {
     items.push({
       href: `/u/${viewer.login}`,
       label: "Profile",
-      icon: PersonIcon,
+      icon: PersonGlyph,
       match: (p) => p === `/u/${viewer.login}`,
     });
+  } else if (!loading) {
+    items.push({ href: "/signin", label: "Sign in", icon: GitHubGlyph, match: (p) => p === "/signin" });
   }
-  return items;
+  return { items, loading };
 }
 
 /** Desktop and tablet sidebar. Collapses to icons below 1280px. */
 export function SideNav() {
   const pathname = usePathname() ?? "/";
-  const items = useItems();
+  const { items } = useItems();
+  const sideItems = items.filter((i) => i.href !== "/signin");
   return (
-    <div className="sticky top-0 flex h-dvh flex-col justify-between py-4">
-      <div className="flex flex-col gap-1">
-        <Link href="/" className="mb-4 flex h-11 items-center px-3 max-xl:justify-center" aria-label="OpenHub home">
+    <div className="sticky top-0 flex h-dvh flex-col justify-between py-3">
+      <div className="flex flex-col gap-0.5">
+        <Link
+          href="/"
+          className="mb-3 flex h-12 items-center rounded-lg px-3 hover:bg-sunken max-xl:justify-center"
+          aria-label="OpenHub home"
+        >
           <Wordmark className="max-xl:hidden" />
           <Wordmark compact className="xl:hidden" />
         </Link>
-        <nav aria-label="Primary" className="flex flex-col gap-1">
-          {items.map((item) => {
+        <nav aria-label="Primary" className="flex flex-col gap-0.5">
+          {sideItems.map((item) => {
             const active = item.match(pathname);
             return (
               <Link
@@ -54,11 +66,11 @@ export function SideNav() {
                 aria-current={active ? "page" : undefined}
                 title={item.label}
                 className={cn(
-                  "flex h-11 items-center gap-3 rounded-lg px-3 text-[15px] text-ink-2 hover:bg-sunken hover:text-ink max-xl:justify-center",
-                  active && "font-semibold text-ink",
+                  "group flex h-12 items-center gap-4 rounded-full px-3 text-[17px] text-ink transition-colors hover:bg-sunken max-xl:justify-center xl:pr-6",
+                  active && "font-semibold",
                 )}
               >
-                <item.icon className="size-5" />
+                <item.icon active={active} className="size-[26px] shrink-0" />
                 <span className="max-xl:sr-only">{item.label}</span>
               </Link>
             );
@@ -66,14 +78,14 @@ export function SideNav() {
         </nav>
         <Link
           href="/compose"
-          className="mt-4 flex h-11 items-center justify-center gap-2 rounded-lg bg-ink text-[15px] font-medium text-bg hover:bg-ink/85 max-xl:size-11 max-xl:self-center"
+          className="mt-5 flex h-12 items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-bg transition-[background-color,transform] hover:bg-ink/85 active:scale-[0.98] max-xl:size-12 max-xl:self-center xl:mr-4"
           title="Write a post"
         >
-          <Pencil2Icon className="size-4" />
+          <PenGlyph className="size-5 xl:hidden" />
           <span className="max-xl:sr-only">Write</span>
         </Link>
       </div>
-      <div className="max-xl:hidden">
+      <div className="max-xl:hidden xl:mr-4">
         <AccountControl />
       </div>
       <div className="flex justify-center xl:hidden">
@@ -83,55 +95,59 @@ export function SideNav() {
   );
 }
 
-/** Phone header and tab bar. */
-export function MobileBars() {
+const HIDE_TABS = ["/compose", "/signin"];
+const FAB_ROUTES = (p: string) => p === "/" || p.startsWith("/u/") || p.startsWith("/explore");
+
+/** Phone tab bar and floating Write button. Both slide away while scrolling down. */
+export function MobileTabBar() {
   const pathname = usePathname() ?? "/";
-  const items = useItems();
+  const { items } = useItems();
+  const hidden = useScrollHidden();
   const { viewer } = useViewer();
+  if (HIDE_TABS.some((p) => pathname.startsWith(p))) return null;
+
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-bg/90 px-4 backdrop-blur md:hidden">
-        <Link href="/" aria-label="OpenHub home">
-          <Wordmark />
-        </Link>
-        {viewer ? (
-          <Link href={`/u/${viewer.login}`} aria-label="Your profile">
-            <Avatar src={viewer.avatarUrl} name={viewer.login} size={30} />
-          </Link>
-        ) : (
-          <Link href="/signin" className="rounded-md px-3 py-2 text-sm font-medium text-accent">
-            Sign in
-          </Link>
-        )}
-      </header>
-      <nav
-        aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
-      >
-        {items.map((item) => {
-          const active = item.match(pathname);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-ink-3",
-                active && "text-ink",
-              )}
-            >
-              <item.icon className="size-5" />
-              {item.label}
-            </Link>
-          );
-        })}
+      {viewer && FAB_ROUTES(pathname) && (
         <Link
           href="/compose"
-          className="flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-ink-3"
+          aria-label="Write a post"
+          className={cn(
+            "fixed right-4 z-30 flex size-14 items-center justify-center rounded-full bg-ink text-bg shadow-[0_6px_20px_rgba(0,0,0,0.18)] transition-[transform,opacity] duration-300 active:scale-95 md:hidden",
+            "bottom-[calc(4.25rem+env(safe-area-inset-bottom))]",
+            hidden && "translate-y-[4.5rem] opacity-0",
+          )}
         >
-          <Pencil2Icon className="size-5" />
-          Write
+          <PenGlyph className="size-6" />
         </Link>
+      )}
+      <nav
+        aria-label="Primary"
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl transition-transform duration-300 md:hidden",
+          hidden && "translate-y-full",
+        )}
+      >
+        <ul className="mx-auto flex h-14 max-w-md items-stretch">
+          {items.map((item) => {
+            const active = item.match(pathname);
+            return (
+              <li key={item.href} className="flex-1">
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative flex h-full flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-ink-3 transition-colors active:text-ink",
+                    active && "text-ink",
+                  )}
+                >
+                  <item.icon active={active} className="size-6" />
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
     </>
   );

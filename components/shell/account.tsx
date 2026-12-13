@@ -30,6 +30,16 @@ export function SignInLink({ className, label = "Sign in with GitHub" }: { class
   );
 }
 
+/** Signs out and refreshes server-rendered pages. */
+export function useSignOut() {
+  const { signOut } = useAuthActions();
+  const router = useRouter();
+  return async () => {
+    await signOut();
+    router.refresh();
+  };
+}
+
 /** Account control at the bottom of the desktop sidebar. */
 export function AccountControl({ collapsed }: { collapsed?: boolean }) {
   const { loading, viewer } = useViewer();

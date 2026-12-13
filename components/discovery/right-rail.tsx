@@ -10,7 +10,7 @@ export function SearchBox({ defaultValue, autoFocus }: { defaultValue?: string; 
       <label htmlFor="repo-search" className="sr-only">
         Search repositories
       </label>
-      <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+      <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-3" />
       <input
         id="repo-search"
         name="q"
@@ -19,7 +19,7 @@ export function SearchBox({ defaultValue, autoFocus }: { defaultValue?: string; 
         autoFocus={autoFocus}
         placeholder="Search repositories"
         autoComplete="off"
-        className="h-10 w-full rounded-lg border border-line bg-surface pr-3 pl-9 text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-sm"
+        className="h-10 w-full rounded-full border border-line bg-surface pr-4 pl-10 text-[16px] transition-colors placeholder:text-ink-3 focus:border-accent focus:outline-none sm:text-sm"
       />
     </form>
   );

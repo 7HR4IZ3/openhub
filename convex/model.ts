@@ -11,11 +11,18 @@ export const vPublicUser = v.object({
   login: v.string(),
   name: v.union(v.string(), v.null()),
   avatarUrl: v.union(v.string(), v.null()),
+  joinedAt: v.number(),
 });
 export type PublicUser = Infer<typeof vPublicUser>;
 
 export function toPublicUser(user: Doc<"users">): PublicUser {
-  return { _id: user._id, login: user.login, name: user.name, avatarUrl: user.avatarUrl };
+  return {
+    _id: user._id,
+    login: user.login,
+    name: user.name,
+    avatarUrl: user.avatarUrl,
+    joinedAt: user._creationTime,
+  };
 }
 
 export const vPostView = v.object({
