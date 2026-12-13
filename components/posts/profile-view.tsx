@@ -1,7 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { BookmarkIcon, CalendarIcon, ExitIcon, GitHubLogoIcon, LockClosedIcon } from "@radix-ui/react-icons";
+import { lazy, type ReactNode } from "react";
+import {
+  BookmarkIcon,
+  CalendarIcon,
+  DotsHorizontalIcon,
+  ExitIcon,
+  GitHubLogoIcon,
+  LockClosedIcon,
+} from "@radix-ui/react-icons";
 import { LibraryIcon, LinkIcon, PencilIcon } from "@/components/ui/action-icons";
 import { Tabs } from "@/components/ui/tabs";
 import { CollectionList } from "@/components/collections/collection-list";
@@ -18,7 +25,10 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FollowButton } from "@/components/people/follow-button";
-import { ProfileMenu } from "@/components/people/profile-menu";
+import { DeferredMenu } from "@/components/ui/deferred-menu";
+import { PROFILE_MENU_TRIGGER } from "@/components/ui/menu";
+
+const ProfileMenu = lazy(() => import("@/components/people/profile-menu"));
 import { formatCount } from "@/lib/utils";
 import { PostList, PostSkeletons } from "./post-list";
 
@@ -123,11 +133,25 @@ export function ProfileView({
                     </>
                   )}
                   {profile && !isSelf && viewer && (
-                    <ProfileMenu
-                      userId={user._id}
-                      login={user.login}
-                      muted={profile.viewerMutes}
-                      blocked={profile.viewerBlocks}
+                    <DeferredMenu
+                      menu={ProfileMenu}
+                      props={{
+                        userId: user._id,
+                        login: user.login,
+                        muted: profile.viewerMutes,
+                        blocked: profile.viewerBlocks,
+                      }}
+                      button={(on) => (
+                        <button
+                          type="button"
+                          className={PROFILE_MENU_TRIGGER}
+                          aria-label={`More for @${user.login}`}
+                          aria-haspopup="menu"
+                          {...on}
+                        >
+                          <DotsHorizontalIcon />
+                        </button>
+                      )}
                     />
                   )}
                   {profile && !isSelf && !profile.viewerBlocks && !profile.blocksViewer && (

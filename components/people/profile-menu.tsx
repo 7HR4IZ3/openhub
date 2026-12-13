@@ -13,22 +13,27 @@ import { useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { ReportDialog } from "@/components/moderation/report-dialog";
-import { blockQuestion } from "@/components/posts/post-card";
-import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
+import { blockQuestion } from "@/components/posts/block-question";
+import type { DeferredProps } from "@/components/ui/deferred-menu";
+import { MENU_CONTENT, MENU_ITEM, PROFILE_MENU_TRIGGER } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
 
-/** The "…" on someone else's profile: mute or unmute, block or unblock, report. */
-export function ProfileMenu({
+/**
+ * The "…" on someone else's profile: mute or unmute, block or unblock,
+ * report. Loaded when its button is first reached for (`DeferredMenu`).
+ */
+export default function ProfileMenu({
   userId,
   login,
   muted,
   blocked,
+  openedAt,
 }: {
   userId: Id<"users">;
   login: string;
   muted: boolean;
   blocked: boolean;
-}) {
+} & DeferredProps) {
   const muteUser = useMutation(api.privacy.muteUser);
   const block = useMutation(api.privacy.block);
   const unblock = useMutation(api.privacy.unblock);
@@ -36,11 +41,8 @@ export function ProfileMenu({
   const toDialog = useRef(false);
   return (
     <>
-      <Menu.Root>
-        <Menu.Trigger
-          className="flex size-8 items-center justify-center rounded-full border border-line-strong bg-surface text-ink-2 hover:bg-sunken hover:text-ink"
-          aria-label={`More for @${login}`}
-        >
+      <Menu.Root defaultOpen={openedAt !== null}>
+        <Menu.Trigger className={PROFILE_MENU_TRIGGER} aria-label={`More for @${login}`}>
           <DotsHorizontalIcon />
         </Menu.Trigger>
         <Menu.Portal>

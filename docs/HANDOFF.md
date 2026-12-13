@@ -67,7 +67,9 @@ each working session.
   of a diff (done); several ranges of one file in one excerpt, with the
   lines between them revealed 20 at a time (done); an app-like feel:
   install, loading screens, tab and press feedback, iPhone details (done).
-  Next: more performance work, F36 and the Phase 5 plan.
+  More performance work (done: menus load when reached for, smaller and
+  fewer preloaded fonts; see "Performance" in ARCHITECTURE, measured
+  without a backend). Next: F36 and the Phase 5 plan.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

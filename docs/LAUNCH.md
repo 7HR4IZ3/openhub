@@ -410,6 +410,15 @@ after a deploy that touches it.
       line comment on line 16 works; Copy as image draws both ranges with a
       gap row. In Write's code field, type `owner/repo/path:4-7,15-19`.
 
+### Menus that load on first use
+
+- [ ] Signed in, on a feed: the first tap on a post's "…", the repost
+      button, the sidebar's account button and a profile's "…" opens the
+      menu at once (a brief load the very first time on a slow phone).
+      Escape closes it; it opens again. Edit post appears within the edit
+      window on the first open.
+- [ ] A post with *italic* text shows true Newsreader italics.
+
 ### App feel
 
 - [ ] On an iPhone, Safari's Share → Add to Home Screen: the icon is the

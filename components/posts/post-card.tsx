@@ -1,19 +1,10 @@
 "use client";
 
-import * as Menu from "@radix-ui/react-dropdown-menu";
-import {
-  CircleBackslashIcon,
-  DotsHorizontalIcon,
-  ChevronRightIcon,
-  Pencil1Icon,
-  ExclamationTriangleIcon,
-  SpeakerOffIcon,
-  TrashIcon,
-} from "@radix-ui/react-icons";
+import { DotsHorizontalIcon } from "@radix-ui/react-icons";
 import { useConvexAuth, useMutation } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { lazy, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { PostView } from "@/convex/model";
@@ -21,8 +12,6 @@ import type { ReactionCounts, ReactionKind } from "@/convex/schema";
 import {
   BookmarkIcon,
   CheckIcon,
-  HeartIcon,
-  QuoteIcon,
   RepoIcon,
   ReplyIcon,
   RepostIcon,
@@ -30,27 +19,21 @@ import {
   ThreadIcon,
   AnsweredIcon,
   QuestionIcon,
-  FolderIcon,
   PinIcon,
   CodeIcon,
   HashIcon,
 } from "@/components/ui/action-icons";
-import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
-import { NameDialog } from "@/components/ui/name-dialog";
-import { FolderChoices } from "@/components/bookmarks/folder-choices";
-import { SaveToLibrary } from "@/components/snippets/save-to-library";
-import { CopyAsImage, CopyEmbedCode } from "@/components/posts/share-items";
-import { useAddToCollection } from "@/components/collections/add-to-collection";
-import { MAX_FOLDER_NAME, parseTag, readerTreeUrl, tagHref } from "@/lib/source";
+import { parseTag, readerTreeUrl, tagHref } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
+import { DeferredMenu } from "@/components/ui/deferred-menu";
+import { MENU_TRIGGER } from "@/components/ui/menu";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
-import { ReportDialog } from "@/components/moderation/report-dialog";
 import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
 import { PollCard } from "./poll";
 import { DiffCard } from "./diff-card";
 import { PostImages } from "./post-images";
-import { canEdit, EditedMark, EditHistory, PostEditor } from "./edit-post";
+import { EditedMark, EditHistory, PostEditor } from "./edit-post";
 import { ACTION_BUTTON, ACTION_COUNT, ACTION_ICON, ReactionButtons } from "./reactions";
 import { QuotedPost } from "./quoted-post";
 import { AnchorExcerpt, CommentableSources } from "./line-comments";
@@ -114,7 +97,7 @@ export function PostCard({
     </span>
   );
   const menu = (isAuthenticated || detail) && (
-    <PostMenu post={post} detail={detail} answerFor={answerFor} onEdit={() => setEditing(true)} />
+    <PostMenuSlot post={post} detail={detail} answerFor={answerFor} onEdit={() => setEditing(true)} />
   );
   const body = (
     <>
@@ -424,8 +407,19 @@ function RepostButton({
     );
   }
 
-  async function toggle() {
-    const next = !reposted;
+  return (
+    <DeferredMenu
+      menu={RepostMenu}
+      props={{ post, reposted, onToggle: (next: boolean) => void toggle(next), className, label, content }}
+      button={(on) => (
+        <button type="button" className={className} aria-label={label} title="Repost" aria-haspopup="menu" {...on}>
+          {content}
+        </button>
+      )}
+    />
+  );
+
+  async function toggle(next: boolean) {
     setPending(next);
     onError(null);
     try {
@@ -436,32 +430,6 @@ function RepostButton({
       setPending(null);
     }
   }
-
-  const item =
-    "flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium outline-none data-highlighted:bg-sunken";
-  return (
-    <Menu.Root>
-      <Menu.Trigger className={className} aria-label={label} title="Repost">
-        {content}
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Content
-          align="start"
-          sideOffset={2}
-          className="z-50 min-w-36 rounded-lg border border-line bg-surface p-1 shadow-[0_8px_30px_rgba(0,0,0,0.08)]"
-        >
-          <Menu.Item onSelect={() => void toggle()} className={item}>
-            <RepostIcon className="size-4" /> {reposted ? "Undo repost" : "Repost"}
-          </Menu.Item>
-          <Menu.Item asChild className={item}>
-            <Link href={`/compose?quote=${post._id}`}>
-              <QuoteIcon className="size-4" /> Quote
-            </Link>
-          </Menu.Item>
-        </Menu.Content>
-      </Menu.Portal>
-    </Menu.Root>
-  );
 }
 
 /** A deleted post that still has replies: its place in the thread stays. */
@@ -540,198 +508,35 @@ function ThreadLine() {
 }
 
 /** Your post: Delete. Someone else's: mute or block its author, or mute its repository. */
-function PostMenu({
-  post,
-  detail,
-  answerFor,
-  onEdit,
-}: {
-  post: PostView;
-  detail: boolean;
-  answerFor: AnswerFor | null;
-  onEdit: () => void;
-}) {
-  const remove = useMutation(api.posts.remove);
-  const accept = useMutation(api.posts.acceptAnswer);
-  const muteUser = useMutation(api.privacy.muteUser);
-  const muteRepo = useMutation(api.privacy.muteRepo);
-  const block = useMutation(api.privacy.block);
-  const router = useRouter();
-  const [reporting, setReporting] = useState(false);
-  const [newFolder, setNewFolder] = useState(false);
-  // Read when the menu opens, so the Edit item shows only inside the edit window.
-  const [openedAt, setOpenedAt] = useState(0);
-  const createFolder = useMutation(api.bookmarks.createFolder);
-  const moveBookmark = useMutation(api.bookmarks.move);
-  const pin = useMutation(api.users.pin);
-  const { isAuthenticated } = useConvexAuth();
-  // Keeps the menu from taking focus back from the report dialog as it closes.
-  const toDialog = useRef(false);
-  const collections = useAddToCollection({ kind: "post", id: post._id }, () => {
-    toDialog.current = true;
-  });
+/** Whether anything in the "…" menu applies to this post. */
+function hasMenu(post: PostView): boolean {
   const collectable = !post.removed && !post.held;
-  const author = post.author;
-  const source = post.sources[0];
-  if (!collectable && !post.viewerIsAuthor && !author && !post.viewerBookmarked && post.sources.length === 0)
-    return null;
+  return collectable || post.viewerIsAuthor || !!post.author || post.viewerBookmarked || post.sources.length > 0;
+}
+
+/** The "…" menu's code loads on first hover, focus or tap; until then this is a plain button. */
+const PostMenu = lazy(() => import("./post-menu"));
+const RepostMenu = lazy(() => import("./repost-menu"));
+
+function PostMenuSlot(props: { post: PostView; detail: boolean; answerFor: AnswerFor | null; onEdit: () => void }) {
+  // Nothing in the menu applies (a removed post seen by someone else): no button.
+  if (!hasMenu(props.post)) return null;
   return (
-    <>
-      <Menu.Root onOpenChange={(open) => open && setOpenedAt(Date.now())}>
-        <Menu.Trigger
-          className="ml-auto rounded-full p-1.5 text-ink-3 hover:bg-sunken hover:text-ink"
-          aria-label="Post options"
-        >
+    <DeferredMenu
+      menu={PostMenu}
+      props={props}
+      button={(on) => (
+        <button type="button" className={MENU_TRIGGER} aria-label="Post options" aria-haspopup="menu" {...on}>
           <DotsHorizontalIcon />
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Content
-            align="end"
-            sideOffset={4}
-            className={MENU_CONTENT}
-            onCloseAutoFocus={(e) => {
-              if (toDialog.current) e.preventDefault();
-              toDialog.current = false;
-            }}
-          >
-            {answerFor && !post.viewerIsAuthor && (
-              <Menu.Item
-                onSelect={() =>
-                  void accept({ postId: answerFor.questionId, replyId: answerFor.accepted ? null : post._id })
-                }
-                className={MENU_ITEM}
-              >
-                <AnsweredIcon className="size-[15px]" /> {answerFor.accepted ? "Undo accept" : "Accept answer"}
-              </Menu.Item>
-            )}
-            {detail && reactionTotal(post) > 0 && (
-              <Menu.Item onSelect={() => router.push(`/posts/${post._id}/reactions`)} className={MENU_ITEM}>
-                <HeartIcon className="size-[15px]" /> See reactions ({formatCount(reactionTotal(post))})
-              </Menu.Item>
-            )}
-            {detail && post.quoteCount > 0 && (
-              <Menu.Item onSelect={() => router.push(`/posts/${post._id}/quotes`)} className={MENU_ITEM}>
-                <QuoteIcon className="size-[15px]" /> See quotes ({formatCount(post.quoteCount)})
-              </Menu.Item>
-            )}
-            {isAuthenticated && <SaveToLibrary post={post} />}
-            <CopyAsImage post={post} />
-            <CopyEmbedCode post={post} />
-            {isAuthenticated && collectable && collections.submenu}
-            {post.viewerBookmarked && (
-              <Menu.Sub>
-                <Menu.SubTrigger className={MENU_ITEM}>
-                  <FolderIcon className="size-[15px]" /> Move to folder
-                  <ChevronRightIcon className="ml-auto text-ink-3" />
-                </Menu.SubTrigger>
-                <Menu.Portal>
-                  <Menu.SubContent sideOffset={4} collisionPadding={8} className={MENU_CONTENT}>
-                    <FolderChoices
-                      postId={post._id}
-                      onNew={() => {
-                        toDialog.current = true;
-                        setNewFolder(true);
-                      }}
-                    />
-                  </Menu.SubContent>
-                </Menu.Portal>
-              </Menu.Sub>
-            )}
-            {post.viewerIsAuthor && collectable && !post.replyToId && (
-              <Menu.Item onSelect={() => void pin({ postId: post.pinned ? null : post._id })} className={MENU_ITEM}>
-                <PinIcon active={post.pinned} className="size-[15px]" />{" "}
-                {post.pinned ? "Unpin from profile" : "Pin to profile"}
-              </Menu.Item>
-            )}
-            {canEdit(post, openedAt) && (
-              <Menu.Item onSelect={onEdit} className={MENU_ITEM}>
-                <Pencil1Icon /> Edit post
-              </Menu.Item>
-            )}
-            {post.viewerIsAuthor ? (
-              <Menu.Item
-                onSelect={async () => {
-                  if (!window.confirm("Delete this post? This can't be undone.")) return;
-                  await remove({ postId: post._id });
-                  if (detail && post.replyCount === 0) {
-                    router.push(post.replyToId ? `/posts/${post.replyToId}` : "/");
-                  }
-                }}
-                className={cn(MENU_ITEM, "text-danger")}
-              >
-                <TrashIcon /> Delete post
-              </Menu.Item>
-            ) : (
-              isAuthenticated &&
-              author && (
-                <>
-                  <Menu.Item onSelect={() => void muteUser({ userId: author._id, muted: true })} className={MENU_ITEM}>
-                    <SpeakerOffIcon /> Mute @{author.login}
-                  </Menu.Item>
-                  {source && (
-                    <Menu.Item
-                      onSelect={() => void muteRepo({ owner: source.owner, repo: source.repo, muted: true })}
-                      className={MENU_ITEM}
-                    >
-                      <SpeakerOffIcon /> Mute {source.owner}/{source.repo}
-                    </Menu.Item>
-                  )}
-                  <Menu.Item
-                    onSelect={async () => {
-                      if (!window.confirm(blockQuestion(author.login))) return;
-                      await block({ userId: author._id });
-                      if (detail) router.push("/");
-                    }}
-                    className={cn(MENU_ITEM, "text-danger")}
-                  >
-                    <CircleBackslashIcon /> Block @{author.login}
-                  </Menu.Item>
-                  <Menu.Item
-                    onSelect={() => {
-                      toDialog.current = true;
-                      setReporting(true);
-                    }}
-                    className={cn(MENU_ITEM, "text-danger")}
-                  >
-                    <ExclamationTriangleIcon /> Report post
-                  </Menu.Item>
-                </>
-              )
-            )}
-          </Menu.Content>
-        </Menu.Portal>
-      </Menu.Root>
-      {collections.dialog}
-      {newFolder && (
-        <NameDialog
-          title="New folder"
-          action="Create and move"
-          maxLength={MAX_FOLDER_NAME}
-          open
-          onClose={() => setNewFolder(false)}
-          onSave={async (name) => {
-            const folderId = await createFolder({ name });
-            await moveBookmark({ postId: post._id, folderId });
-          }}
-        />
+        </button>
       )}
-      {!post.viewerIsAuthor && author && (
-        <ReportDialog
-          target={{ kind: "post", id: post._id }}
-          subject="this post"
-          open={reporting}
-          onClose={() => setReporting(false)}
-        />
-      )}
-    </>
+    />
   );
 }
 
 /** Every reaction on a post, including kinds no longer offered. */
-function reactionTotal(post: PostView): number {
+export function reactionTotal(post: PostView): number {
   return Object.values(post.reactionCounts).reduce((n, c) => n + c, 0);
 }
 
-export function blockQuestion(login: string) {
-  return `Block @${login}? You won't see each other's posts, and neither of you can follow, reply to, quote or mention the other.`;
-}
+export { blockQuestion } from "./block-question";

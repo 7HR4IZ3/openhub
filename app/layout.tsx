@@ -1,17 +1,30 @@
 import type { Metadata, Viewport } from "next";
-import { Newsreader } from "next/font/google";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
+import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { Suspense, type ReactNode } from "react";
 import { ConvexAuthNextjsServerProvider } from "@/lib/convexAuth";
 import { ServerSession } from "@/components/data/server-session";
 import "./globals.css";
 
+// Latin subsets: about a third of the full variable files the geist package
+// ships. Chrome holds the first paint until preloaded fonts arrive, so their
+// size is paid on every first visit.
+const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans", display: "swap" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
+
 const newsreader = Newsreader({
   subsets: ["latin"],
   variable: "--font-newsreader",
-  style: ["normal", "italic"],
+  style: "normal",
   display: "swap",
+});
+// The italic face shares the family name, so <em> in a post finds it; it isn't
+// preloaded, and a page downloads it only when it shows italic text.
+const newsreaderItalic = Newsreader({
+  subsets: ["latin"],
+  variable: "--font-newsreader-italic",
+  style: "italic",
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -37,7 +50,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${newsreader.variable}`}>
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable} ${newsreaderItalic.variable}`}
+    >
       <body className="min-h-dvh">
         <Suspense>
           <ConvexAuthNextjsServerProvider>

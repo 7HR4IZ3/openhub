@@ -731,3 +731,38 @@ warm loads.
    It follows the same rules for what posts use; `tests/post-text.test.ts`
    checks it against the old renderer's output for each case. Tables and
    task-list boxes now stay as typed text. 42K less script on every page.
+4. Menus load when first reached for (`components/ui/deferred-menu.tsx`).
+   The post card's "…" menu and repost menu, the sidebar's account menu
+   and the profile's "…" menu render a plain button; hovering it starts the
+   download, and a tap or Enter loads the menu and opens it at once. The
+   dropdown library (about 30K), the menus' mutations, dialogs, folder and
+   collection pickers and share items left the first load of every page but
+   Explore (its filters) and Bookmarks (its folders); cards also hydrate
+   without a dozen mutation hooks each. `tests/bundle-guards.test.ts` fails
+   if an eager module imports them again.
+5. Fonts: Geist and Geist Mono come from `next/font/google` as Latin
+   subsets (29K and 23K instead of 70K and 71K), and Newsreader's italic is
+   a second, unpreloaded face of the same family, fetched only by pages that
+   show italic text. Preloaded fonts went from 263K to 110K. Chrome holds
+   the first paint until preloaded fonts arrive (dropping the preloads made
+   it later, not sooner), so these bytes count on every first visit.
+
+Steps 4 and 5 were measured without a Convex backend (the build sandbox
+couldn't download one), on a production build, at 390×844 with the CPU
+slowed 4× and a 40ms, 9 Mbps network. Pages therefore rendered without
+posts; medians of five loads:
+
+| Page               | Before: FCP / TBT / JS | After: FCP / TBT / JS |
+| ------------------ | ---------------------- | --------------------- |
+| Home               | 368 / 148ms / 281K     | 376 / 166ms / 247K    |
+| Explore            | 368 / 142ms / 274K     | 368 / 110ms / 269K    |
+| Repository         | 440 / 279ms / 303K     | 412 / 248ms / 279K    |
+| File in the reader | 436 / 250ms / 303K     | 400 / 206ms / 279K    |
+| Profile            | 364 / 149ms / 274K     | 364 / 336ms / 240K    |
+| Post               | 368 / 315ms / 281K     | 356 / 128ms / 247K    |
+
+Script fell 9–12% on every page but Explore. First paint moved within the
+run-to-run noise (about ±30ms here), and blocking time without posts on
+the page is noisy (the profile's 336ms is one slow set of runs); the
+saving from cards hydrating without their menus needs pages with posts,
+so it should be measured with a backend.
