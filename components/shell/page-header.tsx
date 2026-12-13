@@ -62,7 +62,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-20 border-b border-line bg-bg/88 backdrop-blur-xl transition-transform duration-300",
+        "sticky top-[env(safe-area-inset-top)] z-20 border-b border-line bg-bg/88 backdrop-blur-xl transition-transform duration-300",
         hidden && "max-md:-translate-y-full",
         className,
       )}

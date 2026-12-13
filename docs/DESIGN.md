@@ -74,6 +74,22 @@ The theme follows the system setting (`prefers-color-scheme`).
   (`components/shell/use-scroll-hidden.ts`). The tab bar is hidden on Write
   and Sign in. The viewport uses `viewport-fit=cover`, and the bars pad
   themselves with `env(safe-area-inset-bottom)`.
+- **App feel.** A tapped tab lights at once (`useLinkStatus`) and its icon
+  presses in to 90%; tapping the open tab again scrolls smoothly to the
+  top. Buttons press to 97%; a post card darkens to `surface/80` while
+  pressed (not when the press is on a link or button inside it). Every
+  main route has a loading screen in the page's own shape
+  (`components/ui/page-skeletons.tsx`: feed, post, profile, list, form),
+  so the column changes the moment a link is tapped while the shell stays.
+  Installed from the browser OpenHub opens in its own window
+  (`app/manifest.ts`, icons in `public/icons/` and `app/apple-icon.png`:
+  the logo's chevrons in paper on an ink square). On iPhone the page runs
+  under a translucent status bar: the body pads by
+  `env(safe-area-inset-top)`, a fixed strip in `bg` covers the status bar,
+  and sticky bars stick below it. Taps have no grey flash and no
+  double-tap delay (`touch-action: manipulation`); on iPhone and iPad
+  fields stay at 16px (and the code editor at its phone size) so focusing
+  one never zooms the page.
 - **Reader:** wide shell without the right rail, and the left navigation
   stays icon-only to leave room for code. The repository header and a file
   tree stay on screen while you browse; only the content pane changes, with a

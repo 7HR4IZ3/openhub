@@ -22,5 +22,5 @@ export default convexAuthNextjsProxy(async (request, { isAuthenticated }) => {
 });
 
 export const config = {
-  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|ico)$).*)"],
+  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\\.(?:svg|png|jpg|ico)$).*)"],
 };

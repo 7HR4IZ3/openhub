@@ -149,7 +149,7 @@ export function RepoTree({ className, inDrawer = false }: { className?: string; 
     <nav aria-label="Repository files" className={cn("pb-6", className)}>
       <div
         className={cn(
-          "sticky top-0 z-10 flex h-11 items-center justify-between gap-2 border-b border-line bg-bg/92 px-4 backdrop-blur-xl",
+          "sticky top-[env(safe-area-inset-top)] z-10 flex h-11 items-center justify-between gap-2 border-b border-line bg-bg/92 px-4 backdrop-blur-xl",
           inDrawer && "pr-12",
         )}
       >

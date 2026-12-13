@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
 import { useQuery } from "convex/react";
@@ -192,6 +192,23 @@ const HIDE_TABS = ["/compose", "/signin"];
 const FAB_ROUTES = (p: string) => p === "/" || p.startsWith("/u/") || p.startsWith("/explore");
 
 /** Phone tab bar and floating Write button. Both slide away while scrolling down. */
+/** A tab's icon: lit the moment it's tapped, while the page loads. */
+function TabIcon({ item, active }: { item: Item; active: boolean }) {
+  const { pending } = useLinkStatus();
+  const on = active || pending;
+  return (
+    <span
+      className={cn(
+        "relative transition-[transform,color] duration-150 group-active:scale-90",
+        on ? "text-accent" : "group-active:text-ink",
+      )}
+    >
+      <item.icon active={on} className="size-[26px]" />
+      <Badge count={item.badge} />
+    </span>
+  );
+}
+
 export function MobileTabBar() {
   const pathname = usePathname() ?? "/";
   const { items } = useItems();
@@ -231,15 +248,16 @@ export function MobileTabBar() {
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "relative flex h-full items-center justify-center text-ink-2 transition-colors active:text-ink",
-                      active && "text-accent",
-                    )}
+                    onClick={(e) => {
+                      // Like an app's tab bar: the current tab's button goes back to the top.
+                      if (active && pathname === item.href && window.scrollY > 0) {
+                        e.preventDefault();
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }
+                    }}
+                    className="group relative flex h-full items-center justify-center text-ink-2"
                   >
-                    <span className="relative">
-                      <item.icon active={active} className="size-[26px]" />
-                      <Badge count={item.badge} />
-                    </span>
+                    <TabIcon item={item} active={active} />
                     <span className="sr-only">{item.label}</span>
                     {item.badge ? <span className="sr-only">, {item.badge} unread</span> : null}
                   </Link>

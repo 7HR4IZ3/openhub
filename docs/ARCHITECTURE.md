@@ -691,6 +691,14 @@ listing it has loaded for as long as the repository stays open.
   sanitized HTML, and their relative links and images are rewritten to the
   reader and to GitHub at the same commit.
 
+- Every main route has a `loading.tsx` (home, a post, a profile,
+  notifications, bookmarks, snippets, topics, languages, Write, settings;
+  Explore and the reader had theirs). In production Next prefetches these
+  shells with the links on screen, so a tap shows the page's skeleton
+  without waiting for the server; the layout (navigation, rail, tab bar)
+  stays mounted. `app/manifest.ts` is served at `/manifest.webmanifest`,
+  which the proxy skips.
+
 ## Performance
 
 Measured with a production build (`next build && next start`) against a

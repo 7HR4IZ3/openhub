@@ -410,6 +410,19 @@ after a deploy that touches it.
       line comment on line 16 works; Copy as image draws both ranges with a
       gap row. In Write's code field, type `owner/repo/path:4-7,15-19`.
 
+### App feel
+
+- [ ] On an iPhone, Safari's Share → Add to Home Screen: the icon is the
+      ink square with chevrons. Opened from it, OpenHub has no browser bar,
+      the status bar sits over the page colour (light and dark), and the
+      page header sticks just below it.
+- [ ] On Android Chrome, Install app: the icon is masked cleanly, and a long
+      press on it offers Write, Explore and Notifications.
+- [ ] Tap a tab: it lights at once and the column shows a skeleton until the
+      page arrives. Tap the open tab after scrolling: it scrolls to the top.
+- [ ] Tap into the search field or a reply box on an iPhone: the page does
+      not zoom.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

@@ -19,6 +19,11 @@ export const metadata: Metadata = {
   description: "Read open-source code and talk about it with the people who build it.",
   // Posts, profiles and collections have share images (opengraph-image.tsx); show them large.
   twitter: { card: "summary_large_image" },
+  applicationName: "OpenHub",
+  // Added to the home screen, OpenHub opens in its own window; the page
+  // runs under the status bar and pads itself with the safe-area inset.
+  appleWebApp: { capable: true, title: "OpenHub", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

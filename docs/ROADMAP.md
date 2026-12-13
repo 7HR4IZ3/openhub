@@ -100,7 +100,7 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 - [x] **Write uses the code field.** For a part's code, a poll option's code and the change panel's Edit tab. Excerpts have a labelled Edit / Discard button.
 - [x] **Reader.** Tap-to-range on phones, a branch and tag picker (F45), comparing branches and forks (`/repos/o/r/compare/base...head`), and posting a section of a diff.
 - [x] **Several ranges in one excerpt.** Lines 4–7 and 15–19 of one file in one card, with the lines between them a tap away (20 at a time). Up to 6 ranges and 150 lines; line comments, Save and Suggest stay single-range in the reader.
-- [ ] **App-like feel.** Across the platform.
+- [x] **App-like feel.** Installable (manifest, icons, home-screen shortcuts), loading screens on every main route so a tap answers at once, a tab bar that lights on tap and scrolls to the top when tapped again, press feedback, no grey tap flash or double-tap delay, no zoom into fields on iPhone, and status-bar padding when installed. An offline page (a service worker) is left for later.
 
 ### Phase 5: depth and retention
 

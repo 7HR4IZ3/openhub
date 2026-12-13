@@ -119,12 +119,28 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    /* Taps answer at once: no grey flash, no wait for a double-tap zoom. */
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
   body {
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    /* Installed on a phone the page runs under the status bar (zero in a browser tab). */
+    padding-top: env(safe-area-inset-top);
+    overscroll-behavior-x: none;
+  }
+  /* The status bar's ground when installed, over content scrolling beneath it. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 45;
+    height: env(safe-area-inset-top);
+    background: var(--bg);
+    pointer-events: none;
   }
   ::selection {
     background: var(--accent-soft);
@@ -133,6 +149,23 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
     border-radius: 4px;
+  }
+}
+
+/* iPhone and iPad zoom into fields set below 16px; keep them at 16px there.
+   Outside the layers so it wins over text-size utilities. */
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    textarea,
+    select {
+      font-size: 16px;
+    }
+    /* The code editor's lines and its field share one size: the phone one. */
+    html .code-editor {
+      --editor-lh: 24px;
+      font-size: 16px;
+    }
   }
 }
 

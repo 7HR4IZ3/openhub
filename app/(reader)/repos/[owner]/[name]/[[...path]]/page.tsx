@@ -127,7 +127,7 @@ function Breadcrumbs({
   return (
     <nav
       aria-label="Path"
-      className="sticky top-0 z-20 flex h-11 items-center gap-2 border-b border-line bg-bg/90 pr-2 pl-2 backdrop-blur-xl md:pr-4 md:pl-6"
+      className="sticky top-[env(safe-area-inset-top)] z-20 flex h-11 items-center gap-2 border-b border-line bg-bg/90 pr-2 pl-2 backdrop-blur-xl md:pr-4 md:pl-6"
     >
       {up ? (
         <Link
@@ -306,7 +306,7 @@ async function CompareView({
   const bar = (
     <nav
       aria-label="Compare"
-      className="sticky top-0 z-20 flex h-11 items-center gap-2 border-b border-line bg-bg/90 pr-2 pl-2 backdrop-blur-xl md:pr-4 md:pl-6"
+      className="sticky top-[env(safe-area-inset-top)] z-20 flex h-11 items-center gap-2 border-b border-line bg-bg/90 pr-2 pl-2 backdrop-blur-xl md:pr-4 md:pl-6"
     >
       <span className="md:hidden">
         <BackButton fallback={readerTreeUrl(repo.owner, repo.name)} />

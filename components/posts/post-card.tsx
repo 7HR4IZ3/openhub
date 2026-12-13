@@ -171,7 +171,8 @@ export function PostCard({
       className={cn(
         "relative px-4",
         threaded ? "pt-4 pb-1" : "border-b border-line py-4",
-        !detail && "cursor-pointer transition-colors hover:bg-surface/60",
+        !detail &&
+          "cursor-pointer transition-colors hover:bg-surface/60 [&:active:not(:has(a:active,button:active))]:bg-surface/80",
       )}
       onClick={(e) => {
         if (detail) return;
