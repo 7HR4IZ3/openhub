@@ -402,3 +402,13 @@ export function FindFileIcon(p: IconProps) {
     </Svg>
   );
 }
+
+/** An indented list: a file's outline of functions and types. */
+export function OutlineIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M4 6h3M10 6h10M7 12h2M12 12h8M7 18h2M12 18h8" />
+      <path d="M5.5 8v8.5a1.5 1.5 0 0 0 1.5 1.5" />
+    </Svg>
+  );
+}

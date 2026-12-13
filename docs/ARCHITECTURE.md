@@ -362,6 +362,16 @@ through `execCommand("insertText")` so Undo takes them back.
 `PollFields` takes the field as a render prop, so the post card's
 bundle (which shows polls) doesn't carry it.
 
+The reader's outline (F43) is computed on the server: the file page calls
+`outlineSymbols(text, language)` from `lib/outline.ts` and passes the
+symbols to `CodeViewer`, so the browser gets a short list and no parser.
+It works line by line with regular expressions per language (TypeScript
+and JavaScript, Python, Go, Rust, Java, Ruby): a symbol counts only at the
+top level or at the first indent inside a container (a class, interface,
+enum, impl, trait or module), so bodies, nested functions, comments and
+Python docstrings are skipped. At most 500 symbols. It is a guide, not a
+parser: unusual formatting can hide a symbol, never invent a line.
+
 The reader's compare view is a mode of the reader page
 (`/repos/<o>/<r>/compare/<base>...<head>`, `compareUrl` / `parseCompareSpec`):
 the server resolves both ends with `getChange` (public repositories only,

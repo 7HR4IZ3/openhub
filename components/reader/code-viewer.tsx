@@ -7,7 +7,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDraft } from "@/components/posts/draft";
 import { api } from "@/convex/_generated/api";
-import { AddRangeIcon, PencilIcon, ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
+import { AddRangeIcon, OutlineIcon, PencilIcon, ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
+import type { OutlineSymbol } from "@/lib/outline";
+import { OutlinePanel } from "./outline-panel";
 import { SaveLines } from "./save-lines";
 import { CopyLinesImage } from "./copy-lines-image";
 import { DiscussionsPanel, discussionsFor } from "./discussions-panel";
@@ -46,8 +48,11 @@ export function CodeViewer({
   path,
   size,
   language,
+  symbols = [],
 }: {
   html: string;
+  /** The file's outline (F43), from `outlineSymbols` on the server; empty when the language has none. */
+  symbols?: OutlineSymbol[];
   lineCount: number;
   size: number;
   language: string | null;
@@ -68,6 +73,7 @@ export function CodeViewer({
   // Posts that quote this file; the panel shows all of them or those about a selection.
   const discussions = useQuery(api.codeRefs.forFile, { owner, repo, path, sha });
   const [panel, setPanel] = useState<"all" | "selection" | null>(null);
+  const [outline, setOutline] = useState(false);
   // A post being written in this tab, which the selection can be added to.
   // Selections join the draft's last part, while it has room for more code.
   const saved = useDraft();
@@ -224,6 +230,18 @@ export function CodeViewer({
               <span className="tabular-nums">{discussions.posts.length}</span>
             </button>
           )}
+          {symbols.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setOutline(true)}
+              className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-sunken hover:text-ink"
+              title="Outline"
+              aria-label={`Outline, ${symbols.length} symbols`}
+              aria-haspopup="dialog"
+            >
+              <OutlineIcon className="size-4" />
+            </button>
+          )}
           <a
             href={`https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${encodePath(path)}`}
             target="_blank"
@@ -260,6 +278,22 @@ export function CodeViewer({
         dangerouslySetInnerHTML={{ __html: html }}
       />
 
+      {symbols.length > 0 && (
+        <OutlinePanel
+          symbols={symbols}
+          open={outline}
+          current={range?.start ?? null}
+          onClose={() => setOutline(false)}
+          onPick={(line) => {
+            setOutline(false);
+            setPinned([]);
+            anchor.current = line;
+            setRange({ start: line, end: line });
+            writeHash([{ start: line, end: line }]);
+            container.current?.querySelector(`[data-line="${line}"]`)?.scrollIntoView({ block: "center" });
+          }}
+        />
+      )}
       {discussions && (
         <DiscussionsPanel
           data={discussions}

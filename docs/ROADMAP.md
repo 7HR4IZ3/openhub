@@ -112,7 +112,7 @@ Plan: [`plans/phase-5.md`](plans/phase-5.md). It starts with 5.0, fixes for what
 - [ ] **F30 Original snippets.** Gist-style code that isn't from a repository, clearly labelled.
 - [ ] **F38 Curated tours.** "How Redis works in 6 files": ordered files with notes.
 - [ ] **F42 Quick file finder.** Press `t` to jump to any file.
-- [ ] **F43 Symbol outline.** Functions and types in the open file.
+- [x] **F43 Symbol outline.** Functions and types in the open file. _(TypeScript and JavaScript, Python, Go, Rust, Java and Ruby; found per line by `lib/outline.ts`.)_
 - [ ] **F44 History and blame.** Who last changed these lines, quotable as a diff post.
 - [x] **F45 Branch and tag picker.** Switch refs from the reader's path bar. _(Built early, on the owner's request.)_
 - [ ] **F47 Maintainer badges.** Verified maintainers and top contributors of a repository.

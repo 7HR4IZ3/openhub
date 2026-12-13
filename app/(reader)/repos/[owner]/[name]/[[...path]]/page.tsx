@@ -21,6 +21,7 @@ import {
   type TreeEntry,
 } from "@/lib/github";
 import { highlightFile } from "@/lib/highlight";
+import { outlineSymbols } from "@/lib/outline";
 import {
   compareHeadTarget,
   githubBlobUrl,
@@ -255,6 +256,7 @@ async function BlobView({
     <CodeViewer
       html={await highlightFile(file.text, language)}
       lineCount={splitLines(file.text).length}
+      symbols={outlineSymbols(file.text, language)}
       owner={repo.owner}
       repo={repo.name}
       sha={sha}

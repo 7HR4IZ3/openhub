@@ -140,7 +140,17 @@ compare`; below it the two ends as suggesting fields (base … head, with
   up-one-folder button, or back at the repository root, and long paths scroll
   sideways. On folder pages, Discussion is a column on the right from 1280px
   and follows the README below that. Above the code, a file bar shows lines,
-  size and language, a Raw link, and the wrap toggle.
+  size and language, then icon buttons: Outline (for languages that have
+  one), Raw and Wrap.
+- **Outline** (F43, `components/reader/outline-panel.tsx`): the outline
+  icon (an indented list) opens a side panel from md up (360px) and a
+  bottom sheet on phones, like the discussions panel: "Outline" and the
+  count, a filter field, then one mono row per symbol with a short kind tag
+  (`fn` in accent; `class`, `iface`, `type`, `enum`, `struct`, `trait` in
+  the TIL amber; `impl` and `mod` in ink-3), the name, and the line number
+  on the right. Members are indented 16px per level (not while filtering).
+  The symbol the selection falls under is tinted accent-soft. Choosing one
+  closes the panel, selects its line and scrolls it to the middle.
 
 ## Code blocks
 

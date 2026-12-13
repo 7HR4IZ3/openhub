@@ -419,6 +419,14 @@ after a deploy that touches it.
       line comment on line 16 works; Copy as image draws both ranges with a
       gap row. In Write's code field, type `owner/repo/path:4-7,15-19`.
 
+### Phase 5: reader tools
+
+- [ ] Open a TypeScript, Python, Go or Rust file: the file bar has an
+      outline icon. The panel lists its functions and types with members
+      indented, filters as you type, and choosing one selects and centres
+      its line. A Markdown or JSON file has no outline icon. On a phone it
+      is a bottom sheet.
+
 ### Menus that load on first use
 
 - [ ] Signed in, on a feed: the first tap on a post's "…", the repost
