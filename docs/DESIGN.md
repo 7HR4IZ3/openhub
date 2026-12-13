@@ -134,7 +134,11 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   keys and Escape. In Write the outlined picture icon sits after the code
   icon; each image is a 4:3 preview with a round × and a spinner while it
   uploads. Polls, threads and scheduling are hidden while
-  images are attached.
+  images are attached. The same picture button takes one MP4 or WebM of up
+  to a minute instead: in Write it is a tile like an image's, with its
+  length in a small dark mono pill at the bottom left; in a post it plays
+  in place in a 16:9 black frame (up to 520px tall) with the browser's
+  controls, in the same rounded border.
 - **Diff posts** (`components/posts/diff-card.tsx`): a card like a source
   card. The header has a file icon, `owner/repo` (to the repository) and the
   path (to the reader at the new commit; on phones only the file name),

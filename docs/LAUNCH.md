@@ -227,6 +227,13 @@ after a deploy that touches it.
 - [ ] Framing any other page (e.g. `<iframe src="https://<openhub>/">`)
       is refused by the browser.
 
+- [ ] In Write, add an MP4 or WebM under a minute: it shows as a tile with
+      its length, uploads, and plays in the post with sound and seeking
+      (seeking needs Convex storage to answer range requests; note it if it
+      doesn't). A clip over 60 seconds or 50 MB, a second file beside a
+      video, or a .mov is refused with a message. An embed of the post
+      plays the video too.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

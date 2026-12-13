@@ -23,7 +23,6 @@ import { Button } from "@/components/ui/button";
 import {
   composeSearch,
   MAX_COMPOSE_PARTS,
-  MAX_IMAGES,
   MAX_POST_SOURCES,
   MAX_SCHEDULE_MS,
   MIN_SCHEDULE_MS,
@@ -37,7 +36,7 @@ import { PostBody } from "./post-body";
 import { QuotedPost } from "./quoted-post";
 import { DiffCard, type DiffView } from "./diff-card";
 import { ChangeField } from "./change-field";
-import { IMAGE_ACCEPT, ImageFields, imagesReady, useImageUploads, type DraftImage } from "./image-fields";
+import { canAddMedia, IMAGE_ACCEPT, ImageFields, imagesReady, useImageUploads, type DraftImage } from "./image-fields";
 import { PostImages } from "./post-images";
 import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
@@ -215,7 +214,9 @@ export function WriteForm({
     (!poll || pollDraftValid(poll));
   // A poll goes on a single top-level post.
   const pollInput = poll && !thread && !replyToId ? { options: poll.options, duration: poll.duration } : null;
-  const images = uploads.images.map((i) => ({ storageId: i.storageId! }));
+  const images = uploads.images.map((i) =>
+    i.durationMs !== null ? { storageId: i.storageId!, durationMs: i.durationMs } : { storageId: i.storageId! },
+  );
   const hasImages = uploads.images.length > 0;
 
   /** Published or scheduled: the draft has served its purpose. */
@@ -374,7 +375,7 @@ export function WriteForm({
               i === 0 && !thread
                 ? {
                     list: uploads.images,
-                    canAdd: !poll && uploads.images.length < MAX_IMAGES,
+                    canAdd: !poll && canAddMedia(uploads.images),
                     add: (files) => void uploads.add(files),
                     remove: uploads.remove,
                   }
@@ -612,7 +613,10 @@ function Part({
             withProposals.map((source, j) => <SourceCard key={j} source={source} className="mt-3" collapseAfter={14} />)
           )}
           {images && images.list.length > 0 && (
-            <PostImages images={images.list.map((i) => ({ url: i.preview }))} className="mt-3" />
+            <PostImages
+              images={images.list.map((i) => ({ url: i.preview, durationMs: i.durationMs }))}
+              className="mt-3"
+            />
           )}
           {poll?.draft && <PollPreview poll={poll.draft} />}
           {attachment && <div className="mt-3">{attachment}</div>}
@@ -752,7 +756,7 @@ function Part({
             )}
             {images?.canAdd && (
               <label
-                title="Add images"
+                title="Add images or a video"
                 className={cn(
                   "grid size-9 cursor-pointer place-items-center rounded-full text-ink-3 transition-colors focus-within:ring-2 focus-within:ring-accent/40 hover:bg-accent/10 hover:text-accent",
                   !canAddCode && !change && "-ml-1.5",
@@ -763,7 +767,7 @@ function Part({
                   type="file"
                   accept={IMAGE_ACCEPT}
                   multiple
-                  aria-label="Add images"
+                  aria-label="Add images or a video"
                   className="sr-only"
                   onChange={(e) => {
                     const files = Array.from(e.target.files ?? []);

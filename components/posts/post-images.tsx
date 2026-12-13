@@ -9,11 +9,26 @@ type Image = PostView["images"][number];
 
 /**
  * A post's images: one wide, two side by side, three as one tall and two
- * stacked, four in a square. Each opens the lightbox.
+ * stacked, four in a square. Each opens the lightbox. A video (a post's only
+ * attachment) plays in place with the browser's controls.
  */
 export function PostImages({ images, className }: { images: Image[]; className?: string }) {
   const [open, setOpen] = useState<number | null>(null);
   if (images.length === 0) return null;
+  const video = images[0]!.durationMs !== null ? images[0]! : null;
+  if (video) {
+    return (
+      <div className={cn("overflow-hidden rounded-xl border border-line bg-black", className)}>
+        <video
+          src={video.url}
+          controls
+          playsInline
+          preload="metadata"
+          className="aspect-video max-h-[520px] w-full object-contain"
+        />
+      </div>
+    );
+  }
   const n = images.length;
   return (
     <>

@@ -34,7 +34,7 @@ export const EMBED_HEIGHT_MESSAGE = "openhub:embed-height";
 export const EMBED_HEADERS: Record<string, string> = {
   "Content-Type": "text/html; charset=utf-8",
   "Content-Security-Policy":
-    "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *",
+    "default-src 'none'; img-src https: data:; media-src https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Robots-Tag": "noindex",
 };
@@ -201,7 +201,12 @@ export function embedPostHtml(
     );
   }
 
-  if (post.images.length > 0) {
+  const video = post.images[0]?.durationMs != null ? post.images[0] : null;
+  if (video) {
+    parts.push(
+      `<div class="video"><video src="${escapeHtml(video.url)}" controls playsinline preload="metadata"></video></div>`,
+    );
+  } else if (post.images.length > 0) {
     parts.push(
       `<a class="images n${post.images.length}" href="${postUrl}">${post.images
         .map((i) => `<img src="${escapeHtml(i.url)}" alt="" loading="lazy">`)
@@ -318,6 +323,8 @@ figcaption b{color:var(--ink);font-weight:600}
 .images img{width:100%;height:100%;object-fit:cover;display:block;max-height:420px}
 .images.n2,.images.n4{grid-template-columns:1fr 1fr}.images.n3{grid-template-columns:2fr 1fr}.images.n3 img:first-child{grid-row:span 2}
 .images.n2 img,.images.n3 img,.images.n4 img{aspect-ratio:4/3}
+.video{margin-top:12px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#000}
+.video video{display:block;width:100%;aspect-ratio:16/9;max-height:420px}
 .poll{margin-top:12px;display:flex;flex-direction:column;gap:6px}
 .opt{position:relative;display:flex;align-items:center;height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;overflow:hidden}
 .opt .bar{position:absolute;inset:0 auto 0 0;background:var(--sunken)}.opt.lead .bar{background:color-mix(in srgb,var(--accent) 18%,transparent)}

@@ -895,6 +895,20 @@ export function parsePatch(patch: string): PatchLine[] {
  */
 
 export const MAX_IMAGES = 4;
+/** A post's video (F9): its only attachment, MP4 or WebM, up to 50 MB and 60 seconds. */
+export const VIDEO_TYPES = ["video/mp4", "video/webm"] as const;
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+export const MAX_VIDEO_MS = 60_000;
+
+export function isVideoType(type: string | null | undefined): boolean {
+  return (VIDEO_TYPES as readonly string[]).includes(type ?? "");
+}
+
+/** `0:42` for a video's length. */
+export function formatDuration(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
 

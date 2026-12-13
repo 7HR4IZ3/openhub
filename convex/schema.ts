@@ -41,8 +41,12 @@ export type PostSource = Infer<typeof vPostSource>;
  * One file's change in a commit (`baseSha` null) or between two commits,
  * fetched from GitHub by the server: the unified diff `patch` and its counts.
  */
-/** An image on a post: an upload in Convex storage. */
-export const vPostImage = v.object({ storageId: v.id("_storage") });
+/** An image or video on a post: an upload in Convex storage. */
+export const vPostImage = v.object({
+  storageId: v.id("_storage"),
+  /** Set on a video (F9): its length as the browser read it. A post's video is its only attachment. */
+  durationMs: v.optional(v.number()),
+});
 export type PostImage = Infer<typeof vPostImage>;
 
 export const vPostDiff = v.object({
@@ -247,7 +251,7 @@ export default defineSchema({
     edits: v.optional(v.array(v.object({ body: v.string(), at: v.number() }))),
     /** A diff post's change. */
     diff: v.optional(vPostDiff),
-    /** Up to four images, checked when published (`convex/media.ts`). */
+    /** Up to four images or one video (with `durationMs`), checked when published (`convex/media.ts`). */
     images: v.optional(v.array(vPostImage)),
     /** A poll: its options' vote counts are kept by the `pollVotes` trigger; `closed` is set at `closesAt`. */
     poll: v.optional(

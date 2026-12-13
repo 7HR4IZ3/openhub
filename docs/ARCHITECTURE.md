@@ -104,6 +104,14 @@ small, pinned code excerpts that posts quote.
   the `media.cleanup` cron deletes uploads still unused after a day. A
   storage URL works for anyone who has it, so a held post's images can be
   opened by URL even though the post isn't listed.
+- **Video** (F9): `posts.images` holds a post's media, so a video is one
+  entry with `durationMs`. `media.register` also accepts MP4 and WebM up to
+  50 MB; `checkImages` allows a video only as the post's only entry, and
+  only with a stated length of at most 60 seconds. Convex can't read a
+  video's length, so Write reads it from the file (`loadedmetadata`) and the
+  server trusts that figure (rounded; half a second of slack). Views give
+  each entry `durationMs` (null for an image). Deleting a post deletes its
+  video like its images, and unused uploads are cleaned up the same way.
 - **Diff posts:** `posts.diff` holds one file of a commit or comparison:
   owner, repo, `baseSha` (null for a commit), `headSha`, an optional `fork`
   (the head's repository when it is a fork), `path`, the `patch` and `+/−`

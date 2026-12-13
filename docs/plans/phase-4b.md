@@ -145,6 +145,17 @@ each frame to fit.
 **Done when:** tests cover type, size, length, mixing with images, and
 someone else's upload.
 
+**As built:** `tests/images.test.ts` ("videos"). Rather than a new
+`posts.video` field and new arguments on every publish path, a video is an
+entry in `posts.images` with `durationMs`, and `uploads` gained no `kind`:
+the `_storage` content type says which it is. So a post has up to four
+images or one video, checked in `checkImages`; the view gives each entry
+`durationMs` (null for images). A stated length up to 60.5 s passes, to
+allow for rounding. The picture button takes both, titled "Add images or
+a video". Embeds play the video (their CSP now allows `media-src https:`).
+Checked at 390, 768 and 1440px in light and dark with a generated clip;
+playing from Convex storage, and seeking in particular, wasn't tried.
+
 ### 4b.5 ⌘K file picker (F18) — M
 
 - **Listing:** `/api/repos/<owner>/<repo>/files?sha=` lists a public

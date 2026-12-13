@@ -6,13 +6,15 @@ import { internalMutation, mutation } from "./functions";
 import { requireWriter } from "./guards";
 import { enforceLimit } from "./limits";
 import type { PostImage } from "./schema";
-import { isImageType, MAX_IMAGE_BYTES, MAX_IMAGES } from "../lib/source";
+import { isImageType, isVideoType, MAX_IMAGE_BYTES, MAX_IMAGES, MAX_VIDEO_BYTES, MAX_VIDEO_MS } from "../lib/source";
 
 /*
- * Images on posts (F9). The browser asks for an upload URL (rate limited),
- * posts the file straight to Convex storage, then registers the storage id
- * here, which records who uploaded it. Publishing checks every image again
- * and marks its upload as used; unused uploads are deleted after a day.
+ * Images and videos on posts (F9). The browser asks for an upload URL (rate
+ * limited), posts the file straight to Convex storage, then registers the
+ * storage id here, which records who uploaded it. Publishing checks every
+ * file again and marks its upload as used; unused uploads are deleted after
+ * a day. A post has up to four images or one video. Convex can't read a
+ * video's length, so the browser states it and the server checks the limit.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -31,13 +33,20 @@ export const uploadUrl = mutation({
 
 const GONE = "That image isn't available. Add it again.";
 
-/** Why the stored file isn't an image OpenHub accepts, or null if it is. */
-async function storedImageProblem(ctx: MutationCtx, storageId: Id<"_storage">): Promise<string | null> {
+/** Why the stored file isn't an image or video OpenHub accepts, or null if it is. */
+async function storedMediaProblem(
+  ctx: MutationCtx,
+  storageId: Id<"_storage">,
+): Promise<{ problem: string; video?: never } | { problem: null; video: boolean }> {
   const meta = await ctx.db.system.get("_storage", storageId);
-  if (meta === null) return GONE;
-  if (!isImageType(meta.contentType)) return "Images must be PNG, JPEG, GIF or WebP.";
-  if (meta.size > MAX_IMAGE_BYTES) return "Images can be at most 8 MB.";
-  return null;
+  if (meta === null) return { problem: GONE };
+  if (isVideoType(meta.contentType)) {
+    if (meta.size > MAX_VIDEO_BYTES) return { problem: "Videos can be at most 50 MB." };
+    return { problem: null, video: true };
+  }
+  if (!isImageType(meta.contentType)) return { problem: "Images must be PNG, JPEG, GIF or WebP; videos MP4 or WebM." };
+  if (meta.size > MAX_IMAGE_BYTES) return { problem: "Images can be at most 8 MB." };
+  return { problem: null, video: false };
 }
 
 /**
@@ -58,7 +67,7 @@ export const register = mutation({
       if (existing.userId === user._id) return null;
       throw new ConvexError(GONE);
     }
-    const problem = await storedImageProblem(ctx, storageId);
+    const { problem } = await storedMediaProblem(ctx, storageId);
     if (problem !== null) {
       if (problem !== GONE) await ctx.storage.delete(storageId);
       return problem;
@@ -69,9 +78,9 @@ export const register = mutation({
 });
 
 /**
- * Checks a new post's images: at most four, each your own unused upload of
- * an accepted type and size. Returns them with the uploads to mark once the
- * post exists.
+ * Checks a new post's images or video: at most four images, or one video
+ * of at most a minute, each your own unused upload of an accepted type and
+ * size. Returns them with the uploads to mark once the post exists.
  */
 export async function checkImages(
   ctx: MutationCtx,
@@ -92,10 +101,18 @@ export async function checkImages(
     if (upload === null || upload.userId !== author._id || upload.postId !== null) {
       throw new ConvexError(GONE);
     }
-    const problem = await storedImageProblem(ctx, image.storageId);
-    if (problem !== null) throw new ConvexError(problem);
+    const stored = await storedMediaProblem(ctx, image.storageId);
+    if (stored.problem !== null) throw new ConvexError(stored.problem);
+    if (stored.video) {
+      if (images.length > 1) throw new ConvexError("A post can have four images or one video, not both.");
+      const ms = image.durationMs;
+      if (ms === undefined || !Number.isFinite(ms) || ms <= 0) throw new ConvexError("That video's length is missing.");
+      if (ms > MAX_VIDEO_MS + 500) throw new ConvexError("Videos can be at most 60 seconds.");
+      cleaned.push({ storageId: image.storageId, durationMs: Math.round(ms) });
+    } else {
+      cleaned.push({ storageId: image.storageId });
+    }
     uploads.push(upload._id);
-    cleaned.push({ storageId: image.storageId });
   }
   return { images: cleaned, uploads };
 }

@@ -200,7 +200,7 @@ async function buildView(
   const images: PostView["images"] = [];
   for (const image of removed ? [] : (post.images ?? [])) {
     const url = await ctx.storage.getUrl(image.storageId);
-    if (url) images.push({ url });
+    if (url) images.push({ url, durationMs: image.durationMs ?? null });
   }
   return {
     _id: post._id,

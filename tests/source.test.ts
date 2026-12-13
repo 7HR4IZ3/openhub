@@ -61,9 +61,13 @@ describe("isSafeRepoPath", () => {
 
 describe("parseGitHubBlobUrl", () => {
   it("parses a file link with a range", () => {
-    expect(
-      parseGitHubBlobUrl("https://github.com/tokio-rs/mini-redis/blob/master/src/db.rs#L120-L140"),
-    ).toEqual({ owner: "tokio-rs", repo: "mini-redis", ref: "master", path: "src/db.rs", range: { start: 120, end: 140 } });
+    expect(parseGitHubBlobUrl("https://github.com/tokio-rs/mini-redis/blob/master/src/db.rs#L120-L140")).toEqual({
+      owner: "tokio-rs",
+      repo: "mini-redis",
+      ref: "master",
+      path: "src/db.rs",
+      range: { start: 120, end: 140 },
+    });
   });
   it("rejects non-GitHub hosts, http, and tree links", () => {
     expect(parseGitHubBlobUrl("https://gitlab.com/a/b/blob/main/x.ts")).toBeNull();
@@ -107,11 +111,17 @@ describe("parseOrigins", () => {
 describe("parseReaderPath", () => {
   it("parses root, tree and blob paths", () => {
     expect(parseReaderPath("/repos/tokio-rs/mini-redis")).toEqual({
-      owner: "tokio-rs", repo: "mini-redis", mode: "root", ref: null, path: "",
+      owner: "tokio-rs",
+      repo: "mini-redis",
+      mode: "root",
+      ref: null,
+      path: "",
     });
     expect(parseReaderPath("/repos/o/r/tree/main/src")).toMatchObject({ mode: "tree", ref: "main", path: "src" });
     expect(parseReaderPath("/repos/o/r/blob/feature%2Fx/src/a%20b.ts")).toMatchObject({
-      mode: "blob", ref: "feature/x", path: "src/a b.ts",
+      mode: "blob",
+      ref: "feature/x",
+      path: "src/a b.ts",
     });
   });
   it("rejects other and unsafe paths", () => {
@@ -166,5 +176,14 @@ describe("source params", () => {
     expect(parseSourceParam("acme|lib||main|a.ts|5|2")).toBeNull();
     expect(parseSourceParam("acme|lib||main|a.ts|1|500")).toBeNull();
     expect(parseSourceParam("acme|lib|a.ts")).toBeNull();
+  });
+});
+
+describe("formatDuration", () => {
+  it("writes minutes and seconds", async () => {
+    const { formatDuration } = await import("@/lib/source");
+    expect(formatDuration(0)).toBe("0:00");
+    expect(formatDuration(41_600)).toBe("0:42");
+    expect(formatDuration(60_000)).toBe("1:00");
   });
 });
