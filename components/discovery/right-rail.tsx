@@ -1,0 +1,65 @@
+import { MagnifyingGlassIcon } from "@radix-ui/react-icons";
+import Link from "next/link";
+import { Suspense } from "react";
+import { trendingRepos } from "@/lib/github";
+import { RepoRow } from "./repo-row";
+
+export function SearchBox({ defaultValue, autoFocus }: { defaultValue?: string; autoFocus?: boolean }) {
+  return (
+    <form action="/explore" role="search" className="relative">
+      <label htmlFor="repo-search" className="sr-only">
+        Search repositories
+      </label>
+      <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+      <input
+        id="repo-search"
+        name="q"
+        type="search"
+        defaultValue={defaultValue}
+        autoFocus={autoFocus}
+        placeholder="Search repositories"
+        autoComplete="off"
+        className="h-10 w-full rounded-lg border border-line bg-surface pr-3 pl-9 text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-sm"
+      />
+    </form>
+  );
+}
+
+async function Trending() {
+  const repos = await trendingRepos(6).catch(() => null);
+  if (repos === null) {
+    return <p className="text-[13px] text-ink-3">Trending repositories are unavailable right now.</p>;
+  }
+  if (repos.length === 0) return null;
+  return (
+    <div className="-mx-2">
+      {repos.map((r) => (
+        <RepoRow key={r.fullName} repo={r} dense />
+      ))}
+    </div>
+  );
+}
+
+export function RightRail() {
+  return (
+    <>
+      <SearchBox />
+      <section aria-labelledby="trending-heading">
+        <div className="mb-2 flex items-baseline justify-between">
+          <h2 id="trending-heading" className="font-serif text-[19px] font-semibold tracking-tight">
+            New this week
+          </h2>
+          <Link href="/explore" className="text-[13px] text-ink-3 hover:text-ink">
+            More
+          </Link>
+        </div>
+        <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-sunken" />}>
+          <Trending />
+        </Suspense>
+      </section>
+      <p className="px-1 text-[12px] leading-relaxed text-ink-3">
+        Code shown on OpenHub is read from GitHub. Quoted code links back to its repository, commit and license.
+      </p>
+    </>
+  );
+}

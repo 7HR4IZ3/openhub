@@ -1,0 +1,110 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/shell/app-shell";
+import { SearchBox } from "@/components/discovery/right-rail";
+import { RepoRow } from "@/components/discovery/repo-row";
+import { GitHubErrorNote } from "@/components/discovery/github-error";
+import { searchRepos, trendingRepos, type RepoSummary } from "@/lib/github";
+import { isValidRepoPart, parseGitHubBlobUrl, readerBlobUrl } from "@/lib/source";
+
+export const metadata: Metadata = { title: "Explore" };
+
+const STARTING_POINTS = [
+  "language:rust stars:>5000",
+  "topic:compiler",
+  "topic:database stars:>2000",
+  "language:go topic:cli",
+  "topic:game-engine",
+  "language:python topic:machine-learning",
+];
+
+/** Sends pasted GitHub links and `owner/repo` straight to the reader. */
+function directTarget(q: string): string | null {
+  const blob = parseGitHubBlobUrl(q);
+  if (blob) return readerBlobUrl(blob.owner, blob.repo, blob.ref, blob.path, blob.range);
+  try {
+    const url = new URL(q);
+    if (url.hostname === "github.com") {
+      const [owner, repo] = url.pathname.split("/").filter(Boolean);
+      if (owner && repo && isValidRepoPart(owner) && isValidRepoPart(repo)) {
+        return `/repos/${owner}/${repo.replace(/\.git$/, "")}`;
+      }
+    }
+  } catch {
+    // not a URL
+  }
+  return null;
+}
+
+export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const q = ((await searchParams).q ?? "").trim();
+  const target = q ? directTarget(q) : null;
+  if (target) redirect(target);
+
+  const slash = /^([\w.-]+)\/([\w.-]+)$/.exec(q);
+  let repos: RepoSummary[] = [];
+  let error: unknown = null;
+  try {
+    repos = q ? await searchRepos(q) : await trendingRepos(20);
+  } catch (e) {
+    error = e;
+  }
+
+  return (
+    <>
+      <PageHeader className="py-3">
+        <h1 className="sr-only">Explore</h1>
+        <SearchBox defaultValue={q} autoFocus={!q} />
+      </PageHeader>
+
+      {slash && (
+        <Link
+          href={`/repos/${slash[1]}/${slash[2]}`}
+          className="block border-b border-line px-4 py-3 text-sm hover:bg-surface/60"
+        >
+          Open <span className="font-semibold">{q}</span> in the reader →
+        </Link>
+      )}
+
+      {!q && (
+        <section className="border-b border-line px-4 py-5">
+          <h2 className="font-serif text-[22px] font-semibold tracking-tight">Find something to read</h2>
+          <p className="mt-1 text-sm text-ink-2">
+            Search by name, or paste a GitHub link to open it here. Some places to start:
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {STARTING_POINTS.map((s) => (
+              <Link
+                key={s}
+                href={`/explore?q=${encodeURIComponent(s)}`}
+                className="rounded-md border border-line bg-surface px-2.5 py-1.5 font-mono text-[12px] text-ink-2 hover:border-line-strong hover:text-ink"
+              >
+                {s}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {error ? (
+        <GitHubErrorNote error={error} />
+      ) : (
+        <section aria-label={q ? "Search results" : "New repositories this week"}>
+          {!q && (
+            <h2 className="px-4 pt-5 pb-1 font-serif text-[19px] font-semibold tracking-tight">New this week</h2>
+          )}
+          {repos.length === 0 ? (
+            <p className="px-4 py-12 text-center text-sm text-ink-2">No repositories matched “{q}”.</p>
+          ) : (
+            <div className="divide-y divide-line">
+              {repos.map((r) => (
+                <RepoRow key={r.fullName} repo={r} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  );
+}

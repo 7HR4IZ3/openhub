@@ -1,121 +1,63 @@
-# OpenHub setup
+# Setup
 
-This guide covers the local foundation. It deliberately stops short of claiming
-that GitHub OAuth or private repository access is configured until a real Convex
-deployment and OAuth application are connected.
+Requirements: Node.js 22 or newer and npm.
 
-## Prerequisites
-
-- Node.js 20.9 or newer
-- npm
-- A GitHub OAuth App owned by the OpenHub operator
-
-## Install and run the shell
+## Local development
 
 ```bash
 npm install
-cp .env.example .env.local
-npm run dev:frontend
+npx convex dev          # first run creates a dev deployment and writes .env.local
+npm run dev             # in a second terminal, http://localhost:3000
 ```
 
-The public landing, explore, sign-in, and home shell can be inspected without a
-Convex URL. Authenticated flows require `NEXT_PUBLIC_CONVEX_URL`.
+`npx convex dev` writes `CONVEX_URL` to `.env.local`. Next.js needs it as
+`NEXT_PUBLIC_CONVEX_URL`, so add that line with the same value.
 
-## Enable public repository browsing
+### Environment variables
 
-The first repository exploration slice uses a server-only GitHub credential for
-public discovery. Set this in `.env.local` for local work and in the
-Vercel Preview/Production environments when deploying:
+**Next.js** (`.env.local` locally, the Vercel project in production):
 
-```text
-GITHUB_PUBLIC_TOKEN=<server-only GitHub token>
-```
+| Name | Required | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_CONVEX_URL` | yes | Convex deployment URL |
+| `GITHUB_API_TOKEN` | recommended | Server token for public GitHub reads. Without it the reader gets 60 GitHub API requests an hour per server IP. Use a fine-grained token with no repository permissions. |
+| `GITHUB_API_URL` | no | Override the API base, for GitHub Enterprise or a local fixture server |
 
-The credential is read only by the Next.js server adapter. It is never exposed
-through a `NEXT_PUBLIC_` variable, returned to the browser, or used to authorize
-private repositories in the public search route. The public route filters any
-private result returned by a broadly scoped credential as a second boundary.
+**Convex** (`npx convex env set NAME value`):
 
-With this value configured:
+| Name | Required | Purpose |
+| --- | --- | --- |
+| `AUTH_GITHUB_CLIENT_ID` | yes | GitHub OAuth app client ID |
+| `AUTH_GITHUB_CLIENT_SECRET` | yes | GitHub OAuth app secret |
+| `SITE_URL` | yes in production | Comma-separated origins sign-in may return to, for example `https://openhub.example,http://localhost:3000` |
+| `GITHUB_API_TOKEN` | recommended | Same kind of token, used when verifying quoted code |
 
-- `/explore` can search public GitHub repositories.
-- `/repos/<owner>/<name>` can open repository metadata and the default branch.
-- Directory links load the corresponding tree.
-- File links open a commit-resolved, read-only Monaco view.
+### GitHub OAuth app
 
-## Run Convex locally
+1. Create an OAuth app at GitHub → Settings → Developer settings → OAuth Apps.
+2. **Authorization callback URL:** `<CONVEX_SITE_URL>/oauth/github/callback`.
+   Find the site URL with `npx convex env get CONVEX_SITE_URL`. It ends in
+   `.convex.site`.
+3. Set the client ID and secret on the Convex deployment as shown above.
 
-OpenHub uses the checked-in Convex CLI binary and an anonymous local Convex
-backend for development. This does not create a cloud project or require a
-Convex account. The first run downloads the local backend runtime, generates
-`convex/_generated/`, and writes `.env.local`.
+Each Convex deployment (dev and prod) has its own site URL, so use one OAuth
+app per deployment.
 
-```bash
-npm run dev:local
-```
-
-For separate terminals, start the backend with `npm run convex:local`, then run
-`npm run prepare:convex` if needed and start the frontend with `npm run
-dev:frontend`. `.env.local` is private and is not committed.
-
-If the local backend binary cannot be downloaded, the CLI will stop before it
-can write `CONVEX_URL`; this is an environment/network limitation, not a valid
-local deployment. Keep the code generation step on hold until the binary is
-available, or authenticate a cloud deployment for production setup.
-
-The local backend is intentionally separate from production. Vercel cannot use
-the anonymous local URL; production will need a real Convex deployment and
-`NEXT_PUBLIC_CONVEX_URL` configured in Vercel.
-
-Set the following variables on the Convex deployment, not in committed files:
-
-- `AUTH_GITHUB_ID` — GitHub OAuth App client ID
-- `AUTH_GITHUB_SECRET` — GitHub OAuth App client secret
-- `OPENHUB_TOKEN_ENCRYPTION_KEY` — base64-encoded 32-byte AES-GCM key for the encrypted GitHub access token used by private browsing
-
-## GitHub OAuth App
-
-Create a GitHub OAuth App with the Convex Auth callback URL:
-
-```text
-https://<your-convex-deployment>.convex.site/api/auth/callback/github
-```
-
-The initial authorization request is GitHub-only and requests identity, email,
-organization context, and the classic `repo` scope for repositories the user is
-authorized to read. GitHub’s classic OAuth `repo` permission is broad and can
-include write capability; OpenHub never exposes that token to the browser and
-never calls write endpoints. Replace this with a GitHub App or an equivalently
-constrained authorization model before broad production rollout.
-
-## Vercel
-
-Link the GitHub repository to a Vercel project after the repository exists. Add
-`NEXT_PUBLIC_CONVEX_URL` separately to Preview and Production environments. The
-Convex deployment remains the owner of backend environment variables and data.
-
-Recommended first deployment checks:
+## Checks
 
 ```bash
 npm run typecheck
 npm run lint
+npm test
 npm run build
 ```
 
-After deployment, use `GET /api/health` as a lightweight smoke check. It returns
-only the web status and boolean readiness flags for the Convex URL and public
-GitHub credential; it never returns secret values.
+CI (`.github/workflows/verify.yml`) runs the same four on every push and pull request.
 
-## Current external setup blockers
+## Deploying
 
-1. Authenticate a Convex account, create/link the OpenHub cloud deployment,
-   and regenerate `_generated/` with `node_modules/.bin/convex deploy`.
-2. Create the GitHub OAuth App and set its credentials on Convex.
-3. Configure `OPENHUB_TOKEN_ENCRYPTION_KEY` before enabling private repository
-   browsing; do not expose raw tokens or enable provider write operations.
-4. Regenerate `convex/_generated/` from the linked deployment and run a full
-   browser verification pass for authenticated post interactions.
-
-The GitHub repository and Vercel project already exist. The public repository
-workspace does not remove the separate authorization requirement for private
-repositories.
+1. `npx convex deploy` to the production deployment, and set its environment variables.
+2. On Vercel, set `NEXT_PUBLIC_CONVEX_URL` and `GITHUB_API_TOKEN`.
+   Optionally set the build command to `npx convex deploy --cmd 'npm run build'`
+   with a `CONVEX_DEPLOY_KEY`.
+3. Add the production origin to the Convex `SITE_URL`.

@@ -1,5 +1,7 @@
 # OpenHub product specification
 
+> This is the long-term vision. v2 deliberately ships a narrow first loop (read, select, post, discuss); see `ROADMAP.md` for what is built now and `DECISIONS.md` for what was deferred.
+
 ## 1. Product definition
 
 OpenHub is an independent, code-native social network for developers. It combines:

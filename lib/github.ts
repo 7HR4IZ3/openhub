@@ -1,0 +1,231 @@
+import "server-only";
+import { encodePath, isFullSha, isSafeRepoPath, isValidRepoPart } from "./source";
+
+/**
+ * Server-only adapter for public GitHub data. Every call is anonymous or uses
+ * GITHUB_API_TOKEN, a server credential that must only grant public read access.
+ * Nothing here ever handles a user's own GitHub token.
+ */
+
+// Overridable for GitHub Enterprise or a local fixture server.
+const API = (process.env.GITHUB_API_URL ?? "https://api.github.com").replace(/\/$/, "");
+
+export class GitHubError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly kind: "not_found" | "rate_limited" | "too_large" | "upstream",
+  ) {
+    super(message);
+  }
+}
+
+type FetchOpts = { revalidate: number | false; accept?: string };
+
+async function gh(path: string, { revalidate, accept }: FetchOpts): Promise<Response> {
+  const headers: Record<string, string> = {
+    Accept: accept ?? "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "openhub",
+  };
+  const token = process.env.GITHUB_API_TOKEN;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${API}${path}`, {
+    headers,
+    next: { revalidate },
+    ...(revalidate === false ? { cache: "force-cache" as const } : {}),
+  });
+  if (res.ok) return res;
+  if (res.status === 404 || res.status === 451) {
+    throw new GitHubError("Not found on GitHub.", res.status, "not_found");
+  }
+  if ((res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0") {
+    throw new GitHubError("GitHub's rate limit was reached. Try again in a few minutes.", res.status, "rate_limited");
+  }
+  if (res.status === 403 && (await res.clone().text()).includes("too large")) {
+    throw new GitHubError("This file is too large to show here.", res.status, "too_large");
+  }
+  throw new GitHubError(`GitHub returned ${res.status}.`, res.status, "upstream");
+}
+
+function assertRepo(owner: string, repo: string) {
+  if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) {
+    throw new GitHubError("Not a valid repository name.", 400, "not_found");
+  }
+}
+
+// ------------------------------------------------------------------ types
+
+export type RepoSummary = {
+  owner: string;
+  name: string;
+  fullName: string;
+  description: string | null;
+  stars: number;
+  forks: number;
+  language: string | null;
+  topics: string[];
+  license: string | null;
+  defaultBranch: string;
+  pushedAt: string;
+  homepage: string | null;
+  ownerAvatar: string;
+  archived: boolean;
+};
+
+type RawRepo = {
+  name: string;
+  full_name: string;
+  owner: { login: string; avatar_url: string };
+  description: string | null;
+  stargazers_count: number;
+  forks_count: number;
+  language: string | null;
+  topics?: string[];
+  license: { spdx_id: string | null; name: string } | null;
+  default_branch: string;
+  pushed_at: string;
+  homepage: string | null;
+  private: boolean;
+  archived: boolean;
+};
+
+function toSummary(r: RawRepo): RepoSummary {
+  const spdx = r.license?.spdx_id;
+  return {
+    owner: r.owner.login,
+    name: r.name,
+    fullName: r.full_name,
+    description: r.description,
+    stars: r.stargazers_count,
+    forks: r.forks_count,
+    language: r.language,
+    topics: r.topics ?? [],
+    license: spdx && spdx !== "NOASSERTION" ? spdx : (r.license?.name ?? null),
+    defaultBranch: r.default_branch,
+    pushedAt: r.pushed_at,
+    homepage: r.homepage || null,
+    ownerAvatar: r.owner.avatar_url,
+    archived: r.archived,
+  };
+}
+
+export type TreeEntry = {
+  name: string;
+  path: string;
+  type: "dir" | "file" | "symlink" | "submodule";
+  size: number;
+};
+
+export type FileContent = {
+  path: string;
+  size: number;
+  /** null when the file is binary or too large to show. */
+  text: string | null;
+  reason: "binary" | "too_large" | null;
+};
+
+// ------------------------------------------------------------------ calls
+
+export async function getRepo(owner: string, repo: string): Promise<RepoSummary> {
+  assertRepo(owner, repo);
+  const res = await gh(`/repos/${owner}/${repo}`, { revalidate: 300 });
+  const data = (await res.json()) as RawRepo;
+  if (data.private) throw new GitHubError("Not found on GitHub.", 404, "not_found");
+  return toSummary(data);
+}
+
+/** Resolves a branch, tag or SHA to a full commit SHA. */
+export async function resolveCommit(owner: string, repo: string, ref: string): Promise<string> {
+  assertRepo(owner, repo);
+  if (isFullSha(ref)) return ref.toLowerCase();
+  const res = await gh(`/repos/${owner}/${repo}/commits/${encodeURIComponent(ref)}`, {
+    revalidate: 60,
+    accept: "application/vnd.github.sha",
+  });
+  const sha = (await res.text()).trim();
+  if (!isFullSha(sha)) throw new GitHubError("Couldn't resolve that ref.", 502, "upstream");
+  return sha;
+}
+
+type RawContent = {
+  type: "file" | "dir" | "symlink" | "submodule";
+  name: string;
+  path: string;
+  size: number;
+  encoding?: string;
+  content?: string;
+};
+
+const MAX_TEXT_BYTES = 1_000_000;
+
+/** Lists a directory, or returns a file, at an exact commit. */
+export async function getContents(
+  owner: string,
+  repo: string,
+  sha: string,
+  path: string,
+): Promise<{ kind: "dir"; entries: TreeEntry[] } | { kind: "file"; file: FileContent }> {
+  assertRepo(owner, repo);
+  if (path && !isSafeRepoPath(path)) throw new GitHubError("Not found on GitHub.", 404, "not_found");
+  const suffix = path ? `/${encodePath(path)}` : "";
+  // Commit-addressed content never changes, so it can be cached indefinitely.
+  const res = await gh(`/repos/${owner}/${repo}/contents${suffix}?ref=${sha}`, { revalidate: false });
+  const data = (await res.json()) as RawContent | RawContent[];
+  if (Array.isArray(data)) {
+    const order = { dir: 0, submodule: 1, symlink: 2, file: 3 } as const;
+    const entries = data
+      .map((e) => ({ name: e.name, path: e.path, type: e.type, size: e.size }))
+      .sort((a, b) => order[a.type] - order[b.type] || a.name.localeCompare(b.name));
+    return { kind: "dir", entries };
+  }
+  if (data.type !== "file") {
+    return { kind: "file", file: { path: data.path, size: data.size, text: null, reason: "binary" } };
+  }
+  if (data.size > MAX_TEXT_BYTES || data.encoding !== "base64" || !data.content) {
+    return { kind: "file", file: { path: data.path, size: data.size, text: null, reason: "too_large" } };
+  }
+  const bytes = Buffer.from(data.content, "base64");
+  if (bytes.includes(0)) {
+    return { kind: "file", file: { path: data.path, size: data.size, text: null, reason: "binary" } };
+  }
+  return { kind: "file", file: { path: data.path, size: data.size, text: bytes.toString("utf8"), reason: null } };
+}
+
+export async function getReadme(
+  owner: string,
+  repo: string,
+  sha: string,
+  dir: string,
+): Promise<{ path: string; text: string } | null> {
+  assertRepo(owner, repo);
+  const suffix = dir ? `/${encodePath(dir)}` : "";
+  try {
+    const res = await gh(`/repos/${owner}/${repo}/readme${suffix}?ref=${sha}`, { revalidate: false });
+    const data = (await res.json()) as RawContent;
+    if (!data.content || data.size > MAX_TEXT_BYTES) return null;
+    return { path: data.path, text: Buffer.from(data.content, "base64").toString("utf8") };
+  } catch (e) {
+    if (e instanceof GitHubError && e.kind === "not_found") return null;
+    throw e;
+  }
+}
+
+export async function searchRepos(query: string): Promise<RepoSummary[]> {
+  const q = query.trim().slice(0, 200);
+  if (!q) return [];
+  const res = await gh(`/search/repositories?q=${encodeURIComponent(q)}&per_page=20`, { revalidate: 600 });
+  const data = (await res.json()) as { items: RawRepo[] };
+  return data.items.filter((r) => !r.private).map(toSummary);
+}
+
+/** Repositories created in the last week, ranked by stars. */
+export async function trendingRepos(limit = 10): Promise<RepoSummary[]> {
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+  const q = encodeURIComponent(`created:>${since} stars:>20`);
+  const res = await gh(`/search/repositories?q=${q}&sort=stars&order=desc&per_page=${limit}`, {
+    revalidate: 3600,
+  });
+  const data = (await res.json()) as { items: RawRepo[] };
+  return data.items.filter((r) => !r.private).map(toSummary);
+}

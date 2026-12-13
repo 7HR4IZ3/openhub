@@ -1,38 +1,41 @@
-import type { Metadata } from "next";
-import { ThemeProvider } from "next-themes";
+import type { Metadata, Viewport } from "next";
+import { Newsreader } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import { Suspense, type ReactNode } from "react";
+import { ConvexAuthNextjsServerProvider } from "@/lib/convexAuth";
 import "./globals.css";
-import { ConvexAuthNextjsServerProvider } from "@convex-dev/auth/nextjs/server";
-import ConvexClientProvider from "@/components/ConvexClientProvider";
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  variable: "--font-newsreader",
+  style: ["normal", "italic"],
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: {
-    default: "OpenHub — explore the software behind the software",
-    template: "%s · OpenHub",
-  },
-  description:
-    "Discover open-source projects, understand how they work, and discuss the code with the people building it.",
-  icons: {
-    icon: "/favicon.svg",
-  },
+  title: { default: "OpenHub", template: "%s · OpenHub" },
+  description: "Read open-source code and talk about it with the people who build it.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf9f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#151412" },
+  ],
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <ConvexAuthNextjsServerProvider storageNamespace="openhub">
-      {/* `suppressHydrationWarning` only affects the html tag,
-      // and is needed by `ThemeProvider` which sets the theme
-      // class attribute on it */}
-      <html lang="en" suppressHydrationWarning>
-        <body className="font-sans antialiased">
-          <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
-            <ConvexClientProvider>{children}</ConvexClientProvider>
-          </ThemeProvider>
-        </body>
-      </html>
-    </ConvexAuthNextjsServerProvider>
+    <html
+      lang="en"
+      className={`${GeistSans.variable} ${GeistMono.variable} ${newsreader.variable}`}
+    >
+      <body className="min-h-dvh">
+        <Suspense>
+          <ConvexAuthNextjsServerProvider>{children}</ConvexAuthNextjsServerProvider>
+        </Suspense>
+      </body>
+    </html>
   );
 }

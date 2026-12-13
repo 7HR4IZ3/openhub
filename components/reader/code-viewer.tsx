@@ -1,0 +1,180 @@
+"use client";
+
+import { ChatBubbleIcon, Cross2Icon, ExternalLinkIcon, Link2Icon } from "@radix-ui/react-icons";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  formatLineHash,
+  formatLineLabel,
+  githubBlobUrl,
+  MAX_SNIPPET_LINES,
+  parseLineHash,
+  readerBlobUrl,
+  type LineRange,
+} from "@/lib/source";
+import { cn } from "@/lib/utils";
+
+/**
+ * Read-only file view. Click a line number to select it; shift-click to
+ * extend. The selection lives in the URL hash (`#L10-L20`) so it can be shared,
+ * and can be turned into a post pinned to this commit.
+ */
+export function CodeViewer({
+  html,
+  lineCount,
+  owner,
+  repo,
+  sha,
+  refName,
+  path,
+}: {
+  html: string;
+  lineCount: number;
+  owner: string;
+  repo: string;
+  sha: string;
+  refName: string;
+  path: string;
+}) {
+  const container = useRef<HTMLDivElement>(null);
+  const anchor = useRef<number | null>(null);
+  const [range, setRange] = useState<LineRange | null>(null);
+  const [wrap, setWrap] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const gutterCh = String(lineCount).length;
+
+  // Read the selection from the hash on load and on back/forward.
+  useEffect(() => {
+    const read = (scroll: boolean) => {
+      const r = parseLineHash(window.location.hash);
+      const valid = r && r.start <= lineCount ? { start: r.start, end: Math.min(r.end, lineCount) } : null;
+      setRange(valid);
+      anchor.current = valid?.start ?? null;
+      if (valid && scroll) {
+        container.current
+          ?.querySelector(`[data-line="${valid.start}"]`)
+          ?.scrollIntoView({ block: "center" });
+      }
+    };
+    read(true);
+    const onHash = () => read(false);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [lineCount]);
+
+  // Paint the selection onto the server-rendered lines.
+  useEffect(() => {
+    const root = container.current;
+    if (!root) return;
+    root.querySelectorAll("[data-selected]").forEach((el) => el.removeAttribute("data-selected"));
+    if (!range) return;
+    for (let n = range.start; n <= range.end; n++) {
+      root.querySelector(`[data-line="${n}"]`)?.setAttribute("data-selected", "");
+    }
+  }, [range, html]);
+
+  const select = useCallback((next: LineRange | null) => {
+    setRange(next);
+    const url = new URL(window.location.href);
+    url.hash = next ? formatLineHash(next) : "";
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
+
+  const onClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const line = (e.target as HTMLElement).closest<HTMLElement>("[data-line]");
+    if (!line) return;
+    // Only clicks in the number gutter select; the code itself stays copyable.
+    const gutterPx = parseFloat(getComputedStyle(line).paddingLeft) - 8;
+    if (e.clientX - line.getBoundingClientRect().left > gutterPx) return;
+    const n = Number(line.dataset.line);
+    if (e.shiftKey && anchor.current !== null) {
+      select({ start: Math.min(anchor.current, n), end: Math.max(anchor.current, n) });
+    } else if (range && range.start === n && range.end === n) {
+      anchor.current = null;
+      select(null);
+    } else {
+      anchor.current = n;
+      select({ start: n, end: n });
+    }
+  };
+
+  const tooMany = range ? range.end - range.start + 1 > MAX_SNIPPET_LINES : false;
+  const composeHref = range
+    ? `/compose?${new URLSearchParams({
+        owner,
+        repo,
+        sha,
+        ref: refName,
+        path,
+        start: String(range.start),
+        end: String(range.end),
+      })}`
+    : "#";
+
+  return (
+    <div className="relative">
+      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5 text-[12px] text-ink-3">
+        <span>
+          {lineCount.toLocaleString()} {lineCount === 1 ? "line" : "lines"}
+          <span className="max-sm:hidden"> · Click a line number to select, shift-click to extend</span>
+        </span>
+        <label className="flex cursor-pointer items-center gap-1.5 select-none">
+          <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} className="accent-ink" />
+          Wrap
+        </label>
+      </div>
+      <div
+        ref={container}
+        onClick={onClick}
+        className={cn("code-lines is-selectable overflow-x-auto py-2", wrap && "code-wrap")}
+        style={{ "--gutter": `${gutterCh}ch` } as React.CSSProperties}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+
+      {range && (
+        <div className="sticky bottom-20 z-10 flex justify-center px-3 pb-3 md:bottom-4">
+          <div
+            role="toolbar"
+            aria-label="Selected lines"
+            className="flex max-w-full items-center gap-0.5 sm:gap-1 rounded-xl border border-line-strong bg-surface p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.10)]"
+          >
+            <span className="px-2 text-[13px] font-medium whitespace-nowrap">{formatLineLabel(range)}</span>
+            {tooMany ? (
+              <span className="px-2 text-[12px] text-ink-3">Select {MAX_SNIPPET_LINES} lines or fewer to discuss</span>
+            ) : (
+              <Button asChild size="sm">
+                <Link href={composeHref}>
+                  <ChatBubbleIcon /> Discuss
+                </Link>
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={async () => {
+                const url = new URL(readerBlobUrl(owner, repo, sha, path, range), window.location.origin);
+                await navigator.clipboard.writeText(url.toString());
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1600);
+              }}
+              title="Copy a permanent link to these lines"
+            >
+              <Link2Icon />
+              <span className="max-sm:sr-only">{copied ? "Copied" : "Permalink"}</span>
+            </Button>
+            <Button asChild size="sm" variant="ghost" title="Open on GitHub">
+              <a href={githubBlobUrl(owner, repo, sha, path, range)} target="_blank" rel="noopener noreferrer">
+                <ExternalLinkIcon />
+                <span className="max-sm:sr-only">GitHub</span>
+              </a>
+            </Button>
+            <Button size="icon" variant="ghost" className="size-8" aria-label="Clear selection" onClick={() => select(null)}>
+              <Cross2Icon />
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

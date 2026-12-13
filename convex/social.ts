@@ -1,207 +1,101 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { v } from "convex/values";
+import { paginationOptsValidator, paginationResultValidator } from "convex/server";
+import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { canInteractWithPost, canViewPostWithContext } from "./post-access";
-import { isPostSuppressed } from "./trust-helpers";
+import { cleanText, MAX_COMMENT_CHARS, toPublicUser, vPublicUser } from "./model";
 
-const interactionResultValidator = v.object({
-  active: v.boolean(),
-});
-
-const likeResultValidator = v.object({
-  liked: v.boolean(),
-  likeCount: v.number(),
-});
-
-const repostResultValidator = v.object({
-  reposted: v.boolean(),
-  repostCount: v.number(),
-});
-
-const viewerStateValidator = v.object({
-  liked: v.boolean(),
-  bookmarked: v.boolean(),
-  reposted: v.boolean(),
-  likeCount: v.number(),
-  repostCount: v.number(),
-});
-
-export const viewerState = query({
-  args: {
-    postId: v.id("posts"),
-  },
-  returns: v.union(viewerStateValidator, v.null()),
-  handler: async (ctx, args) => {
+export const toggleLike = mutation({
+  args: { postId: v.id("posts") },
+  returns: v.object({ liked: v.boolean(), likeCount: v.number() }),
+  handler: async (ctx, { postId }) => {
     const userId = await getAuthUserId(ctx);
-    const post = await ctx.db.get(args.postId);
-    if (post === null || !await canViewPostWithContext(ctx, post, userId) || await isPostSuppressed(ctx, post, userId)) return null;
+    if (userId === null) throw new ConvexError("Sign in to like posts.");
+    const post = await ctx.db.get(postId);
+    if (post === null) throw new ConvexError("This post was deleted.");
+    const existing = await ctx.db
+      .query("likes")
+      .withIndex("by_post_user", (q) => q.eq("postId", postId).eq("userId", userId))
+      .unique();
+    if (existing) {
+      await ctx.db.delete(existing._id);
+      const likeCount = Math.max(0, post.likeCount - 1);
+      await ctx.db.patch(postId, { likeCount });
+      return { liked: false, likeCount };
+    }
+    await ctx.db.insert("likes", { postId, userId });
+    const likeCount = post.likeCount + 1;
+    await ctx.db.patch(postId, { likeCount });
+    return { liked: true, likeCount };
+  },
+});
 
-    const liked =
-      userId === null
-        ? false
-        : (await ctx.db
-            .query("postReactions")
-            .withIndex("by_post_user_kind", (q) =>
-              q.eq("postId", post._id).eq("userId", userId).eq("kind", "like"),
-            )
-            .unique()) !== null;
-    const bookmarked =
-      userId === null
-        ? false
-        : (await ctx.db
-            .query("postBookmarks")
-            .withIndex("by_post_user", (q) =>
-              q.eq("postId", post._id).eq("userId", userId),
-            )
-            .unique()) !== null;
-    const reposted =
-      userId === null
-        ? false
-        : (await ctx.db
-            .query("postReposts")
-            .withIndex("by_post_user_kind", (q) =>
-              q.eq("postId", post._id).eq("userId", userId).eq("kind", "repost"),
-            )
-            .unique()) !== null;
+const vCommentView = v.object({
+  _id: v.id("comments"),
+  _creationTime: v.number(),
+  body: v.string(),
+  author: v.union(vPublicUser, v.null()),
+  viewerIsAuthor: v.boolean(),
+});
 
+export const comments = query({
+  args: { postId: v.id("posts"), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(vCommentView),
+  handler: async (ctx, { postId, paginationOpts }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const page = await ctx.db
+      .query("comments")
+      .withIndex("by_post", (q) => q.eq("postId", postId))
+      .order("asc")
+      .paginate(paginationOpts);
     return {
-      liked,
-      bookmarked,
-      reposted,
-      likeCount: post.likeCount,
-      repostCount: post.repostCount,
+      ...page,
+      page: await Promise.all(
+        page.page.map(async (c) => {
+          const author = await ctx.db.get(c.authorId);
+          return {
+            _id: c._id,
+            _creationTime: c._creationTime,
+            body: c.body,
+            author: author ? toPublicUser(author) : null,
+            viewerIsAuthor: viewerId === c.authorId,
+          };
+        }),
+      ),
     };
   },
 });
 
-export const toggleLike = mutation({
-  args: {
-    postId: v.id("posts"),
-  },
-  returns: likeResultValidator,
-  handler: async (ctx, args) => {
+export const addComment = mutation({
+  args: { postId: v.id("posts"), body: v.string() },
+  returns: v.id("comments"),
+  handler: async (ctx, { postId, body }) => {
     const userId = await getAuthUserId(ctx);
-    if (userId === null) throw new Error("Not signed in");
-
-    const post = await ctx.db.get(args.postId);
-    if (post === null || !await canInteractWithPost(ctx, post, userId) || await isPostSuppressed(ctx, post, userId)) {
-      throw new Error("Post is not available");
-    }
-
-    const existing = await ctx.db
-      .query("postReactions")
-      .withIndex("by_post_user_kind", (q) =>
-        q.eq("postId", post._id).eq("userId", userId).eq("kind", "like"),
-      )
-      .unique();
-
-    if (existing === null) {
-      const now = Date.now();
-      await ctx.db.insert("postReactions", {
-        postId: post._id,
-        userId,
-        kind: "like",
-        createdAt: now,
-      });
-      await ctx.db.patch(post._id, { likeCount: post.likeCount + 1 });
-      if (post.authorId !== userId) {
-        await ctx.db.insert("notifications", {
-          recipientId: post.authorId,
-          actorId: userId,
-          type: "like",
-          postId: post._id,
-          createdAt: now,
-        });
-      }
-      return { liked: true, likeCount: post.likeCount + 1 };
-    }
-
-    await ctx.db.delete(existing._id);
-    const likeCount = Math.max(0, post.likeCount - 1);
-    await ctx.db.patch(post._id, { likeCount });
-    return { liked: false, likeCount };
+    if (userId === null) throw new ConvexError("Sign in to comment.");
+    const post = await ctx.db.get(postId);
+    if (post === null) throw new ConvexError("This post was deleted.");
+    const id = await ctx.db.insert("comments", {
+      postId,
+      authorId: userId,
+      body: cleanText(body, MAX_COMMENT_CHARS, "Comment"),
+    });
+    await ctx.db.patch(postId, { commentCount: post.commentCount + 1 });
+    return id;
   },
 });
 
-export const toggleBookmark = mutation({
-  args: {
-    postId: v.id("posts"),
-  },
-  returns: interactionResultValidator,
-  handler: async (ctx, args) => {
+export const removeComment = mutation({
+  args: { commentId: v.id("comments") },
+  returns: v.null(),
+  handler: async (ctx, { commentId }) => {
     const userId = await getAuthUserId(ctx);
-    if (userId === null) throw new Error("Not signed in");
-
-    const post = await ctx.db.get(args.postId);
-    if (post === null || !await canInteractWithPost(ctx, post, userId) || await isPostSuppressed(ctx, post, userId)) {
-      throw new Error("Post is not available");
+    const comment = await ctx.db.get(commentId);
+    if (comment === null) return null;
+    if (userId === null || comment.authorId !== userId) {
+      throw new ConvexError("You can only delete your own comments.");
     }
-
-    const existing = await ctx.db
-      .query("postBookmarks")
-      .withIndex("by_post_user", (q) =>
-        q.eq("postId", post._id).eq("userId", userId),
-      )
-      .unique();
-    if (existing !== null) {
-      await ctx.db.delete(existing._id);
-      return { active: false };
-    }
-
-    await ctx.db.insert("postBookmarks", {
-      postId: post._id,
-      userId,
-      createdAt: Date.now(),
-    });
-    return { active: true };
-  },
-});
-
-export const toggleRepost = mutation({
-  args: {
-    postId: v.id("posts"),
-  },
-  returns: repostResultValidator,
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) throw new Error("Not signed in");
-
-    const post = await ctx.db.get(args.postId);
-    if (post === null || post.visibility !== "public" || await isPostSuppressed(ctx, post, userId)) {
-      throw new Error("Only public posts can be reposted");
-    }
-
-    const existing = await ctx.db
-      .query("postReposts")
-      .withIndex("by_post_user_kind", (q) =>
-        q.eq("postId", post._id).eq("userId", userId).eq("kind", "repost"),
-      )
-      .unique();
-
-    if (existing !== null) {
-      await ctx.db.delete(existing._id);
-      const repostCount = Math.max(0, post.repostCount - 1);
-      await ctx.db.patch(post._id, { repostCount });
-      return { reposted: false, repostCount };
-    }
-
-    const now = Date.now();
-    await ctx.db.insert("postReposts", {
-      postId: post._id,
-      userId,
-      kind: "repost",
-      createdAt: now,
-    });
-    await ctx.db.patch(post._id, { repostCount: post.repostCount + 1 });
-    if (post.authorId !== userId) {
-      await ctx.db.insert("notifications", {
-        recipientId: post.authorId,
-        actorId: userId,
-        type: "repost",
-        postId: post._id,
-        createdAt: now,
-      });
-    }
-    return { reposted: true, repostCount: post.repostCount + 1 };
+    await ctx.db.delete(commentId);
+    const post = await ctx.db.get(comment.postId);
+    if (post) await ctx.db.patch(post._id, { commentCount: Math.max(0, post.commentCount - 1) });
+    return null;
   },
 });

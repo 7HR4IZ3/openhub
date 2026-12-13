@@ -1,18 +1,10 @@
-import nextConfig from "eslint-config-next/core-web-vitals";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
 
-const openHubEslintConfig = [
-  ...nextConfig,
-  {
-    ignores: [
-      ".next/**",
-      "out/**",
-      "build/**",
-      "node_modules/**",
-      "convex/_generated/**",
-      "openhub-a-developer-first/**",
-      "next-env.d.ts",
-    ],
-  },
+const config = [
+  ...nextVitals,
+  ...nextTs,
+  { ignores: [".next/**", "node_modules/**", "convex/_generated/**", "next-env.d.ts"] },
 ];
 
-export default openHubEslintConfig;
+export default config;

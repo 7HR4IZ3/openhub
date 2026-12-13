@@ -1,33 +1,14 @@
-import {
-  convexAuthNextjsMiddleware,
-  createRouteMatcher,
-  nextjsMiddlewareRedirect,
-} from "@convex-dev/auth/nextjs/server";
-import { NextResponse } from "next/server";
+import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convexAuth";
 
-const isSignInPage = createRouteMatcher(["/signin"]);
-const isProtectedRoute = createRouteMatcher(["/compose(.*)"]);
-
-const authMiddleware = convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
-  if (isSignInPage(request) && (await convexAuth.isAuthenticated())) {
-    return nextjsMiddlewareRedirect(request, "/home");
-  }
-  if (isProtectedRoute(request) && !(await convexAuth.isAuthenticated())) {
-    return nextjsMiddlewareRedirect(request, "/signin");
+// Browsing is public. The proxy refreshes the session up front so Server
+// Components see a current token, and keeps signed-out users off /compose.
+export default convexAuthNextjsProxy(async (request, { isAuthenticated }) => {
+  if (request.nextUrl.pathname === "/compose" && !(await isAuthenticated())) {
+    const next = request.nextUrl.pathname + request.nextUrl.search;
+    return nextjsProxyRedirect(request, `/signin?next=${encodeURIComponent(next)}`);
   }
 });
 
-export default function proxy(...args: Parameters<typeof authMiddleware>) {
-  // Public routes should render for design review before a Convex deployment
-  // has been linked. Auth becomes active as soon as the URL exists.
-  if (!process.env.NEXT_PUBLIC_CONVEX_URL) {
-    return NextResponse.next();
-  }
-  return authMiddleware(...args);
-}
-
 export const config = {
-  // The following matcher runs middleware on all routes
-  // except static assets.
-  matcher: ["/((?!.*\\..*|_next).*)", "/", "/(api|trpc)(.*)"],
+  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|ico)$).*)"],
 };

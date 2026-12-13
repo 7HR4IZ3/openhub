@@ -1,24 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { RouteState } from "@/components/app/route-state";
-import { Button } from "@/components/ui/button";
 
-export default function ErrorPage({
-  retry,
-}: {
-  error: Error & { digest?: string };
-  retry: () => void;
-}) {
+export default function ErrorPage({ reset }: { error: Error; reset: () => void }) {
   return (
-    <RouteState
-      title="This page could not load."
-      description="Try loading it again, or return to repository discovery."
-    >
-      <Button onClick={() => retry()}>Try again</Button>
-      <Button asChild variant="outline">
-        <Link href="/explore">Explore repositories</Link>
-      </Button>
-    </RouteState>
+    <main className="flex min-h-[60dvh] flex-col items-center justify-center px-6 text-center">
+      <h1 className="font-serif text-[28px] font-semibold tracking-tight">Something went wrong</h1>
+      <p className="mt-2 text-ink-2">The page couldn&apos;t load. It may be a temporary problem.</p>
+      <div className="mt-6 flex gap-4 text-sm font-medium">
+        <button type="button" onClick={reset} className="text-accent hover:underline">
+          Try again
+        </button>
+        <Link href="/" className="text-ink-2 hover:underline">
+          Go home
+        </Link>
+      </div>
+    </main>
   );
 }

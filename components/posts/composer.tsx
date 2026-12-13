@@ -1,0 +1,132 @@
+"use client";
+
+import { useAction, useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
+import { useRouter } from "next/navigation";
+import { useId, useRef, useState } from "react";
+import { api } from "@/convex/_generated/api";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { useViewer } from "@/components/shell/account";
+
+const MAX = 4000;
+
+export type ComposerSource = {
+  owner: string;
+  repo: string;
+  commitSha: string;
+  ref: string | null;
+  path: string;
+  startLine: number;
+  endLine: number;
+};
+
+export function errorMessage(e: unknown): string {
+  if (e instanceof ConvexError && typeof e.data === "string") return e.data;
+  return "Something went wrong. Try again.";
+}
+
+/**
+ * Writes a post. With `source`, the server re-reads those exact lines from
+ * GitHub at the pinned commit and stores them with the post.
+ */
+export function Composer({
+  source,
+  placeholder,
+  autoFocus,
+  compact,
+  onPosted,
+}: {
+  source?: ComposerSource;
+  placeholder?: string;
+  autoFocus?: boolean;
+  compact?: boolean;
+  onPosted?: (id: string) => void;
+}) {
+  const { viewer } = useViewer();
+  const createText = useMutation(api.posts.createText);
+  const publish = useAction(api.posts.publishWithSource);
+  const router = useRouter();
+  const [body, setBody] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const id = useId();
+
+  const remaining = MAX - body.length;
+  const canPost = body.trim().length > 0 && remaining >= 0 && !pending;
+
+  async function submit() {
+    if (!canPost) return;
+    setPending(true);
+    setError(null);
+    try {
+      const postId = source ? await publish({ body, ...source }) : await createText({ body });
+      setBody("");
+      if (onPosted) onPosted(postId);
+      else router.push(`/posts/${postId}`);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form
+      className="flex gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      {viewer && <Avatar src={viewer.avatarUrl} name={viewer.login} size={40} className="max-sm:hidden" />}
+      <div className="min-w-0 flex-1">
+        <label htmlFor={id} className="sr-only">
+          {source ? "What do you want to say about this code?" : "Write a post"}
+        </label>
+        <textarea
+          id={id}
+          ref={ref}
+          value={body}
+          autoFocus={autoFocus}
+          onChange={(e) => {
+            setBody(e.target.value);
+            const el = e.target;
+            el.style.height = "auto";
+            el.style.height = `${el.scrollHeight}px`;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              void submit();
+            }
+          }}
+          rows={compact ? 2 : 4}
+          placeholder={placeholder ?? (source ? "What's interesting about this code?" : "What are you reading?")}
+          className="block w-full resize-none bg-transparent py-2 font-serif text-[19px] leading-relaxed placeholder:text-ink-3 focus:outline-none"
+        />
+        {error && (
+          <p role="alert" className="mt-1 text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-3">
+          <p className="text-xs text-ink-3 max-sm:hidden">Markdown works. ⌘/Ctrl + Enter to post.</p>
+          <div className="ml-auto flex items-center gap-3">
+            <span
+              className={cn("text-xs tabular-nums text-ink-3", remaining < 200 && "text-ink-2", remaining < 0 && "text-danger")}
+              aria-live="polite"
+            >
+              {remaining < 500 ? remaining : ""}
+            </span>
+            <Button type="submit" size="sm" disabled={!canPost}>
+              {pending ? (source ? "Checking source…" : "Posting…") : "Post"}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}

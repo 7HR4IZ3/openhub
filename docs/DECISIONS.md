@@ -1,47 +1,42 @@
-# OpenHub decisions and open questions
+# Decisions
 
-## Locked decisions
+## v2 rewrite (December 2026)
 
-- Product name: OpenHub
-- Audience: primarily developers, including learners and maintainers
-- Scope: all software projects, not a single technical niche
-- Initial identity provider: GitHub OAuth only
-- Initial source provider: GitHub
-- Future sources: GitLab, Bitbucket, Codeberg, and other compatible providers
-- Backend: Convex
-- Frontend: Next.js and TypeScript
-- Hosting: Vercel
-- UI foundation: shadcn/ui
-- Code viewer: read-only Monaco Editor
-- Code execution: not supported
-- Code modification: not supported
-- Repository creation or GitHub write actions: not supported initially
-- Main product goal: repository discovery and technical discussion
-- Visual direction: Substack-inspired reading hierarchy with X-like social interaction and GitHub-like code exploration
-- Web first, mobile optimized, native mobile later
-- PWA: not planned for the first web release
-- AI: explanation and analysis only; no code modification or execution
-- AI monetization: free limits plus premium subscription
-- Monetization: subscriptions, sponsorships, sponsored repositories, ads, and analytics
-- No jobs section
-- No private messaging in the first release
-- Public repository pages are readable without signing in; signing in is required for social actions and personalized features
-- Private source references are never publishable to public feeds, search, recommendations, or snippets
-- Realtime in the first release means comments, discussion replies, reactions, mentions, and notifications; direct messages remain deferred
-- Repository code is accessed live from the provider and may be cached only under the visibility and attribution rules in the architecture and security documents
-- The first public product is GitHub-only; additional providers follow validation of the GitHub experience
-- Public repository exploration may use a separately governed server-only GitHub credential; it is not a substitute for user-scoped private-repository authorization. The current callback encrypts a user-scoped GitHub token for read-only OpenHub actions, while the broad classic OAuth `repo` scope remains a production-hardening item.
+The first implementation spread across many partial features (communities,
+lists, bounties, sponsorships, analytics, reputation, AI analysis, private
+repositories) before the core loop worked well. v2 starts from a clean tree
+and does one loop properly: **read code, select lines, post about them,
+discuss.** The old code remains in git history before this commit.
 
-## Recommended defaults
+### Kept
 
-- Communities should be discussion and curation spaces, not chat rooms.
-- Bounties should begin as listings with external payment or issue links rather than native escrow.
-- Organic ranking and paid placement should remain separate.
-- Background repository scanning should require maintainer opt-in.
-- User-requested analysis of accessible public code can run on demand.
+- Next.js App Router, TypeScript, Convex, Vercel.
+- GitHub as the only identity and repository provider at first.
+- Code references pinned to provider, repository, commit SHA, path and line range.
+- Read-only towards repositories. OpenHub never writes to GitHub or runs code.
+- Private code must never enter public surfaces.
 
-## Decisions still requiring explicit confirmation
+### Changed
 
-1. Which premium billing provider should be used when subscriptions are implemented?
-2. What is the preferred launch domain and whether OpenHub requires a trademark review before public promotion?
-3. Whether to replace the current classic OAuth `repo` grant with a GitHub App or another constrained server-side connection before public launch.
+| Decision | Why |
+| --- | --- |
+| **Shiki instead of Monaco** for reading code | Server-rendered, fast, readable on phones, and the same highlighter colours the reader and excerpts in the feed. Monaco is an editor, and OpenHub doesn't edit. |
+| **Public repositories only** | Removes the encrypted-token store, private caches and a whole class of leak risks. Sign-in asks only for `read:user` and `user:email`. Private repos can come back later with a GitHub App. |
+| **Convex Auth 2.x GitHub method** | The current Convex Auth API (components, `setupGithub`, SSR route handlers under `app/auth/*`). The old `convexAuth({providers})` setup no longer applies. |
+| **Server re-fetches every quoted excerpt** | A post can't misquote code or smuggle in private source, because the client sends only coordinates. |
+| **Editorial + social visual direction** | Serif writing (Newsreader) on a warm paper background, X-like three-column layout, IDE-calm code reader. See `docs/DESIGN.md`. |
+| **`GITHUB_API_TOKEN`** instead of `GITHUB_TOKEN` | Avoids picking up unrelated `GITHUB_TOKEN` variables that CI systems and sandboxes set. |
+| **Flat comments** | Threads add complexity before there is conversation to thread. |
+
+### Deferred (not deleted from the vision)
+
+AI explanations, notifications, follows and a personalised feed, quote posts,
+bookmarks and lists, communities, moderation tools (reporting, blocking),
+private repositories, other providers (GitLab, Codeberg), bounties and
+sponsorships. See `docs/ROADMAP.md`.
+
+## Open questions
+
+1. GitHub App instead of an OAuth app, once private repositories return?
+2. Launch domain and trademark review.
+3. Billing provider if premium features happen.

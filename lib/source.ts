@@ -1,0 +1,167 @@
+/**
+ * Pure helpers for source references. Shared by the Next.js app and Convex,
+ * so this module must not import anything runtime-specific.
+ */
+
+export const MAX_SNIPPET_LINES = 120;
+export const MAX_SNIPPET_CHARS = 12_000;
+
+const SHA_RE = /^[0-9a-f]{40}$/i;
+const NAME_RE = /^[A-Za-z0-9_.-]{1,100}$/;
+
+export function isFullSha(value: string): boolean {
+  return SHA_RE.test(value);
+}
+
+export function isValidRepoPart(value: string): boolean {
+  return NAME_RE.test(value) && value !== "." && value !== "..";
+}
+
+/** A path inside a repository: no leading slash, no `..` segments. */
+export function isSafeRepoPath(path: string): boolean {
+  if (path.length === 0 || path.length > 1000) return false;
+  if (path.startsWith("/") || path.includes("\\")) return false;
+  return path.split("/").every((seg) => seg.length > 0 && seg !== "." && seg !== "..");
+}
+
+export type LineRange = { start: number; end: number };
+
+/** Parses `L10`, `L10-L20`, `L10-20` (with or without a leading `#`). */
+export function parseLineHash(hash: string): LineRange | null {
+  const m = /^#?L(\d+)(?:-L?(\d+))?$/.exec(hash.trim());
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = m[2] ? Number(m[2]) : a;
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a < 1 || b < 1) return null;
+  return { start: Math.min(a, b), end: Math.max(a, b) };
+}
+
+export function formatLineHash(range: LineRange): string {
+  return range.start === range.end ? `L${range.start}` : `L${range.start}-L${range.end}`;
+}
+
+export function formatLineLabel(range: LineRange): string {
+  return range.start === range.end ? `line ${range.start}` : `lines ${range.start}–${range.end}`;
+}
+
+/** Splits file text into lines the way editors number them. */
+export function splitLines(text: string): string[] {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  // A trailing newline does not start a new numbered line.
+  if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+  return lines;
+}
+
+/** Returns the inclusive, 1-based line range, or null if it is out of bounds. */
+export function sliceLines(text: string, range: LineRange): string | null {
+  const lines = splitLines(text);
+  if (range.start < 1 || range.end > lines.length || range.start > range.end) return null;
+  return lines.slice(range.start - 1, range.end).join("\n");
+}
+
+export type GitHubBlobLink = {
+  owner: string;
+  repo: string;
+  ref: string;
+  path: string;
+  range: LineRange | null;
+};
+
+/**
+ * Parses a GitHub file link such as
+ * `https://github.com/vercel/next.js/blob/canary/packages/next/README.md#L10-L20`.
+ * Only refs without slashes are supported (branch names like `feat/x` are
+ * ambiguous in GitHub URLs); commit SHAs always work.
+ */
+export function parseGitHubBlobUrl(input: string): GitHubBlobLink | null {
+  let url: URL;
+  try {
+    url = new URL(input.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.hostname !== "github.com") return null;
+  const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  const [owner, repo, kind, ref, ...rest] = parts;
+  if (!owner || !repo || kind !== "blob" || !ref || rest.length === 0) return null;
+  if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) return null;
+  const path = rest.join("/");
+  if (!isSafeRepoPath(path)) return null;
+  return { owner, repo, ref, path, range: url.hash ? parseLineHash(url.hash) : null };
+}
+
+export function repoKey(owner: string, repo: string): string {
+  return `github:${owner.toLowerCase()}/${repo.toLowerCase()}`;
+}
+
+export function encodePath(path: string): string {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+
+export function githubBlobUrl(
+  owner: string,
+  repo: string,
+  ref: string,
+  path: string,
+  range?: LineRange | null,
+): string {
+  const base = `https://github.com/${owner}/${repo}/blob/${encodeURIComponent(ref)}/${encodePath(path)}`;
+  return range ? `${base}#${formatLineHash(range)}` : base;
+}
+
+/** OpenHub reader URL for a file, optionally pinned to a line range. */
+export function readerBlobUrl(
+  owner: string,
+  repo: string,
+  ref: string,
+  path: string,
+  range?: LineRange | null,
+): string {
+  const base = `/repos/${owner}/${repo}/blob/${encodeURIComponent(ref)}/${encodePath(path)}`;
+  return range ? `${base}#${formatLineHash(range)}` : base;
+}
+
+export function readerTreeUrl(owner: string, repo: string, ref?: string, path?: string): string {
+  if (!ref) return `/repos/${owner}/${repo}`;
+  const base = `/repos/${owner}/${repo}/tree/${encodeURIComponent(ref)}`;
+  return path ? `${base}/${encodePath(path)}` : base;
+}
+
+const EXTENSION_LANGS: Record<string, string> = {
+  ts: "typescript", mts: "typescript", cts: "typescript", tsx: "tsx",
+  js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "jsx",
+  py: "python", pyi: "python", rb: "ruby", rs: "rust", go: "go",
+  java: "java", kt: "kotlin", kts: "kotlin", scala: "scala", swift: "swift",
+  c: "c", h: "c", cc: "cpp", cpp: "cpp", cxx: "cpp", hpp: "cpp", hh: "cpp",
+  cs: "csharp", fs: "fsharp", php: "php", lua: "lua", r: "r", jl: "julia",
+  ex: "elixir", exs: "elixir", erl: "erlang", hs: "haskell", ml: "ocaml",
+  clj: "clojure", dart: "dart", zig: "zig", nim: "nim", v: "v",
+  sh: "shellscript", bash: "shellscript", zsh: "shellscript", fish: "fish", ps1: "powershell",
+  sql: "sql", graphql: "graphql", gql: "graphql", proto: "proto",
+  html: "html", htm: "html", vue: "vue", svelte: "svelte", astro: "astro",
+  css: "css", scss: "scss", sass: "sass", less: "less",
+  json: "json", jsonc: "jsonc", json5: "json5", yaml: "yaml", yml: "yaml",
+  toml: "toml", xml: "xml", svg: "xml", ini: "ini", md: "markdown", mdx: "mdx",
+  tex: "latex", diff: "diff", patch: "diff", tf: "hcl", hcl: "hcl", nix: "nix",
+  sol: "solidity", wasm: "wasm", vim: "viml", dockerfile: "docker", prisma: "prisma",
+};
+
+const FILENAME_LANGS: Record<string, string> = {
+  dockerfile: "docker", makefile: "make", gnumakefile: "make", cmakelists: "cmake",
+  "cmakelists.txt": "cmake", gemfile: "ruby", rakefile: "ruby", justfile: "just",
+  ".bashrc": "shellscript", ".zshrc": "shellscript", ".gitignore": "ini", ".env": "dotenv",
+};
+
+/** Best-effort language id (a Shiki language name) from a file path. */
+export function languageFromPath(path: string): string {
+  const name = (path.split("/").pop() ?? "").toLowerCase();
+  if (FILENAME_LANGS[name]) return FILENAME_LANGS[name];
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0 && !name.startsWith(".")) return "text";
+  const ext = name.slice(dot + 1);
+  return EXTENSION_LANGS[ext] ?? "text";
+}
+
+export function shortSha(sha: string): string {
+  return sha.slice(0, 7);
+}
