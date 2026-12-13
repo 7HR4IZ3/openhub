@@ -157,8 +157,10 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   and the characters left. Parts after the first have an × beside their
   text. With your avatar column (from 640px), a 2px thread line joins the
   parts; on phones a hairline separates them. The bottom row has a + that
-  adds a part (not when replying) and the button, "Post all" for a
-  thread. While a post with code is being
+  adds a part (not when replying), an eye that previews every part as it
+  will be published (text rendered, then its code as in the feed, then the
+  quoted post; the eye turns accent, and tapping it again returns to the
+  text boxes), and the button, "Post all" for a thread. While a post with code is being
   written, the reader's selection toolbar adds an outline "Add to post"
   button (a plus; the label hides on phones) beside Discuss, which brings
   the selection back to Write's last part. The text is kept in the tab

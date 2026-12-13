@@ -8,15 +8,16 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { QuotedPost as QuotedPostView } from "@/convex/model";
 import { useViewer } from "@/components/shell/account";
-import { AddCodeIcon, QuestionIcon } from "@/components/ui/action-icons";
+import { AddCodeIcon, EyeIcon, QuestionIcon } from "@/components/ui/action-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { composeSearch, MAX_COMPOSE_PARTS, MAX_POST_SOURCES, type SourceParam } from "@/lib/source";
 import { cn } from "@/lib/utils";
 import { autoGrow, errorMessage, MAX_BODY, Remaining } from "./composer";
 import { clearDraft, readDraft, writeDraft } from "./draft";
+import { PostBody } from "./post-body";
 import { QuotedPost } from "./quoted-post";
-import { SourceCard, type SourceRef } from "./source-card";
+import { SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
 /**
  * The Write page: a post, or a thread of several, each part with its own
@@ -49,6 +50,7 @@ export function WriteForm({
   const [bodies, setBodies] = useState<string[]>(() => Array.from({ length: Math.max(parts.length, 1) }, () => ""));
   const [adding, setAdding] = useState<number | null>(null);
   const [question, setQuestion] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -166,6 +168,7 @@ export function WriteForm({
             index={i}
             count={bodies.length}
             body={body}
+            preview={previewing}
             sources={parts[i] ?? []}
             avatar={viewer ? { src: viewer.avatarUrl, name: viewer.login } : null}
             adding={adding === i}
@@ -187,20 +190,38 @@ export function WriteForm({
         </p>
       )}
       <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-3">
-        {!replyToId && bodies.length < MAX_COMPOSE_PARTS && (
+        <div className="-ml-1.5 flex items-center gap-1">
+          {!replyToId && bodies.length < MAX_COMPOSE_PARTS && !previewing && (
+            <button
+              type="button"
+              onClick={() => {
+                setBodies((b) => [...b, ""]);
+                setAdding(null);
+              }}
+              aria-label="Add another post to this thread"
+              title="Add to thread"
+              className="grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent"
+            >
+              <PlusIcon className="size-[18px]" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
-              setBodies((b) => [...b, ""]);
+              setPreviewing((p) => !p);
               setAdding(null);
             }}
-            aria-label="Add another post to this thread"
-            title="Add to thread"
-            className="-ml-1.5 grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent"
+            aria-pressed={previewing}
+            aria-label="Preview"
+            title={previewing ? "Back to editing" : "Preview"}
+            className={cn(
+              "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
+              previewing && "text-accent",
+            )}
           >
-            <PlusIcon className="size-[18px]" />
+            <EyeIcon active={previewing} className="size-[19px]" />
           </button>
-        )}
+        </div>
         <p className="text-xs text-ink-3 max-sm:hidden">Markdown works. ⌘/Ctrl + Enter to post.</p>
         <Button type="submit" size="sm" disabled={!canPost} className="ml-auto">
           {pending
@@ -222,6 +243,7 @@ function Part({
   index,
   count,
   body,
+  preview,
   sources,
   avatar,
   adding,
@@ -240,6 +262,8 @@ function Part({
   index: number;
   count: number;
   body: string;
+  /** Show the part as it will be published, instead of the editor. */
+  preview: boolean;
   sources: SourceRef[];
   avatar: { src: string | null; name: string } | null;
   adding: boolean;
@@ -265,112 +289,128 @@ function Part({
           {thread && !last && <span aria-hidden className="mt-1 w-0.5 flex-1 rounded-full bg-line" />}
         </div>
       )}
-      <div className={cn("min-w-0 flex-1", thread && !last && "pb-4")}>
-        {sources.length > 0 && (
-          <ul className="mb-2 space-y-3 pt-1">
-            {sources.map((preview, j) => (
-              <li key={`${preview.path}:${preview.startLine}-${preview.endLine}:${j}`} className="relative">
-                <SourceCard source={preview} collapseAfter={sources.length > 1 ? 12 : 30} />
-                <button
-                  type="button"
-                  onClick={() => onRemoveSource(j)}
-                  aria-label={`Remove ${preview.path.split("/").pop()}`}
-                  title="Remove"
-                  className="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-ink-2 shadow-sm hover:text-ink"
-                >
-                  <Cross2Icon />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="flex items-start gap-1">
-          <label htmlFor={id} className="sr-only">
-            {thread
-              ? `Post ${index + 1} of ${count}`
-              : sources.length > 0
-                ? "What do you want to say about this code?"
-                : "Write a post"}
-          </label>
-          <textarea
-            id={id}
-            value={body}
-            autoFocus={index === 0 || (last && body === "")}
-            onChange={(e) => {
-              onChange(e.target.value);
-              autoGrow(e.target);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                e.preventDefault();
-                onSubmitShortcut();
+      {preview ? (
+        <div className={cn("min-w-0 flex-1 pt-1", thread && !last && "pb-4")}>
+          {body.trim() && <PostBody text={body} />}
+          {sources.length > 1 ? (
+            <SourceTabs sources={sources} className="mt-3" />
+          ) : (
+            sources.map((source, j) => <SourceCard key={j} source={source} className="mt-3" collapseAfter={14} />)
+          )}
+          {attachment && <div className="mt-3">{attachment}</div>}
+        </div>
+      ) : (
+        <div className={cn("min-w-0 flex-1", thread && !last && "pb-4")}>
+          {sources.length > 0 && (
+            <ul className="mb-2 space-y-3 pt-1">
+              {sources.map((preview, j) => (
+                <li key={`${preview.path}:${preview.startLine}-${preview.endLine}:${j}`} className="relative">
+                  <SourceCard source={preview} collapseAfter={sources.length > 1 ? 12 : 30} />
+                  <button
+                    type="button"
+                    onClick={() => onRemoveSource(j)}
+                    aria-label={`Remove ${preview.path.split("/").pop()}`}
+                    title="Remove"
+                    className="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-ink-2 shadow-sm hover:text-ink"
+                  >
+                    <Cross2Icon />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex items-start gap-1">
+            <label htmlFor={id} className="sr-only">
+              {thread
+                ? `Post ${index + 1} of ${count}`
+                : sources.length > 0
+                  ? "What do you want to say about this code?"
+                  : "Write a post"}
+            </label>
+            <textarea
+              id={id}
+              // Grows to its text again when coming back from the preview.
+              ref={(el) => {
+                if (el) autoGrow(el);
+              }}
+              value={body}
+              autoFocus={index === 0 || (last && body === "")}
+              onChange={(e) => {
+                onChange(e.target.value);
+                autoGrow(e.target);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  onSubmitShortcut();
+                }
+              }}
+              rows={thread ? 2 : 4}
+              placeholder={
+                index > 0
+                  ? "Add another post"
+                  : question?.on
+                    ? "What do you want to know?"
+                    : sources.length > 0
+                      ? "What's interesting about this code?"
+                      : attachment
+                        ? "Add a comment"
+                        : "What are you reading?"
               }
-            }}
-            rows={thread ? 2 : 4}
-            placeholder={
-              index > 0
-                ? "Add another post"
-                : question?.on
-                  ? "What do you want to know?"
-                  : sources.length > 0
-                    ? "What's interesting about this code?"
-                    : attachment
-                      ? "Add a comment"
-                      : "What are you reading?"
-            }
-            className="block min-w-0 flex-1 resize-none bg-transparent py-2 font-serif text-[19px] leading-relaxed placeholder:text-ink-3 focus:outline-none"
-          />
-          {onRemove && (
-            <button
-              type="button"
-              onClick={onRemove}
-              aria-label={`Remove post ${index + 1}`}
-              title="Remove"
-              className="mt-1.5 grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink"
-            >
-              <Cross2Icon />
-            </button>
-          )}
+              className="block min-w-0 flex-1 resize-none bg-transparent py-2 font-serif text-[19px] leading-relaxed placeholder:text-ink-3 focus:outline-none"
+            />
+            {onRemove && (
+              <button
+                type="button"
+                onClick={onRemove}
+                aria-label={`Remove post ${index + 1}`}
+                title="Remove"
+                className="mt-1.5 grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink"
+              >
+                <Cross2Icon />
+              </button>
+            )}
+          </div>
+          {attachment && <div className="mb-3">{attachment}</div>}
+          {adding && <AddCodeField onAdd={onAddLink} onCancel={onToggleAdd} />}
+          <div className="flex items-center gap-2">
+            {canAddCode && (
+              <button
+                type="button"
+                onClick={onToggleAdd}
+                aria-expanded={adding}
+                aria-label="Add code from a GitHub link"
+                title="Add code"
+                className={cn(
+                  "-ml-1.5 grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
+                  adding && "text-accent",
+                )}
+              >
+                <AddCodeIcon active={adding} className="size-[19px]" />
+              </button>
+            )}
+            {question && (
+              <button
+                type="button"
+                onClick={question.toggle}
+                aria-pressed={question.on}
+                aria-label="Ask as a question"
+                title={question.on ? "Asking a question" : "Ask as a question"}
+                className={cn(
+                  "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
+                  !canAddCode && "-ml-1.5",
+                  question.on && "text-accent",
+                )}
+              >
+                <QuestionIcon active={question.on} className="size-[19px]" />
+              </button>
+            )}
+            <span className="ml-auto">
+              <Remaining length={body.length} />
+            </span>
+          </div>
         </div>
-        {attachment && <div className="mb-3">{attachment}</div>}
-        {adding && <AddCodeField onAdd={onAddLink} onCancel={onToggleAdd} />}
-        <div className="flex items-center gap-2">
-          {canAddCode && (
-            <button
-              type="button"
-              onClick={onToggleAdd}
-              aria-expanded={adding}
-              aria-label="Add code from a GitHub link"
-              title="Add code"
-              className={cn(
-                "-ml-1.5 grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
-                adding && "text-accent",
-              )}
-            >
-              <AddCodeIcon active={adding} className="size-[19px]" />
-            </button>
-          )}
-          {question && (
-            <button
-              type="button"
-              onClick={question.toggle}
-              aria-pressed={question.on}
-              aria-label="Ask as a question"
-              title={question.on ? "Asking a question" : "Ask as a question"}
-              className={cn(
-                "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
-                !canAddCode && "-ml-1.5",
-                question.on && "text-accent",
-              )}
-            >
-              <QuestionIcon active={question.on} className="size-[19px]" />
-            </button>
-          )}
-          <span className="ml-auto">
-            <Remaining length={body.length} />
-          </span>
-        </div>
-      </div>
+      )}
     </li>
   );
 }

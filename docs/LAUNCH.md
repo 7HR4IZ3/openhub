@@ -147,6 +147,8 @@ after a deploy that touches it.
 - [ ] `#topic` in a post links to its topic page, and the post is listed
       there; editing the hashtag moves it. `#123` and hashtags in code stay
       plain text.
+- [ ] Write: the eye shows each part rendered, with hashtags, mentions and
+      code; tapping it again returns to the text, which keeps its height.
 - [ ] A pasted GitHub file link (with `#L10-L20`) opens the reader at
       those lines; a repository link opens its page.
 

@@ -91,6 +91,11 @@ written before this slice keep no hashtag tags.
 - An eye toggle in Write shows each part as it will be published (Markdown,
   mentions, hashtags and the quoted code), and toggles back to editing.
 
+**As built:** an eye in Write's bottom row (`write-form.tsx`). Each part
+shows its rendered text, then its code as a feed card shows it (tabs for
+several excerpts), then the quoted post. The + and the add-code field hide
+while previewing.
+
 ### 4.4 Polls (F16) — M
 
 - **Schema:**
