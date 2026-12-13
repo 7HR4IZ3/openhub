@@ -17,7 +17,7 @@ small, pinned code excerpts that posts quote.
    `/api/repos/<owner>/<repo>/contents`, a server route that calls GitHub.
 3. **Select.** In a file, click a line number and shift-click to extend. The
    selection lives in the URL hash (`#L10-L24`).
-4. **Post.** *Discuss* opens `/compose` with the selection. The server shows
+4. **Post.** _Discuss_ opens `/compose` with the selection. The server shows
    the exact excerpt, and publishing re-fetches those lines from GitHub at the
    commit before storing them.
 5. **Discuss.** Posts appear in the home feed, on the author's profile and in
@@ -26,25 +26,25 @@ small, pinned code excerpts that posts quote.
 
 ## Directory map
 
-| Path | What lives there |
-| --- | --- |
-| `app/(social)/` | Feed-style pages that share the three-column shell: home, explore, compose, post (with its reactions and quotes), profile, bookmarks, notifications, privacy settings |
-| `app/(reader)/repos/...` | The code reader (wide shell, no right rail). The repository layout keeps the header and file tree; the page renders the path bar and content |
-| `app/api/repos/.../contents` | Folder listings for the file tree (public repositories only) |
-| `app/api/repos/.../files` | Every file path at a commit, for Write's file picker (`getFileList`: the git trees API, recursive, at most 20,000) |
-| `app/auth/*` | Convex Auth route handlers (sign-in proxy, refresh, sign-out) |
-| `app/signin` | GitHub sign-in page |
-| `components/shell` | Navigation, account menu, page frame |
-| `components/posts` | Post card (feed, detail, ancestor and reply variants), quoted post card, source card, composer, replies, feed list, quotes list |
-| `components/reader` | Repo header, file tree (sidebar and phone drawer), file list, code viewer, README renderer |
-| `lib/github.ts` | Server-only GitHub REST adapter (`import "server-only"`) |
-| `lib/highlight.ts` | Server-side Shiki highlighting for the reader |
-| `lib/source.ts` | Pure helpers shared by Next.js and Convex: line ranges, path safety, URL building, language detection |
-| `components/settings` | `/settings/privacy`: blocked accounts and mutes |
-| `components/moderation` | The report dialog and `/admin/reports` (queue and log) |
-| `convex/` | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `quote.ts` (every code fetch), `bookmarks.ts` (folders), `snippets.ts` (the library), `collections.ts`, `pools.ts` (workpools), `migrations.ts` |
-| `app/[owner]/[repo]/[[...rest]]` | The GitHub URL swap: redirects a GitHub path on OpenHub's domain to the reader (`swapTarget` in `lib/source.ts`) |
-| `proxy.ts` | Refreshes the session before each request; keeps signed-out users off `/compose`, `/bookmarks`, `/snippets` and the other private pages |
+| Path                             | What lives there                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/(social)/`                  | Feed-style pages that share the three-column shell: home, explore, compose, post (with its reactions and quotes), profile, bookmarks, notifications, privacy settings                                                                                                                                                                                                                                   |
+| `app/(reader)/repos/...`         | The code reader (wide shell, no right rail). The repository layout keeps the header and file tree; the page renders the path bar and content                                                                                                                                                                                                                                                            |
+| `app/api/repos/.../contents`     | Folder listings for the file tree (public repositories only)                                                                                                                                                                                                                                                                                                                                            |
+| `app/api/repos/.../files`        | Every file path at a commit, for Write's file picker (`getFileList`: the git trees API, recursive, at most 20,000)                                                                                                                                                                                                                                                                                      |
+| `app/auth/*`                     | Convex Auth route handlers (sign-in proxy, refresh, sign-out)                                                                                                                                                                                                                                                                                                                                           |
+| `app/signin`                     | GitHub sign-in page                                                                                                                                                                                                                                                                                                                                                                                     |
+| `components/shell`               | Navigation, account menu, page frame                                                                                                                                                                                                                                                                                                                                                                    |
+| `components/posts`               | Post card (feed, detail, ancestor and reply variants), quoted post card, source card, composer, replies, feed list, quotes list                                                                                                                                                                                                                                                                         |
+| `components/reader`              | Repo header, file tree (sidebar and phone drawer), file list, code viewer, README renderer                                                                                                                                                                                                                                                                                                              |
+| `lib/github.ts`                  | Server-only GitHub REST adapter (`import "server-only"`)                                                                                                                                                                                                                                                                                                                                                |
+| `lib/highlight.ts`               | Server-side Shiki highlighting for the reader                                                                                                                                                                                                                                                                                                                                                           |
+| `lib/source.ts`                  | Pure helpers shared by Next.js and Convex: line ranges, path safety, URL building, language detection                                                                                                                                                                                                                                                                                                   |
+| `components/settings`            | `/settings/privacy`: blocked accounts and mutes                                                                                                                                                                                                                                                                                                                                                         |
+| `components/moderation`          | The report dialog and `/admin/reports` (queue and log)                                                                                                                                                                                                                                                                                                                                                  |
+| `convex/`                        | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `quote.ts` (every code fetch), `bookmarks.ts` (folders), `snippets.ts` (the library), `collections.ts`, `pools.ts` (workpools), `migrations.ts` |
+| `app/[owner]/[repo]/[[...rest]]` | The GitHub URL swap: redirects a GitHub path on OpenHub's domain to the reader (`swapTarget` in `lib/source.ts`)                                                                                                                                                                                                                                                                                        |
+| `proxy.ts`                       | Refreshes the session before each request; keeps signed-out users off `/compose`, `/bookmarks`, `/snippets` and the other private pages                                                                                                                                                                                                                                                                 |
 
 ## Data model (Convex)
 
@@ -96,7 +96,7 @@ small, pinned code excerpts that posts quote.
   lines.
 - **Images:** files live in Convex storage. `uploads` records each upload's
   owner and, once published, its post (`by_storage`, `by_post ["postId",
-  "createdAt"]`). `checkImages` (`convex/media.ts`) runs inside the post's
+"createdAt"]`). `checkImages` (`convex/media.ts`) runs inside the post's
   mutation: at most four, each the author's own unused upload, PNG, JPEG,
   GIF or WebP per the `_storage` system table, at most 8 MB. Images have no
   captions. `posts.images` keeps storage ids;
@@ -149,6 +149,9 @@ small, pinned code excerpts that posts quote.
   the poll has closed, or the viewer wrote it. Only a single top-level post
   that isn't a question can carry a poll (2–4 options of up to 50
   characters; 1 hour, 1, 3 or 7 days: `cleanPoll` in `convex/model.ts`).
+  An option can carry `source`, an excerpt fetched by `publishAs` with the
+  post's own code (`PollInput.sources` holds the coordinates, by option),
+  sharing its 4 excerpts and 200 lines; Write pins them as `?o0=`…`?o3=`.
 - `reactions`: one per person per post, with a `kind`. `social.react`
   accepts `like` (love), `til` (idea) and `bug` (`OFFERED_REACTIONS`);
   `clean` and `wow` stay valid in the schema for older reactions.
@@ -486,8 +489,7 @@ only skips blocked pairs, to keep feeds dense.
   win) and answers with a 307 from `swapTarget` (`lib/source.ts`): `tree`
   to a folder; `blob`, `blame` and `raw` to a file; `commit` and `compare`
   to `/compose?link=`, which pins the change; any other repository page to
-  the repository. GitHub's own top-level names and OpenHub's routes are a
-  404. The `Location` has no fragment, so browsers keep `#L10-L20`. The
+  the repository. GitHub's own top-level names and OpenHub's routes are a 404. The `Location` has no fragment, so browsers keep `#L10-L20`. The
   handler fetches nothing; the reader decides whether the repository is
   public.
 

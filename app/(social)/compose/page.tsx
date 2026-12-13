@@ -24,10 +24,12 @@ import {
   formatSourceParam,
   languageFromPath,
   MAX_COMPOSE_PARTS,
+  MAX_POLL_OPTIONS,
   MAX_POST_LINES,
   MAX_POST_SOURCES,
   MAX_SNIPPET_LINES,
   parseGitHubBlobUrl,
+  optionParam,
   parseSourceParam,
   partParam,
   sliceLines,
@@ -272,13 +274,27 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   // Each thread part's code, as raw `s`, `s1`, `s2`… values. Trailing parts without code live in the tab's draft.
   const raw: string[][] = Array.from({ length: MAX_COMPOSE_PARTS }, (_, i) => many(sp[partParam(i)]));
   while (raw.length > 1 && raw[raw.length - 1]!.length === 0) raw.pop();
+  // Each poll option's code, as raw `o0`…`o3` values (null where an option has none).
+  const rawOptions: (string | null)[] = Array.from(
+    { length: MAX_POLL_OPTIONS },
+    (_, i) => one(sp[optionParam(i)]) ?? null,
+  );
+  while (rawOptions.length > 0 && rawOptions[rawOptions.length - 1] === null) rawOptions.pop();
+  const hasOptionCode = rawOptions.length > 0;
   const replyToParam = one(sp.replyTo) ?? null;
   const quoteParam = replyToParam ? null : (one(sp.quote) ?? null);
   const changeParam = one(sp.change) ?? null;
   const fileParam = changeParam ? (one(sp.file) ?? null) : null;
-  const href = (parts: string[][], change: { change: string; file?: string | null } | null = null) => {
+  const href = (
+    parts: string[][],
+    change: { change: string; file?: string | null } | null = null,
+    options: (string | null)[] = rawOptions,
+  ) => {
     const q = new URLSearchParams();
     parts.forEach((values, i) => values.forEach((v) => q.append(partParam(i), v)));
+    options.forEach((v, i) => {
+      if (v) q.set(optionParam(i), v);
+    });
     if (change) {
       q.set("change", change.change);
       if (change.file) q.set("file", change.file);
@@ -289,6 +305,12 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   };
   const withOut = (part: number, index: number) =>
     href(raw.map((values, i) => (i === part ? values.filter((_, j) => j !== index) : values)));
+  const withOutOption = (index: number) =>
+    href(
+      raw,
+      null,
+      rawOptions.map((v, i) => (i === index ? null : v)),
+    );
   const withAdded = (part: number, value: string) => {
     const parts = raw.map((values) => [...values]);
     while (parts.length <= part) parts.push([]);
@@ -313,6 +335,12 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   const compareParam = one(sp.compare);
   const linkParam = one(sp.link);
   const part = Math.min(Math.max(0, Math.trunc(Number(one(sp.part) ?? 0)) || 0), MAX_COMPOSE_PARTS - 1);
+  // A link for a poll option, from the option's add-code field.
+  const optionValue = one(sp.option);
+  const option =
+    optionValue !== undefined && /^\d$/.test(optionValue) && Number(optionValue) < MAX_POLL_OPTIONS
+      ? Number(optionValue)
+      : null;
   const incoming = compareParam
     ? (parseCompareInput(compareParam, one(sp.base) ?? "", one(sp.head) ?? "") ?? "bad")
     : linkParam
@@ -320,6 +348,11 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       : null;
   if (incoming) {
     const back = href(raw);
+    if (option !== null) {
+      return (
+        <Problem back={back} title="Can't add that change" message="A poll option can quote lines, not a change." />
+      );
+    }
     if (incoming === "bad") {
       return (
         <Problem
@@ -329,7 +362,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         />
       );
     }
-    if (raw.some((values) => values.length > 0)) {
+    if (raw.some((values) => values.length > 0) || hasOptionCode) {
       return <Problem back={back} title="Can't add that change" message={CODE_OR_CHANGE} />;
     }
     if (part > 0) {
@@ -366,18 +399,23 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         />
       );
     }
-    const added = withAdded(
-      part,
-      formatSourceParam({
-        owner: link.owner,
-        repo: link.repo,
-        sha: null,
-        ref: link.ref,
-        path: link.path,
-        start: link.range.start,
-        end: link.range.end,
-      }),
-    );
+    const value = formatSourceParam({
+      owner: link.owner,
+      repo: link.repo,
+      sha: null,
+      ref: link.ref,
+      path: link.path,
+      start: link.range.start,
+      end: link.range.end,
+    });
+    // An option's code replaces any it had.
+    if (option !== null) {
+      const options = [...rawOptions];
+      while (options.length <= option) options.push(null);
+      options[option] = value;
+      redirect(href(raw, null, options));
+    }
+    const added = withAdded(part, value);
     // From Write's Edit form: open the new excerpt's editor, so the change becomes a diff.
     if (one(sp.edit) === "1") {
       if (link.range.end - link.range.start + 1 > MAX_SUGGESTION_LINES) {
@@ -398,7 +436,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     const change = parseChangeParam(changeParam);
     const back = href(raw);
     if (!change) return <Problem back={back} title="Can't add that change" message="That isn't a valid commit." />;
-    if (raw.some((values) => values.length > 0)) {
+    if (raw.some((values) => values.length > 0) || hasOptionCode) {
       return <Problem back={back} title="Can't add that change" message={CODE_OR_CHANGE} />;
     }
     let loadedChange: Awaited<ReturnType<typeof getChange>>;
@@ -501,8 +539,44 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     parsed.push(ok);
   }
 
-  const [loaded, replyTo, quote] = await Promise.all([
+  // Poll options' code shares the post's limits, and a poll goes on a single post.
+  const optionParams = rawOptions.map((v) => (v === null ? null : parseSourceParam(v)));
+  if (hasOptionCode) {
+    const badOption = optionParams.findIndex((p, i) => p === null && rawOptions[i] !== null);
+    if (badOption !== -1) {
+      return (
+        <Problem
+          back={withOutOption(badOption)}
+          message={`That isn't a valid line range. Choose ${MAX_SNIPPET_LINES} lines or fewer in a public repository.`}
+        />
+      );
+    }
+    if (parsed.length > 1) {
+      return <Problem back={href(raw, null, [])} title="Can't add that code" message="A poll goes on a single post." />;
+    }
+    const all = [...(parsed[0] ?? []), ...optionParams.filter((p): p is SourceParam => p !== null)];
+    const lastOption = optionParams.length - 1;
+    if (all.length > MAX_POST_SOURCES) {
+      return (
+        <Problem
+          back={withOutOption(lastOption)}
+          message={`A post can quote at most ${MAX_POST_SOURCES} pieces of code, its poll's included.`}
+        />
+      );
+    }
+    if (all.reduce((n, p) => n + p.end - p.start + 1, 0) > MAX_POST_LINES) {
+      return (
+        <Problem
+          back={withOutOption(lastOption)}
+          message={`A post can quote at most ${MAX_POST_LINES} lines in total, its poll's included.`}
+        />
+      );
+    }
+  }
+
+  const [loaded, loadedOptions, replyTo, quote] = await Promise.all([
     Promise.all(parsed.map((params) => Promise.all(params.map(loadPreview)))),
+    Promise.all(optionParams.map((p) => (p === null ? null : loadPreview(p)))),
     loadReplyTarget(replyToParam ?? undefined),
     loadQuoteTarget(quoteParam ?? undefined),
   ]);
@@ -512,10 +586,17 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       return <Problem back={withOut(part, failed)} message={(results[failed] as { error: string }).error} />;
     }
   }
+  const failedOption = loadedOptions.findIndex((l) => l !== null && "error" in l);
+  if (failedOption !== -1) {
+    return (
+      <Problem back={withOutOption(failedOption)} message={(loadedOptions[failedOption] as { error: string }).error} />
+    );
+  }
+  const optionPreviews = loadedOptions.map((l) => (l === null ? null : (l as { preview: SourceRef }).preview));
   if (replyToParam && !replyTo) return <Problem message="The post you were replying to isn't available any more." />;
   if (quoteParam && !quote) return <Problem title="Can't quote that post" message={QUOTE_GONE} />;
   const previews = loaded.map((results) => results.map((l) => (l as { preview: SourceRef }).preview));
-  const empty = previews.every((p) => p.length === 0) && !quote && !replyTo;
+  const empty = previews.every((p) => p.length === 0) && !hasOptionCode && !quote && !replyTo;
 
   return (
     <>
@@ -532,6 +613,8 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         <WriteForm
           parts={previews}
           pinned={previews.map((p) => p.map(toParam))}
+          options={optionPreviews}
+          pinnedOptions={optionPreviews.map((p) => (p === null ? null : toParam(p)))}
           replyToId={replyTo?.id ?? null}
           quoted={quote}
           suggest={suggestKey(one(sp.suggest))}

@@ -32,21 +32,21 @@ for concentrating, so it is quiet and dense.
 
 ## Tokens (`app/globals.css`)
 
-| Token | Light | Dark | Use |
-| --- | --- | --- | --- |
-| `bg` | `#faf9f6` | `#151412` | Page (warm paper) |
-| `surface` | `#ffffff` | `#1b1a18` | Cards, inputs, menus |
-| `sunken` | `#f3f1ec` | `#100f0e` | Hover, inline code, skeletons |
-| `ink` / `ink-2` / `ink-3` | `#1f1e1c` / `#57534e` / `#8a857d` | `#ecebe6` / `#b6b1a8` / `#847f78` | Text levels |
-| `line` / `line-strong` | `#e8e5df` / `#d6d2ca` | `#2a2825` / `#3a3733` | Rules and borders |
-| `accent` | `#1f4fd1` | `#8aa7ff` | Links, focus |
-| `like` | `#d0335e` | `#f0608a` | Like reaction |
-| `til` | `#b7791f` | `#f2b84b` | TIL reaction |
-| `bug` | `#2f855a` | `#5fcf8f` | Bug? reaction |
-| `clean` | `#0e7c86` | `#4fd1db` | Older "clean" reactions, in the list of who reacted |
-| `wow` | `#7c3aed` | `#b794f6` | Older "mind-blown" reactions, in the list of who reacted |
-| `mark` | `#fff3c9` | `#3a3218` | Selected lines |
-| `added` / `removed` | `#e3f4e8` / `#fbe9e7` | `#15301f` / `#3a1c19` | Diff lines in a suggestion or a diff post |
+| Token                     | Light                             | Dark                              | Use                                                      |
+| ------------------------- | --------------------------------- | --------------------------------- | -------------------------------------------------------- |
+| `bg`                      | `#faf9f6`                         | `#151412`                         | Page (warm paper)                                        |
+| `surface`                 | `#ffffff`                         | `#1b1a18`                         | Cards, inputs, menus                                     |
+| `sunken`                  | `#f3f1ec`                         | `#100f0e`                         | Hover, inline code, skeletons                            |
+| `ink` / `ink-2` / `ink-3` | `#1f1e1c` / `#57534e` / `#8a857d` | `#ecebe6` / `#b6b1a8` / `#847f78` | Text levels                                              |
+| `line` / `line-strong`    | `#e8e5df` / `#d6d2ca`             | `#2a2825` / `#3a3733`             | Rules and borders                                        |
+| `accent`                  | `#1f4fd1`                         | `#8aa7ff`                         | Links, focus                                             |
+| `like`                    | `#d0335e`                         | `#f0608a`                         | Like reaction                                            |
+| `til`                     | `#b7791f`                         | `#f2b84b`                         | TIL reaction                                             |
+| `bug`                     | `#2f855a`                         | `#5fcf8f`                         | Bug? reaction                                            |
+| `clean`                   | `#0e7c86`                         | `#4fd1db`                         | Older "clean" reactions, in the list of who reacted      |
+| `wow`                     | `#7c3aed`                         | `#b794f6`                         | Older "mind-blown" reactions, in the list of who reacted |
+| `mark`                    | `#fff3c9`                         | `#3a3218`                         | Selected lines                                           |
+| `added` / `removed`       | `#e3f4e8` / `#fbe9e7`             | `#15301f` / `#3a1c19`             | Diff lines in a suggestion or a diff post                |
 
 The theme follows the system setting (`prefers-color-scheme`).
 
@@ -186,6 +186,11 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   with a bar behind it (accent for the leader, which is also semibold; the
   line colour for the rest), your choice checked, and the percentage on the
   right. Under it: the vote count and the time left, or "Final results".
+  An option can quote code: in Write each option field has the add-code
+  icon (hidden once the post holds four excerpts), which opens a link field
+  under it; the excerpt then shows under the option as a source card
+  collapsed after 6 lines, with × to drop it. In a post the same card sits
+  under the option's pill or result row; voting stays a tap on the row.
 - **Editing** (`components/posts/edit-post.tsx`): your own post's "…" menu
   has Edit post for 10 minutes. It swaps the text for a bordered textarea in
   the post's serif, with the characters left, × and a solid ✓ below on the

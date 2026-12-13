@@ -6,6 +6,7 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import type { PostView } from "@/convex/model";
+import type { PostSource } from "@/convex/schema";
 import { POST_ELEMENTS, remarkLinks, shortLabel } from "@/lib/post-markdown";
 import {
   diffLines,
@@ -215,6 +216,13 @@ export function embedPostHtml(
   }
 
   if (post.poll) {
+    // An option's code is linked by file and lines; the post page shows it in full.
+    const optionCode = (src: PostSource, at: string) => {
+      const range = { start: src.startLine, end: src.endLine };
+      return `<a class="ocode" href="${at}${readerBlobUrl(src.owner, src.repo, src.commitSha, src.path, range)}">${escapeHtml(
+        `${src.owner}/${src.repo}`,
+      )} · ${escapeHtml(src.path)} · ${escapeHtml(formatLineLabel(range))}</a>`;
+    };
     const p = post.poll;
     const shown = p.options.every((o) => o.votes !== null);
     const lead = Math.max(...p.options.map((o) => o.votes ?? 0));
@@ -224,7 +232,9 @@ export function embedPostHtml(
           const pct = shown && p.total > 0 ? Math.round(((o.votes ?? 0) / p.total) * 100) : null;
           return `<div class="opt${pct !== null && o.votes === lead && lead > 0 ? " lead" : ""}">${
             pct !== null ? `<span class="bar" style="width:${pct}%"></span>` : ""
-          }<span class="label">${escapeHtml(o.text)}</span>${pct !== null ? `<span class="pct">${pct}%</span>` : ""}</div>`;
+          }<span class="label">${escapeHtml(o.text)}</span>${pct !== null ? `<span class="pct">${pct}%</span>` : ""}</div>${
+            o.source ? optionCode(o.source, origin) : ""
+          }`;
         })
         .join("")}<p class="small">${p.total} ${p.total === 1 ? "vote" : "votes"} · ${
         p.closed ? "Final results" : `<a href="${postUrl}">Vote on OpenHub</a>`
@@ -329,6 +339,7 @@ figcaption b{color:var(--ink);font-weight:600}
 .opt{position:relative;display:flex;align-items:center;height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;overflow:hidden}
 .opt .bar{position:absolute;inset:0 auto 0 0;background:var(--sunken)}.opt.lead .bar{background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .opt .label{position:relative;flex:1}.opt.lead .label{font-weight:600}.opt .pct{position:relative;color:var(--ink2);font-size:13px}
+.ocode{margin:-2px 0 2px 10px;font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ocode:hover{color:var(--accent)}
 .poll .small{margin:2px 0 0}.poll .small a{color:var(--accent)}
 .quoted{display:flex;flex-direction:column;gap:4px;margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .quoted b{color:var(--ink)}.qbody{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}

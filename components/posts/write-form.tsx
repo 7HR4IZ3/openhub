@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import {
   composeSearch,
   MAX_COMPOSE_PARTS,
+  MAX_POLL_OPTIONS,
   MAX_POST_SOURCES,
   MAX_SCHEDULE_MS,
   MIN_SCHEDULE_MS,
@@ -33,7 +34,7 @@ import {
 import { cn } from "@/lib/utils";
 import { autoGrow, errorMessage, MAX_BODY, Remaining } from "./composer";
 import { clearDraft, readDraft, writeDraft } from "./draft";
-import { newPollDraft, PollFields, PollPreview, pollDraftValid, type PollDraft } from "./poll";
+import { newPollDraft, PollFields, PollPreview, pollDraftValid, type PollCode, type PollDraft } from "./poll";
 import { PostBody } from "./post-body";
 import { QuotedPost } from "./quoted-post";
 import { DiffCard, type DiffView } from "./diff-card";
@@ -41,6 +42,7 @@ import { ChangeField } from "./change-field";
 import { canAddMedia, IMAGE_ACCEPT, ImageFields, imagesReady, useImageUploads, type DraftImage } from "./image-fields";
 import { PostImages } from "./post-images";
 import { FilePicker, type PickerRepo } from "./file-picker";
+import { AddCodeField } from "./add-code-field";
 import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
 /**
@@ -52,6 +54,8 @@ import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-ca
 export function WriteForm({
   parts,
   pinned,
+  options = [],
+  pinnedOptions = [],
   replyToId,
   quoted,
   suggest = null,
@@ -65,6 +69,10 @@ export function WriteForm({
   parts: SourceRef[][];
   /** The same code as coordinates, pinned to commits. */
   pinned: SourceParam[][];
+  /** Each poll option's code preview, or null, in option order. */
+  options?: (SourceRef | null)[];
+  /** The same as coordinates. */
+  pinnedOptions?: (SourceParam | null)[];
   replyToId: Id<"posts"> | null;
   quoted: Extract<QuotedPostView, { available: true }> | null;
 }) {
@@ -88,7 +96,11 @@ export function WriteForm({
   const [changing, setChanging] = useState(false);
   const [question, setQuestion] = useState(false);
   const [previewing, setPreviewing] = useState(false);
-  const [poll, setPoll] = useState<PollDraft | null>(null);
+  // Code pinned to options means a poll is being written, even before its draft is restored.
+  const [poll, setPoll] = useState<PollDraft | null>(() =>
+    pinnedOptions.some(Boolean) ? withOptions(newPollDraft(), pinnedOptions.length) : null,
+  );
+  const optionCode = pinnedOptions.filter(Boolean).length;
   // Suggested changes, by `part:index` of the excerpt they replace.
   const [proposals, setProposals] = useState<Record<string, string>>((): Record<string, string> => {
     const [p, j] = (suggest ?? "").split(":").map(Number);
@@ -101,9 +113,10 @@ export function WriteForm({
   const uploads = useImageUploads(setError);
   const formId = useId();
 
-  const searchFor = (p: SourceParam[][], keepDiff = true) =>
+  const searchFor = (p: SourceParam[][], keepDiff = true, opts: (SourceParam | null)[] = pinnedOptions) =>
     composeSearch({
       parts: p,
+      options: opts,
       replyTo: replyToId,
       quote: quoteOfId,
       change: keepDiff ? diff?.change : null,
@@ -117,9 +130,15 @@ export function WriteForm({
     const saved = readDraft();
     if (!saved || saved.context !== context) return;
     if (saved.draftId) draftId.current = saved.draftId as Id<"drafts">;
+    if (saved.poll) {
+      const kept = saved.poll;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPoll((current) =>
+        current && current.options.some((o) => o.trim()) ? current : withOptions(kept, pinnedOptions.length),
+      );
+    }
     if (saved.proposals && Object.keys(saved.proposals).length > 0) {
       const kept = saved.proposals;
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setProposals((current) => ({ ...kept, ...current }));
     }
     setBodies((current) => {
@@ -127,7 +146,7 @@ export function WriteForm({
       const length = Math.min(Math.max(saved.bodies.length, parts.length, 1), MAX_COMPOSE_PARTS);
       return Array.from({ length }, (_, i) => saved.bodies[i] ?? "");
     });
-  }, [context, parts.length]);
+  }, [context, parts.length, pinnedOptions.length]);
 
   useEffect(() => {
     writeDraft({
@@ -137,8 +156,9 @@ export function WriteForm({
       partSources: bodies.map((_, i) => pinned[i]?.length ?? 0),
       draftId: draftId.current ?? undefined,
       proposals,
+      poll: poll ?? undefined,
     });
-  }, [bodies, search, context, pinned, proposals]);
+  }, [bodies, search, context, pinned, proposals, poll]);
 
   // Save the draft to the server a second after typing stops.
   const signedIn = viewer !== null;
@@ -165,8 +185,10 @@ export function WriteForm({
     extra = "",
     nextProposals: Record<string, string> = proposals,
     keepDiff = true,
+    next: { options?: (SourceParam | null)[]; poll?: PollDraft | null } = {},
   ) {
-    const s = searchFor(nextPinned, keepDiff);
+    const nextPoll = next.poll === undefined ? poll : next.poll;
+    const s = searchFor(nextPinned, keepDiff, next.options ?? pinnedOptions);
     writeDraft({
       bodies: nextBodies,
       search: s,
@@ -174,6 +196,7 @@ export function WriteForm({
       partSources: nextBodies.map((_, i) => nextPinned[i]?.length ?? 0),
       draftId: draftId.current ?? undefined,
       proposals: nextProposals,
+      poll: nextPoll ?? undefined,
     });
     router.replace(`/compose?${s}${s && extra ? "&" : ""}${extra}`, { scroll: false });
   }
@@ -207,6 +230,31 @@ export function WriteForm({
     setAdding(null);
   }
 
+  /** Removes the poll, and any code its options quote. */
+  function dropPoll() {
+    setPoll(null);
+    if (optionCode > 0) go(pinned, bodies, "", proposals, true, { options: [], poll: null });
+  }
+
+  /** Removes one option; later options' code moves up with them. */
+  function removeOption(index: number) {
+    if (!poll) return;
+    const nextPoll = { ...poll, options: poll.options.filter((_, j) => j !== index) };
+    setPoll(nextPoll);
+    if (pinnedOptions.length > index) {
+      go(pinned, bodies, "", proposals, true, { options: pinnedOptions.filter((_, j) => j !== index), poll: nextPoll });
+    }
+  }
+
+  const pollCode: PollCode = {
+    sources: options,
+    canAdd: (pinned[0]?.length ?? 0) + optionCode < MAX_POST_SOURCES,
+    add: (option, link) =>
+      go(pinned, bodies, new URLSearchParams({ link, option: String(option) }).toString(), proposals, true),
+    remove: (option) =>
+      go(pinned, bodies, "", proposals, true, { options: pinnedOptions.map((p, j) => (j === option ? null : p)) }),
+  };
+
   const thread = bodies.length > 1;
   const canPost =
     !pending &&
@@ -217,7 +265,16 @@ export function WriteForm({
     imagesReady(uploads.images) &&
     (!poll || pollDraftValid(poll));
   // A poll goes on a single top-level post.
-  const pollInput = poll && !thread && !replyToId ? { options: poll.options, duration: poll.duration } : null;
+  const pollInput =
+    poll && !thread && !replyToId
+      ? {
+          options: poll.options,
+          duration: poll.duration,
+          ...(optionCode > 0
+            ? { sources: poll.options.map((_, i) => (pinnedOptions[i] ? toRef(pinnedOptions[i]) : null)) }
+            : {}),
+        }
+      : null;
   const images = uploads.images.map((i) =>
     i.durationMs !== null ? { storageId: i.storageId!, durationMs: i.durationMs } : { storageId: i.storageId! },
   );
@@ -236,13 +293,7 @@ export function WriteForm({
     setError(null);
     const refs = bodies.map((_, i) =>
       (pinned[i] ?? []).map((p, j) => ({
-        owner: p.owner,
-        repo: p.repo,
-        commitSha: p.sha ?? "",
-        ref: p.ref,
-        path: p.path,
-        startLine: p.start,
-        endLine: p.end,
+        ...toRef(p),
         ...(proposals[`${i}:${j}`] !== undefined ? { proposed: proposals[`${i}:${j}`] } : {}),
       })),
     );
@@ -289,7 +340,7 @@ export function WriteForm({
           quoteOfId,
           question,
         });
-      } else if (refs[0]!.length > 0) {
+      } else if (refs[0]!.length > 0 || (pollInput?.sources && optionCode > 0)) {
         postId = await publish({
           body: bodies[0]!,
           sources: refs[0]!,
@@ -377,7 +428,7 @@ export function WriteForm({
               sources={parts[i] ?? []}
               avatar={viewer ? { src: viewer.avatarUrl, name: viewer.login } : null}
               adding={adding === i}
-              canAddCode={!diff && (parts[i]?.length ?? 0) < MAX_POST_SOURCES}
+              canAddCode={!diff && (parts[i]?.length ?? 0) + (i === 0 ? optionCode : 0) < MAX_POST_SOURCES}
               onChange={(text) => setBodies((b) => b.map((x, j) => (j === i ? text : x)))}
               onSubmitShortcut={() => void submit()}
               onToggleAdd={() => {
@@ -414,7 +465,7 @@ export function WriteForm({
                       on: question,
                       toggle: () => {
                         setQuestion((q) => !q);
-                        setPoll(null);
+                        if (poll) dropPoll();
                       },
                     }
                   : null
@@ -434,10 +485,13 @@ export function WriteForm({
                   ? {
                       draft: poll,
                       toggle: () => {
-                        setPoll((p) => (p ? null : newPollDraft()));
+                        if (poll) dropPoll();
+                        else setPoll(newPollDraft());
                         setQuestion(false);
                       },
                       change: setPoll,
+                      remove: removeOption,
+                      code: pollCode,
                     }
                   : null
               }
@@ -617,7 +671,13 @@ function Part({
     remove: (key: string) => void;
   } | null;
   /** The only part of a new post can carry a poll. */
-  poll: { draft: PollDraft | null; toggle: () => void; change: (poll: PollDraft) => void } | null;
+  poll: {
+    draft: PollDraft | null;
+    toggle: () => void;
+    change: (poll: PollDraft) => void;
+    remove: (option: number) => void;
+    code: PollCode;
+  } | null;
   /** The first part of a new post can be asked as a question. */
   question: { on: boolean; toggle: () => void } | null;
   index: number;
@@ -670,7 +730,7 @@ function Part({
               className="mt-3"
             />
           )}
-          {poll?.draft && <PollPreview poll={poll.draft} />}
+          {poll?.draft && <PollPreview poll={poll.draft} sources={poll.code.sources} />}
           {attachment && <div className="mt-3">{attachment}</div>}
         </div>
       ) : (
@@ -768,7 +828,9 @@ function Part({
             )}
           </div>
           {images && <ImageFields images={images.list} onRemove={images.remove} />}
-          {poll?.draft && <PollFields poll={poll.draft} onChange={poll.change} />}
+          {poll?.draft && (
+            <PollFields poll={poll.draft} onChange={poll.change} onRemove={poll.remove} code={poll.code} />
+          )}
           {attachment && <div className="mb-3">{attachment}</div>}
           {adding && <AddCodeField onAdd={onAddLink} onCancel={onToggleAdd} />}
           {change?.open && (
@@ -884,45 +946,24 @@ function Part({
   );
 }
 
-/** A GitHub link to lines, added to a part by the Write page. */
-function AddCodeField({ onAdd, onCancel }: { onAdd: (link: string) => void; onCancel: () => void }) {
-  const [link, setLink] = useState("");
-  const id = useId();
-  return (
-    <div className="mb-1 flex gap-2">
-      <label htmlFor={id} className="sr-only">
-        GitHub link to lines
-      </label>
-      <input
-        id={id}
-        type="url"
-        autoFocus
-        value={link}
-        onChange={(e) => setLink(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onCancel();
-          if (e.key === "Enter") {
-            e.preventDefault();
-            if (link.trim()) onAdd(link.trim());
-          }
-        }}
-        placeholder="https://github.com/owner/repo/blob/main/file.ts#L10-L24"
-        className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]"
-      />
-      <Button
-        type="button"
-        size="icon"
-        variant="outline"
-        className="size-9"
-        disabled={!link.trim()}
-        onClick={() => onAdd(link.trim())}
-        aria-label="Add"
-        title="Add"
-      >
-        <PlusIcon />
-      </Button>
-    </div>
-  );
+/** Coordinates as publishing sends them. */
+function toRef(p: SourceParam) {
+  return {
+    owner: p.owner,
+    repo: p.repo,
+    commitSha: p.sha ?? "",
+    ref: p.ref,
+    path: p.path,
+    startLine: p.start,
+    endLine: p.end,
+  };
+}
+
+/** A poll draft with at least `count` options (up to the most a poll has). */
+function withOptions(poll: PollDraft, count: number): PollDraft {
+  const options = [...poll.options];
+  while (options.length < Math.min(count, MAX_POLL_OPTIONS)) options.push("");
+  return { ...poll, options };
 }
 
 /** A time as a `datetime-local` value, in the browser's time zone. */

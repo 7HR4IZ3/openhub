@@ -30,8 +30,8 @@ moderator roles. See
 - [x] 0.1 One write path with triggers
 - [x] 0.2 Rate limiting
 - [x] 0.3 Post model v3 and migrations. Remaining: once
-  `migrations:runAll` has finished in production, make the v3 fields
-  required and drop `likes` and `comments`.
+      `migrations:runAll` has finished in production, make the v3 fields
+      required and drop `likes` and `comments`.
 - [x] 0.4 Visibility and soft delete
 - [x] 0.5 Roles and suspension
 - [x] 0.6 Background job queue
@@ -41,7 +41,7 @@ moderator roles. See
 
 - [x] **F1 Follow people.** Follow and unfollow, follower and following counts and lists.
 - [x] **F2 Follow repositories.** Posts about followed repositories reach your feed.
-- [x] **F3 Feed tabs.** *Following* (chronological) and *For you* (ranked by engagement and your reading).
+- [x] **F3 Feed tabs.** _Following_ (chronological) and _For you_ (ranked by engagement and your reading).
 - [x] **F6 Mute and block.** Mute users, repositories and words. Blocking hides both ways and stops interaction.
 - [x] **F8 Reposts and quote posts.** Repost to followers; a quote post embeds the original card with its code.
 - [x] **F19 Bookmarks.** Private saves and a Bookmarks page.
@@ -70,12 +70,12 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 - [ ] **F5 Suggested people.** Maintainers of what you read, and authors you engage with.
 - [x] **F34 Trending on OpenHub.** Most-discussed repositories and posts over 24 hours and 7 days.
 - [x] **F35 Search posts and people.** Full-text search beside repository search.
-- [ ] **F36 Topic and language pages.** `/t/rust`: top posts, active repositories, people. *(Pages with the newest posts, and topic chips on repositories and posts, are done; active repositories and people are next.)*
+- [ ] **F36 Topic and language pages.** `/t/rust`: top posts, active repositories, people. _(Pages with the newest posts, and topic chips on repositories and posts, are done; active repositories and people are next.)_
 - [ ] **F37 Explore filters.** Language, stars, recently active, has discussion, good first read.
 - [ ] **F39 Repository hub.** Top posts, most-discussed files (a heatmap on the tree), active people, followers.
 - [ ] **F40 Readable picks.** Small, well-structured repositories for learners.
 - [x] **F41 Discussion markers in the reader.** Lines that posts quote are marked in the gutter; open the thread in place.
-- [ ] **F46 Richer profiles.** Bio, links, pinned post, top languages, and Posts, Replies, Snippets, Collections and Likes tabs. *(Bio, website, pinned post and the Posts, Replies and Collections tabs are done; top languages and Likes are next.)*
+- [ ] **F46 Richer profiles.** Bio, links, pinned post, top languages, and Posts, Replies, Snippets, Collections and Likes tabs. _(Bio, website, pinned post and the Posts, Replies and Collections tabs are done; top languages and Likes are next.)_
 
 ### Phase 4: rich posts and reach
 
@@ -86,7 +86,7 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 - [x] **F13 Suggested-change posts.** "Here's how I'd write it", side by side with the original lines.
 - [x] **F14 Drafts and scheduling.** Autosaved drafts and scheduled publishing.
 - [x] **F15 Edit window.** Edit text for 10 minutes, marked as edited; quoted code never changes.
-- [x] **F16 Polls.** With an optional snippet per option. (Polls done in Phase 4a; a snippet per option is in 4b.)
+- [x] **F16 Polls.** With an optional snippet per option. (Polls in Phase 4a; a snippet per option in 4b.6.)
 - [x] **F17 Mentions and hashtags.** `@login` notifies, `#topic` links, `owner/repo` auto-links. (GitHub links open in the reader; bare `owner/repo` text is not linked, since phrases like "and/or" would match.)
 - [x] **F18 Writing aids.** Markdown preview, and a quick picker to quote another file. (Preview in Phase 4a; the ⌘K picker in 4b.)
 - [x] **F31 Snippet images.** "Copy as image": a styled PNG of a snippet, from a post's menu or the reader's selection.

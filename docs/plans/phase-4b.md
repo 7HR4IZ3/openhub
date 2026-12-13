@@ -138,7 +138,7 @@ each frame to fit.
   `images`, never both. `checkVideo` checks the upload as `checkImages`
   does; a stated length over 60 s is refused.
 - **Rendering:** a 16:9 frame with `<video controls playsInline
-  preload="metadata">`, in the images' rounded frame.
+preload="metadata">`, in the images' rounded frame.
 - **Write:** the image button accepts one video too; the preview shows the
   video with its length and ×.
 
@@ -196,6 +196,25 @@ fetched each time.
 
 **Done when:** tests cover the shared limits, a private repository, and the
 option view.
+
+**As built:** `tests/polls.test.ts` ("code in poll options") and
+`tests/embed.test.ts`. `PollInput.sources` holds each option's coordinates
+or null, in option order; `publishAs` fetches them after the post's own
+refs in one `fetchSources` call and passes the excerpts to
+`insertSourcePost` as `pollSources`. `cleanPoll` refuses option code on any
+path that doesn't fetch it (`createText`), suggestions in an option, and
+more refs than options. A poll whose only code is in its options is filed
+under the first option's repository (`repoKey`), its options' code is
+searchable, and it is listed on the quoted files in the reader
+(`codeRefs`). Scheduling checks the coordinates and shared limits up front
+and fetches when the post runs. Write keeps the poll's texts in the tab's
+draft, so they survive the trip through `?link=…&option=n`; removing an
+option moves later options' code up, and removing the poll drops its code.
+Compose refuses option code beside a change or in a thread. The embed links
+each option's file and lines rather than showing the code. Checked at 390,
+768 and 1440px in light and dark with mock posts, and the Compose flow
+(link, reload, remove, poll off) against a local GitHub fixture with the
+sign-in guard lifted for the check.
 
 ---
 

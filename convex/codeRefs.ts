@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
-import { postSources, vPostView } from "./model";
+import { pollSources, postSources, vPostView } from "./model";
 import { toVisibleViews } from "./visibility";
 import { repoKey } from "../lib/source";
 
@@ -11,9 +11,9 @@ const REFS = 200;
 /** Posts listed for one file. */
 const POSTS = 50;
 
-/** Records where a post quotes code. Called by the posts trigger and the backfill. */
+/** Records where a post quotes code, its poll options' code included. Called by the posts trigger and the backfill. */
 export async function addCodeRefs(ctx: Pick<MutationCtx, "db">, postId: Id<"posts">, post: Doc<"posts">) {
-  for (const s of postSources(post)) {
+  for (const s of [...postSources(post), ...pollSources(post)]) {
     await ctx.db.insert("codeRefs", {
       repoKey: repoKey(s.owner, s.repo),
       path: s.path,

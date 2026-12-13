@@ -42,6 +42,18 @@ export type PostSource = Infer<typeof vPostSource>;
  * fetched from GitHub by the server: the unified diff `patch` and its counts.
  */
 /** An image or video on a post: an upload in Convex storage. */
+/** Code coordinates kept until a scheduled post is published (`vSourceRef` in `convex/model.ts`). */
+const vScheduledRef = v.object({
+  owner: v.string(),
+  repo: v.string(),
+  commitSha: v.string(),
+  ref: v.union(v.string(), v.null()),
+  path: v.string(),
+  startLine: v.number(),
+  endLine: v.number(),
+  proposed: v.optional(v.string()),
+});
+
 export const vPostImage = v.object({
   storageId: v.id("_storage"),
   /** Set on a video (F9): its length as the browser read it. A post's video is its only attachment. */
@@ -256,7 +268,8 @@ export default defineSchema({
     /** A poll: its options' vote counts are kept by the `pollVotes` trigger; `closed` is set at `closesAt`. */
     poll: v.optional(
       v.object({
-        options: v.array(v.object({ text: v.string(), votes: v.number() })),
+        /** An option can carry an excerpt, fetched with the post's own code and sharing its limits. */
+        options: v.array(v.object({ text: v.string(), votes: v.number(), source: v.optional(vPostSource) })),
         total: v.number(),
         closesAt: v.number(),
         closed: v.optional(v.boolean()),
@@ -355,23 +368,20 @@ export default defineSchema({
     parts: v.array(
       v.object({
         body: v.string(),
-        sources: v.array(
-          v.object({
-            owner: v.string(),
-            repo: v.string(),
-            commitSha: v.string(),
-            ref: v.union(v.string(), v.null()),
-            path: v.string(),
-            startLine: v.number(),
-            endLine: v.number(),
-            proposed: v.optional(v.string()),
-          }),
-        ),
+        sources: v.array(vScheduledRef),
       }),
     ),
     quoteOfId: v.union(v.id("posts"), v.null()),
     question: v.boolean(),
-    poll: v.union(v.object({ options: v.array(v.string()), duration: v.number() }), v.null()),
+    /** `sources` holds each option's code coordinates, or null, in option order. */
+    poll: v.union(
+      v.object({
+        options: v.array(v.string()),
+        duration: v.number(),
+        sources: v.optional(v.array(v.union(vScheduledRef, v.null()))),
+      }),
+      v.null(),
+    ),
     runAt: v.number(),
     jobId: v.union(v.id("_scheduled_functions"), v.null()),
     status: v.union(v.literal("pending"), v.literal("failed")),

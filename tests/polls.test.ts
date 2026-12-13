@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { POLL_DURATIONS } from "@/lib/source";
-import { asUser, drain, makeUser, setup, type T } from "./helpers";
+import { composeSearch, optionParam, parseSourceParam, POLL_DURATIONS } from "@/lib/source";
+import { asUser, drain, getPost, lines, makeUser, ref, setup, stubGitHub, type T } from "./helpers";
 
 const HOUR = POLL_DURATIONS[0].ms;
 
@@ -102,5 +102,129 @@ describe("polls", () => {
     await asUser(t, ana).mutation(api.posts.remove, { postId });
     await drain(t);
     expect(await t.run((ctx) => ctx.db.query("pollVotes").collect())).toEqual([]);
+  });
+});
+
+describe("code in poll options", () => {
+  type Ref = ReturnType<typeof ref> & { proposed?: string };
+  const publishPoll = (t: T, as: Id<"users">, sources: Ref[], optionRefs: (Ref | null)[]) =>
+    asUser(t, as).action(api.posts.publish, {
+      body: "Which is clearer?",
+      sources,
+      replyToId: null,
+      quoteOfId: null,
+      poll: { options: ["This one", "That one"], duration: HOUR, sources: optionRefs },
+    });
+
+  it("fetches each option's lines with the post and shows them under the option", async () => {
+    const t = setup();
+    const ana = await makeUser(t);
+    const ben = await makeUser(t);
+    const calls = stubGitHub({ "acme/lib/a.ts": lines(10), "acme/lib/b.ts": lines(10, "other") });
+    const postId = await publishPoll(t, ana, [], [ref("a.ts", 2, 3), ref("b.ts", 5, 5)]);
+    // One fetch per file, and the repository's metadata once.
+    expect(calls.filter((c) => c.includes("raw.githubusercontent.com"))).toHaveLength(2);
+
+    const stored = await getPost(t, postId);
+    expect(stored?.sources).toEqual([]);
+    expect(stored?.repoKey).toBe("github:acme/lib");
+    expect(stored?.poll?.options.map((o) => o.source?.code)).toEqual(["line 2\nline 3", "other 5"]);
+
+    // The view carries each option's code, and voting keeps it.
+    await asUser(t, ben).mutation(api.polls.vote, { postId, option: 0 });
+    const poll = await pollAs(t, postId, ben);
+    expect(poll.options.map((o) => [o.votes, o.source?.path ?? null])).toEqual([
+      [1, "a.ts"],
+      [0, "b.ts"],
+    ]);
+    // The reader lists the post on the quoted files.
+    const refs = await t.run((ctx) => ctx.db.query("codeRefs").collect());
+    expect(refs.map((r) => r.path).sort()).toEqual(["a.ts", "b.ts"]);
+  });
+
+  it("leaves options without code alone", async () => {
+    const t = setup();
+    const ana = await makeUser(t);
+    stubGitHub({ "acme/lib/a.ts": lines(10) });
+    const postId = await publishPoll(t, ana, [ref("a.ts", 1, 1)], [null, ref("a.ts", 4, 4)]);
+    await drain(t);
+    const poll = await pollAs(t, postId, null);
+    expect(poll.options.map((o) => o.source?.code ?? null)).toEqual([null, "line 4"]);
+    expect((await getPost(t, postId))?.sources?.[0]?.code).toBe("line 1");
+  });
+
+  it("shares the post's limits on pieces and lines", async () => {
+    const t = setup();
+    const ana = await makeUser(t);
+    const calls = stubGitHub({ "acme/lib/a.ts": lines(300) });
+    const four = [1, 2, 3, 4].map((n) => ref("a.ts", n, n));
+    await expect(publishPoll(t, ana, four, [ref("a.ts", 9, 9), null])).rejects.toThrow(/at most 4 pieces/);
+    await expect(publishPoll(t, ana, [ref("a.ts", 1, 120)], [ref("a.ts", 1, 81), null])).rejects.toThrow(
+      /at most 200 lines/,
+    );
+    await expect(publishPoll(t, ana, [], [ref("a.ts", 1, 1), ref("a.ts", 2, 2), ref("a.ts", 3, 3)])).rejects.toThrow(
+      /belongs to an option/,
+    );
+    await expect(publishPoll(t, ana, [], [{ ...ref("a.ts", 1, 1), proposed: "x" }, null])).rejects.toThrow(
+      /can't be a suggestion/,
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses a private repository, publishing nothing", async () => {
+    const t = setup();
+    const ana = await makeUser(t);
+    stubGitHub({ "acme/lib/a.ts": lines(5), "acme/secret/s.ts": lines(5) }, ["acme/secret"]);
+    await expect(publishPoll(t, ana, [ref("a.ts", 1, 1)], [ref("s.ts", 1, 2, "acme", "secret"), null])).rejects.toThrow(
+      "Only public repositories can be quoted.",
+    );
+    expect(await t.run((ctx) => ctx.db.query("posts").collect())).toEqual([]);
+  });
+
+  it("never takes option code through a path that doesn't fetch it", async () => {
+    const t = setup();
+    const ana = await makeUser(t);
+    await expect(
+      asUser(t, ana).mutation(api.posts.createText, {
+        body: "Which?",
+        poll: { options: ["A", "B"], duration: HOUR, sources: [ref("a.ts", 1, 1), null] },
+      }),
+    ).rejects.toThrow(/published with its code/);
+  });
+
+  it("schedules a poll with code and fetches it when it runs", async () => {
+    const t = setup();
+    const ana = await makeUser(t);
+    stubGitHub({ "acme/lib/a.ts": lines(10) });
+    const schedule = (optionRefs: (ReturnType<typeof ref> | null)[], sources: ReturnType<typeof ref>[] = []) =>
+      asUser(t, ana).mutation(api.scheduledPosts.create, {
+        parts: [{ body: "Later", sources }],
+        quoteOfId: null,
+        question: false,
+        poll: { options: ["A", "B"], duration: HOUR, sources: optionRefs },
+        runAt: Date.now() + 2 * HOUR,
+      });
+    await expect(
+      schedule(
+        [ref("a.ts", 1, 1), null],
+        [1, 2, 3, 4].map((n) => ref("a.ts", n, n)),
+      ),
+    ).rejects.toThrow(/at most 4 pieces/);
+    await expect(schedule([{ ...ref("a.ts", 1, 1), commitSha: "abc" }, null])).rejects.toThrow(/full commit SHA/);
+    await schedule([null, ref("a.ts", 3, 4)]);
+    vi.advanceTimersByTime(2 * HOUR + 1000);
+    await drain(t);
+    const [post] = await t.run((ctx) => ctx.db.query("posts").collect());
+    expect(post?.poll?.options.map((o) => o.source?.code ?? null)).toEqual([null, "line 3\nline 4"]);
+  });
+});
+
+describe("Write's address for poll options' code", () => {
+  it("keeps each option's code under its own parameter", () => {
+    const a = { owner: "acme", repo: "lib", sha: "a".repeat(40), ref: "main", path: "src/a.ts", start: 2, end: 3 };
+    const search = new URLSearchParams(composeSearch({ parts: [[a]], options: [null, { ...a, start: 9, end: 9 }] }));
+    expect(search.getAll("s")).toHaveLength(1);
+    expect(search.has(optionParam(0))).toBe(false);
+    expect(parseSourceParam(search.get(optionParam(1))!)).toMatchObject({ path: "src/a.ts", start: 9, end: 9 });
   });
 });

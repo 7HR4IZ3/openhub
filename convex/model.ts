@@ -138,7 +138,10 @@ export const vPostView = v.object({
   /** A poll's options; each count is null until the viewer has voted, the poll has closed, or for its author. */
   poll: v.union(
     v.object({
-      options: v.array(v.object({ text: v.string(), votes: v.union(v.number(), v.null()) })),
+      /** Each option's text, its count, and the code it quotes, if any. */
+      options: v.array(
+        v.object({ text: v.string(), votes: v.union(v.number(), v.null()), source: v.union(vPostSource, v.null()) }),
+      ),
       total: v.number(),
       closesAt: v.number(),
       closed: v.boolean(),
@@ -179,12 +182,40 @@ export function cleanText(text: string, max: number, label: string): string {
   return trimmed;
 }
 
-/** A new poll as Write sends it: option texts and a duration from `POLL_DURATIONS`. */
-export const vPollInput = v.object({ options: v.array(v.string()), duration: v.number() });
+/**
+ * A new poll as Write sends it: option texts, a duration from
+ * `POLL_DURATIONS`, and optionally each option's code coordinates (or null),
+ * in option order. The code is fetched by the server when publishing.
+ */
+export const vPollInput = v.object({
+  options: v.array(v.string()),
+  duration: v.number(),
+  sources: v.optional(v.array(v.union(vSourceRef, v.null()))),
+});
 export type PollInput = Infer<typeof vPollInput>;
 
-/** Validates a new poll and returns its stored shape. Throws a readable error. */
-export function cleanPoll(input: PollInput, now: number): NonNullable<Doc<"posts">["poll"]> {
+/** The code a new poll's options quote, in option order. */
+export function pollRefs(poll: PollInput | null | undefined): SourceRef[] {
+  return (poll?.sources ?? []).filter((r): r is SourceRef => r !== null);
+}
+
+/** The excerpts a published poll's options show. */
+export function pollSources(post: Doc<"posts">): PostSource[] {
+  return (post.poll?.options ?? []).flatMap((o) => (o.source ? [o.source] : []));
+}
+
+/**
+ * Validates a new poll and returns its stored shape. Throws a readable error.
+ * `fetched` holds each option's excerpt (or null), fetched from `input.sources`
+ * by the publishing action; pass `"unchecked"` to validate without code, as
+ * scheduling does, and null where no code may be attached.
+ */
+export function cleanPoll(
+  input: PollInput,
+  now: number,
+  fetchedOrMode: (PostSource | null)[] | null | "unchecked" = null,
+): NonNullable<Doc<"posts">["poll"]> {
+  const fetched = fetchedOrMode === "unchecked" ? [] : fetchedOrMode;
   const options = input.options.map((o) => o.trim().replace(/\s+/g, " "));
   if (options.length < MIN_POLL_OPTIONS || options.length > MAX_POLL_OPTIONS) {
     throw new ConvexError(`A poll has ${MIN_POLL_OPTIONS} to ${MAX_POLL_OPTIONS} options.`);
@@ -199,5 +230,18 @@ export function cleanPoll(input: PollInput, now: number): NonNullable<Doc<"posts
     throw new ConvexError("Each poll option must be different.");
   }
   if (!POLL_DURATIONS.some((d) => d.ms === input.duration)) throw new ConvexError("Choose how long the poll runs.");
-  return { options: options.map((text) => ({ text, votes: 0 })), total: 0, closesAt: now + input.duration };
+  const refs = input.sources ?? [];
+  if (refs.length > options.length) throw new ConvexError("Each piece of code in a poll belongs to an option.");
+  if (refs.some((r) => r?.proposed !== undefined)) throw new ConvexError("A poll option's code can't be a suggestion.");
+  if (fetched === null && refs.some((r) => r !== null)) {
+    throw new ConvexError("A poll with code has to be published with its code.");
+  }
+  return {
+    options: options.map((text, i) => {
+      const source = fetched?.[i] ?? null;
+      return source ? { text, votes: 0, source } : { text, votes: 0 };
+    }),
+    total: 0,
+    closesAt: now + input.duration,
+  };
 }

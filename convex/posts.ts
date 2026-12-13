@@ -16,6 +16,7 @@ import {
   cleanText,
   emptyReactionCounts,
   MAX_POST_CHARS,
+  pollRefs,
   postSources,
   vPostView,
   vDiffRef,
@@ -233,6 +234,8 @@ type NewPost = {
   quoteOfId: Id<"posts"> | null;
   /** A top-level post can carry a poll. */
   poll?: PollInput | null;
+  /** Each poll option's excerpt or null, fetched from `poll.sources` by the publishing action. */
+  pollSources?: (PostSource | null)[] | null;
   /** A diff post's change, fetched by the server. */
   diff?: PostDiff | null;
   /** Images, checked against the author's uploads. */
@@ -297,7 +300,8 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
   }
   if (input.question && input.replyToId) throw new ConvexError("A reply can't be a question.");
   if (input.poll && (input.replyToId || input.question)) throw new ConvexError("Only a post can have a poll.");
-  const poll = input.poll ? cleanPoll(input.poll, Date.now()) : null;
+  const poll = input.poll ? cleanPoll(input.poll, Date.now(), input.pollSources ?? null) : null;
+  const optionSources = poll ? poll.options.flatMap((o) => (o.source ? [o.source] : [])) : [];
   if (input.diff && input.sources.length > 0) throw new ConvexError("A post can have code or a change, not both.");
   if (input.images?.length && poll) throw new ConvexError("A post can have a poll or images, not both.");
   const images = input.images?.length ? await checkImages(ctx, author, input.images) : null;
@@ -309,7 +313,8 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     }
   }
   await enforceLimit(ctx, author, "post");
-  const first = input.sources[0];
+  // A poll whose options quote code is filed under the first option's repository.
+  const first = input.sources[0] ?? optionSources[0];
   const links = countLinks(body);
   const held = isNewAccount(author) && links > MAX_LINKS_NEW_ACCOUNT;
   const postId = await ctx.db.insert("posts", {
@@ -330,7 +335,10 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     removedAt: null,
     removedReason: null,
     heldAt: held ? Date.now() : null,
-    searchText: postSearchText(body, input.diff ? [...input.sources, input.diff] : input.sources),
+    searchText: postSearchText(
+      body,
+      input.diff ? [...input.sources, input.diff] : [...input.sources, ...optionSources],
+    ),
     ...(threadIndex === null ? {} : { threadIndex }),
     ...(input.anchor ? { anchor: input.anchor } : {}),
     ...(input.question ? { kind: "question" as const } : {}),
@@ -414,16 +422,39 @@ export const insertSourcePost = internalMutation({
     quoteOfId: v.union(v.id("posts"), v.null()),
     question: vQuestionArg,
     poll: vPollArg,
+    /** Each poll option's excerpt or null, fetched by `publishAs`. */
+    pollSources: v.optional(v.union(v.array(v.union(vPostSource, v.null())), v.null())),
     diff: v.optional(v.union(vPostDiff, v.null())),
     images: vImagesArg,
   },
   returns: v.id("posts"),
   handler: async (
     ctx,
-    { authorId, body, sources, replyToId, quoteOfId, question = false, poll = null, diff = null, images = [] },
+    {
+      authorId,
+      body,
+      sources,
+      replyToId,
+      quoteOfId,
+      question = false,
+      poll = null,
+      pollSources = null,
+      diff = null,
+      images = [],
+    },
   ) => {
     const author = await requireWriterById(ctx, authorId);
-    return await insertPost(ctx, author, { body, sources, replyToId, quoteOfId, question, poll, diff, images });
+    return await insertPost(ctx, author, {
+      body,
+      sources,
+      replyToId,
+      quoteOfId,
+      question,
+      poll,
+      pollSources,
+      diff,
+      images,
+    });
   },
 });
 
@@ -467,7 +498,8 @@ export const publish = action({
   handler: async (ctx, args): Promise<Id<"posts">> => {
     const userId = await ctx.runQuery(internal.users.currentUserId, {});
     if (userId === null) throw new ConvexError("Sign in to post.");
-    if (!args.diff) checkPostRefs(args.sources);
+    // A poll's options can carry the code instead of the post.
+    if (!args.diff) checkPostRefs([...args.sources, ...pollRefs(args.poll)]);
     return await publishAs(ctx, userId, args);
   },
 });
@@ -492,10 +524,17 @@ export async function publishAs(
   },
 ): Promise<Id<"posts">> {
   cleanText(args.body, MAX_POST_CHARS, "Post");
-  if (args.diff && args.sources.length > 0) throw new ConvexError("A post can have code or a change, not both.");
-  if (args.sources.length > 0) checkPostRefs(args.sources);
-  const sources = args.sources.length > 0 ? await fetchSources(ctx, userId, args.sources) : [];
-  checkPostCode(sources);
+  if (args.poll) cleanPoll(args.poll, Date.now(), "unchecked");
+  // A poll's options quote code alongside the post's own, within the same limits.
+  const optionRefs = pollRefs(args.poll);
+  const refs = [...args.sources, ...optionRefs];
+  if (args.diff && refs.length > 0) throw new ConvexError("A post can have code or a change, not both.");
+  if (refs.length > 0) checkPostRefs(refs);
+  const fetched = refs.length > 0 ? await fetchSources(ctx, userId, refs) : [];
+  checkPostCode(fetched);
+  const sources = fetched.slice(0, args.sources.length);
+  let next = args.sources.length;
+  const pollSources = args.poll?.sources ? args.poll.sources.map((r) => (r ? fetched[next++]! : null)) : null;
   const diff = args.diff ? await fetchDiff(ctx, userId, args.diff) : null;
   return await ctx.runMutation(internal.posts.insertSourcePost, {
     authorId: userId,
@@ -504,6 +543,7 @@ export async function publishAs(
     quoteOfId: args.quoteOfId,
     question: args.question ?? false,
     poll: args.poll ?? null,
+    pollSources,
     diff,
     sources,
     images: args.images ?? [],

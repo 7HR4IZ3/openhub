@@ -242,7 +242,7 @@ function pollView(post: Doc<"posts">, viewerId: Id<"users"> | null, viewerVote: 
   const closed = !!poll.closed || Date.now() >= poll.closesAt;
   const results = closed || viewerVote !== null || viewerId === post.authorId;
   return {
-    options: poll.options.map((o) => ({ text: o.text, votes: results ? o.votes : null })),
+    options: poll.options.map((o) => ({ text: o.text, votes: results ? o.votes : null, source: o.source ?? null })),
     total: poll.total,
     closesAt: poll.closesAt,
     closed,

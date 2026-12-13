@@ -38,13 +38,14 @@ setting, a manual step or a hand check adds a line here.
 
 ### Migrations and backfills so far
 
-| Change | What to run | Status |
-| --- | --- | --- |
-| v3 posts, replies, reactions, roles | `migrations:runAll --prod` | run once after the v3 deploy |
-| Phase 2 (threads, line comments, questions, folders, snippets, collections) | nothing: new tables and optional fields only | — |
-| Phase 3 (search, reader markers) | `migrations:runAll --prod` fills `searchText` on older posts and people, and `codeRefs` for older posts | run once after the Phase 3 deploy |
-| Phase 3 (topics) | `npx convex run tags:backfill --prod` tags older posts with their repositories' GitHub topics and language | run once, after the migrations |
-| Phase 4 (edits, hashtags, polls, drafts, scheduling, diffs, images) | nothing: optional fields and new `pollVotes`, `drafts`, `scheduledPosts` and `uploads` tables. Older text posts' hashtags aren't backfilled. The daily "delete unused image uploads" cron starts with the deploy. | — |
+| Change                                                                      | What to run                                                                                                                                                                                                       | Status                            |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| v3 posts, replies, reactions, roles                                         | `migrations:runAll --prod`                                                                                                                                                                                        | run once after the v3 deploy      |
+| Phase 2 (threads, line comments, questions, folders, snippets, collections) | nothing: new tables and optional fields only                                                                                                                                                                      | —                                 |
+| Phase 3 (search, reader markers)                                            | `migrations:runAll --prod` fills `searchText` on older posts and people, and `codeRefs` for older posts                                                                                                           | run once after the Phase 3 deploy |
+| Phase 3 (topics)                                                            | `npx convex run tags:backfill --prod` tags older posts with their repositories' GitHub topics and language                                                                                                        | run once, after the migrations    |
+| Phase 4 (edits, hashtags, polls, drafts, scheduling, diffs, images)         | nothing: optional fields and new `pollVotes`, `drafts`, `scheduledPosts` and `uploads` tables. Older text posts' hashtags aren't backfilled. The daily "delete unused image uploads" cron starts with the deploy. | —                                 |
+| Phase 4b (videos, poll options' code)                                       | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`)                                                                                                     | —                                 |
 
 ### Scheduled jobs (Convex dashboard → Crons)
 
@@ -240,6 +241,14 @@ after a deploy that touches it.
       text and both excerpts. With no code yet, the picker asks for
       `owner/repo` first, and "Add to post" still shows in the reader. A
       private repository answers "Not found on GitHub".
+
+- [ ] In Write, add a poll; on option 2 tap the add-code icon and paste a
+      GitHub link to lines: Write comes back with the text and options,
+      and the excerpt under option 2. Publish: the post shows each option's
+      code under it, voting still works by tapping the option, and the
+      reader lists the post on that file. A fifth excerpt (post and options
+      together), a private repository, or a commit link on an option is
+      refused with a message.
 
 ## Known gaps
 

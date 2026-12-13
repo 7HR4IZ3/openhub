@@ -462,9 +462,16 @@ export function partParam(index: number): string {
   return index === 0 ? "s" : `s${index}`;
 }
 
-/** The composer's query string: each part's sources in order, and what it replies to or quotes. */
+/** The query parameter holding a poll option's code: `o0`…`o3`. */
+export function optionParam(index: number): string {
+  return `o${index}`;
+}
+
+/** The composer's query string: each part's sources in order, poll options' code, and what it replies to or quotes. */
 export function composeSearch(target: {
   parts: SourceParam[][];
+  /** Each poll option's code, or null, in option order. */
+  options?: (SourceParam | null)[];
   replyTo?: string | null;
   quote?: string | null;
   /** A diff post's change (`formatChangeParam`) and file. */
@@ -474,6 +481,9 @@ export function composeSearch(target: {
   const q = new URLSearchParams();
   target.parts.forEach((sources, i) => {
     for (const s of sources) q.append(partParam(i), formatSourceParam(s));
+  });
+  target.options?.forEach((s, i) => {
+    if (s) q.set(optionParam(i), formatSourceParam(s));
   });
   if (target.change && target.file) {
     q.set("change", target.change);

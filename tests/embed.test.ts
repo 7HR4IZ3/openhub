@@ -113,8 +113,8 @@ describe("embed page", () => {
       post({
         poll: {
           options: [
-            { text: "A", votes: null },
-            { text: "B", votes: null },
+            { text: "A", votes: null, source: null },
+            { text: "B", votes: null, source: null },
           ],
           total: 3,
           closesAt: 0,
@@ -126,6 +126,44 @@ describe("embed page", () => {
     );
     expect(open).not.toContain("%</span>");
     expect(open).toContain("Vote on OpenHub");
+  });
+
+  it("links each poll option's code by file and lines, escaped", () => {
+    const html = embedPostHtml(
+      post({
+        poll: {
+          options: [
+            {
+              text: "This",
+              votes: null,
+              source: {
+                kind: "lines",
+                provider: "github",
+                owner: "a",
+                repo: "b",
+                commitSha: "f".repeat(40),
+                ref: "main",
+                path: "src/<y>.ts",
+                startLine: 7,
+                endLine: 9,
+                language: "typescript",
+                code: "x",
+                license: null,
+              },
+            },
+            { text: "That", votes: null, source: null },
+          ],
+          total: 0,
+          closesAt: 0,
+          closed: false,
+          viewerVote: null,
+        },
+      }),
+      { origin: O, codeHtml: null, theme: null },
+    );
+    expect(html.match(/class="ocode"/g)).toHaveLength(1);
+    expect(html).toContain("a/b · src/&lt;y&gt;.ts · lines 7–9");
+    expect(html).toContain(`href="${O}/repos/a/b/blob/${"f".repeat(40)}/src/`);
   });
 
   it("can be forced into a theme, and has an unavailable form", () => {
