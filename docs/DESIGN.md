@@ -209,9 +209,15 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   lines on `removed` with their original numbers and a red −, added lines
   on `added` with a green +. In Write, each excerpt has a labelled
   "Edit" pill (outline pencil and the word, since a bare pencil didn't say
-  what it does) beside its × in the card header; it opens a Geist Mono field
-  with the lines, captioned "Your version of lines 12–18. The card shows the
-  difference.", and the card above shows the diff as you type. While
+  what it does) beside its × in the card header; it opens a code editor under
+  the card (`components/posts/code-editor.tsx`): a bordered panel whose
+  header reads "Your version of index.ts · L12–18" with a reset arrow, over
+  a line-number column (numbered from the excerpt's first line, the caret's
+  number in ink) and the lines in Geist Mono with syntax colour, the
+  caret's line faintly tinted. Tab and Shift+Tab indent and outdent (in the
+  file's own unit), Enter keeps indentation, Escape lets Tab leave. It is
+  16px on phones (smaller makes iOS zoom) and 13px from 640px. The card
+  above shows the diff as you type. While
   editing, the pill turns accent and reads "Discard" (an outline reset
   arrow), and on phones the card's "Suggested" pill is hidden so the file
   name keeps its room. The reader's selection toolbar has the

@@ -352,7 +352,14 @@ part's code, a poll option's code and the change panel's Edit tab: the
 chosen range becomes a `SourceParam` pinned to that commit
 (`sourceParamFrom`) and goes into Write's address, so the page fetches the
 preview again on the server; Edit sends a GitHub link at the commit with
-`edit=1`. `PollFields` takes the field as a render prop, so the post card's
+`edit=1`. Write's suggestion editor (`components/posts/code-editor.tsx`) is a
+transparent textarea over coloured lines, so typing, undo and phone
+keyboards are the browser's own; no editor library or Shiki ships to the
+browser. Colour comes from `/api/highlight` 300ms after typing stops and is
+kept per line text, so only lines it hasn't seen show plain meanwhile.
+Indent, outdent and Enter are pure edits in `lib/code-edit.ts`, applied
+through `execCommand("insertText")` so Undo takes them back.
+`PollFields` takes the field as a render prop, so the post card's
 bundle (which shows polls) doesn't carry it.
 
 Suggestions in Write's Compare form and the file picker

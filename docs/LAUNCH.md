@@ -202,7 +202,10 @@ after a deploy that touches it.
       `owner/repo/`, choose a file, tap two lines and Add; Write comes back
       with the excerpt and the text kept. The same field adds a poll
       option's code and, under the change icon's Edit tab, opens the
-      editor. An excerpt's "Edit" pill opens the editor; "Discard" drops it.
+      editor. An excerpt's "Edit" pill opens the code editor: numbered, coloured
+      lines; Tab and Shift+Tab indent, Enter keeps indentation, Undo works,
+      and the card above shows the diff. On an iPhone, focusing it doesn't
+      zoom the page. "Discard" drops it.
 - [ ] In Write, the Edit pill and × on an excerpt, and the × on a change, sit
       inside the card header and never cover its GitHub link (check at
       390px).

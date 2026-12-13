@@ -44,6 +44,7 @@ import { ChangeField } from "./change-field";
 import { canAddMedia, IMAGE_ACCEPT, ImageFields, imagesReady, useImageUploads, type DraftImage } from "./image-fields";
 import { PostImages } from "./post-images";
 import { FilePicker, type PickerRepo } from "./file-picker";
+import { CodeEditor } from "./code-editor";
 import { CodeField } from "./code-field";
 import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
@@ -872,9 +873,12 @@ function Part({
                     }
                   />
                   {proposals[j] !== undefined && (
-                    <ProposalField
+                    <CodeEditor
                       value={proposals[j]!}
-                      lines={`${preview.startLine}–${preview.endLine}`}
+                      original={preview.code}
+                      language={preview.language}
+                      startLine={preview.startLine}
+                      path={preview.path}
                       onChange={(text) => onPropose(j, text)}
                     />
                   )}
@@ -1098,32 +1102,4 @@ function rekey(
     if (next) out[`${next[0]}:${next[1]}`] = text;
   }
   return out;
-}
-
-/** The code a suggestion proposes, edited under the excerpt's diff. */
-function ProposalField({ value, lines, onChange }: { value: string; lines: string; onChange: (text: string) => void }) {
-  const id = useId();
-  return (
-    <div className="mt-2">
-      <label htmlFor={id} className="mb-1 block text-[12px] text-ink-3">
-        Your version of lines {lines}. The card shows the difference.
-      </label>
-      <textarea
-        id={id}
-        value={value}
-        ref={(el) => {
-          if (el) autoGrow(el);
-        }}
-        onChange={(e) => {
-          onChange(e.target.value);
-          autoGrow(e.target);
-        }}
-        spellCheck={false}
-        autoCapitalize="off"
-        autoCorrect="off"
-        rows={3}
-        className="block w-full resize-none overflow-x-auto rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[13px] leading-[1.6] whitespace-pre focus:border-accent focus:outline-none"
-      />
-    </div>
-  );
 }

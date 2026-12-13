@@ -208,7 +208,9 @@
 }
 .code-lines .line[data-selected]::before {
   color: var(--ink);
-  box-shadow: inset 3px 0 0 var(--mark-edge), 1px 0 0 var(--line);
+  box-shadow:
+    inset 3px 0 0 var(--mark-edge),
+    1px 0 0 var(--line);
 }
 
 /* Wrapped mode: the number hangs in the gutter of each logical line. */
@@ -243,6 +245,53 @@
   .code-wrap .line {
     padding-left: calc(var(--gutter, 3ch) + 26px);
   }
+}
+
+/* Write's code editor (components/posts/code-editor.tsx): a transparent
+   textarea over coloured lines. Both must share every metric, so they take
+   them from here. 16px on phones, where smaller text makes iOS zoom in. */
+.code-editor {
+  --editor-lh: 24px;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  line-height: var(--editor-lh);
+  tab-size: 4;
+}
+@media (min-width: 640px) {
+  .code-editor {
+    --editor-lh: 20px;
+    font-size: 13px;
+  }
+}
+.code-editor .shiki,
+.code-editor textarea {
+  margin: 0;
+  border: 0;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: 0;
+  tab-size: inherit;
+  white-space: pre;
+}
+.code-editor code {
+  display: block;
+  white-space: normal;
+}
+.code-editor .line {
+  display: block;
+  min-height: var(--editor-lh);
+  white-space: pre;
+}
+.code-editor .line[data-caret] {
+  background: color-mix(in oklab, var(--accent) 6%, transparent);
+}
+.code-editor textarea {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--ink);
+}
+.code-editor textarea::selection {
+  background: color-mix(in oklab, var(--accent) 28%, transparent);
 }
 
 /* ----------------------------------------------------------------- prose */
@@ -423,5 +472,7 @@
 /* Lines with line comments: the number turns accent with a thin rule. */
 .code-lines .line[data-commented]:not([data-selected])::before {
   color: var(--accent);
-  box-shadow: inset 2px 0 0 var(--accent), 1px 0 0 var(--line);
+  box-shadow:
+    inset 2px 0 0 var(--accent),
+    1px 0 0 var(--line);
 }
