@@ -339,7 +339,9 @@ after a deploy that touches it.
       such buttons.
 - [ ] Account menu → Edit profile (`/settings/profile`): change the bio and
       website and save; the profile shows them. Turn off Top languages:
-      the chips go. Unpin the pinned post from here. On a phone, your
+      the chips go. The page has no pinned-post section: pin and unpin
+      from a post's "…" menu, and the pinned post leads your Posts tab
+      under a "Pinned" tag. On a phone, your
       profile's buttons fit on one row, and Privacy (and Moderation for
       moderators) open from the Settings section.
 

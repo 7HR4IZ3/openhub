@@ -5,13 +5,12 @@ import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/convex/_generated/api";
-import type { PostView } from "@/convex/model";
 import { errorMessage, Remaining } from "@/components/posts/composer";
 import { useViewer } from "@/components/shell/account";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { CheckIcon, CodeIcon, HeartIcon, LinkIcon, PinIcon } from "@/components/ui/action-icons";
+import { CheckIcon, CodeIcon, HeartIcon, LinkIcon } from "@/components/ui/action-icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { MAX_BIO, MAX_WEBSITE } from "@/lib/source";
@@ -34,7 +33,6 @@ export function ProfileSettings() {
         back={back}
         role={viewer.role}
         user={profile.user}
-        pinned={profile.pinned}
         saved={{
           bio: profile.bio ?? "",
           website: profile.website?.replace(/^https:\/\//, "") ?? "",
@@ -62,13 +60,11 @@ function ProfileForm({
   back,
   role,
   user,
-  pinned,
   saved,
 }: {
   back: string;
   role: "user" | "moderator" | "admin";
   user: { login: string; name: string | null; avatarUrl: string | null };
-  pinned: PostView | null;
   saved: Draft;
 }) {
   const update = useMutation(api.users.updateProfile);
@@ -227,16 +223,6 @@ function ProfileForm({
           </ul>
         </Section>
 
-        <Section title="Pinned post">
-          {pinned ? (
-            <PinnedRow post={pinned} />
-          ) : (
-            <p className="text-[14px] text-ink-3">
-              Pin one of your posts from its “…” menu, and it leads your profile.
-            </p>
-          )}
-        </Section>
-
         <Section title="Settings">
           <ul className="-my-1 divide-y divide-line">
             <LinkRow
@@ -308,46 +294,5 @@ function SwitchRow({
       </label>
       <Switch id={id} checked={checked} onChange={onChange} />
     </li>
-  );
-}
-
-function PinnedRow({ post }: { post: PostView }) {
-  const unpin = useMutation(api.users.pin);
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3">
-      <PinIcon className="mt-1 size-4 shrink-0 text-ink-3" />
-      <Link href={`/posts/${post._id}`} className="min-w-0 flex-1 hover:underline">
-        <p className="line-clamp-3 font-serif text-[16px] leading-snug">
-          {plainText(post.body || post.sources[0]?.path || "A post")}
-        </p>
-      </Link>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="shrink-0 rounded-full"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          void unpin({ postId: null }).finally(() => setBusy(false));
-        }}
-      >
-        Unpin
-      </Button>
-    </div>
-  );
-}
-
-/** Post text for a one-glance preview: inline code in mono, without its backticks. */
-function plainText(body: string): ReactNode[] {
-  return body.split(/`([^`\n]+)`/).map((part, i) =>
-    i % 2 ? (
-      <code key={i} className="rounded bg-sunken px-1 font-mono text-[0.85em]">
-        {part}
-      </code>
-    ) : (
-      part
-    ),
   );
 }

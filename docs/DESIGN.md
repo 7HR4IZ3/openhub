@@ -473,8 +473,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   likes. Change") while private, and on others' only once they make it
   public; opened by URL while private it says "@x keeps their likes
   private." Hidden languages leave no gap.
-  The pinned post leads Posts with a "Pinned" context line and an outline
-  pin. Your own profile has an outline pencil button that opens Edit
+  The pinned post leads Posts with a "Pinned" tag above it: a small
+  accent pill on `accent-soft` with the pin, aligned with the author's
+  name. Your own profile has an outline pencil button that opens Edit
   profile; on phones its row also holds Bookmarks, Library and Sign out.
   "Pin to profile" / "Unpin from profile" is in your own post's "…" menu.
 - **Edit profile** (`components/settings/profile-settings.tsx`,
@@ -486,9 +487,7 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   GitHub ↗"; About (Bio with its counter, Website with a link glyph in the
   field); On your profile (rows of an outline glyph, a title, a line in
   ink-3 and a switch: Public likes with the heart, Top languages with
-  `<>`; the glyph turns accent when on); Pinned post (a bordered card with
-  the pin, up to three lines of the post in the serif and an outline
-  Unpin, or a line on how to pin); Settings (link rows with a chevron to
+  `<>`; the glyph turns accent when on); Settings (link rows with a chevron to
   Privacy and, for moderators, Moderation). ⌘/Ctrl+Enter saves.
 - **Switch** (`components/ui/switch.tsx`): 40×24, a sunken track with a
   strong-line border and an ink-3 knob when off, an accent track with a

@@ -306,10 +306,12 @@ by default with a switch to make them public):
   (`components/settings/profile-settings.tsx`), replacing the dialog: what
   comes from GitHub (with a link to change it there), bio and website,
   switches for Public likes and Top languages (`components/ui/switch.tsx`),
-  the pinned post with Unpin, and links to Privacy and (for moderators)
+  and links to Privacy and (for moderators)
   Moderation, which leave the phone profile's button row. One Save in the
   header sends `users.updateProfile`, which now also takes `likesPublic`
-  and `showLanguages` (left out, each stays as it is).
+  and `showLanguages` (left out, each stays as it is). At the owner's
+  request the pinned post isn't on this page: pinning stays in a post's
+  "…" menu, and the profile marks the pinned post with a "Pinned" tag.
 - Tests: `tests/profiles.test.ts`.
 
 The plan as written:

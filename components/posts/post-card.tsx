@@ -482,13 +482,23 @@ function Tombstone({ post, threaded }: { post: PostView; threaded: boolean }) {
 }
 
 function ContextLine({ context }: { context: FeedContext }) {
+  if (context.kind === "pinned") {
+    // A tag rather than a quiet line: the profile's pinned post leads its Posts tab.
+    return (
+      <p className="mb-1.5 flex items-center gap-3">
+        <span className="w-10 shrink-0" aria-hidden />
+        <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-medium text-accent">
+          <PinIcon active className="size-3.5" />
+          Pinned
+        </span>
+      </p>
+    );
+  }
   return (
     <p className="mb-1 flex items-center gap-3 text-[13px] font-medium text-ink-3">
       <span className="flex w-10 justify-end">
         {context.kind === "repo" ? (
           <RepoIcon className="size-4" />
-        ) : context.kind === "pinned" ? (
-          <PinIcon className="size-4" />
         ) : context.kind === "tag" ? (
           parseTag(context.tag)?.kind === "language" ? (
             <CodeIcon className="size-4" />
@@ -503,8 +513,6 @@ function ContextLine({ context }: { context: FeedContext }) {
         <Link href={readerTreeUrl(...splitRepo(context.repo))} className="truncate hover:underline">
           {context.repo}
         </Link>
-      ) : context.kind === "pinned" ? (
-        <span>Pinned</span>
       ) : context.kind === "tag" ? (
         <Link href={tagHref(context.tag)} className="truncate hover:underline">
           {parseTag(context.tag)?.name ?? context.tag}
