@@ -119,6 +119,13 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   icon turns into a check). On a post's own page, a line under the row
   shows the reaction kinds used and the total (opening the list of who
   reacted), and a pen icon with the quote count (opening the quotes).
+- **Editing** (`components/posts/edit-post.tsx`): your own post's "…" menu
+  has Edit post for 10 minutes. It swaps the text for a bordered textarea in
+  the post's serif, with the characters left, × and a solid ✓ below on the
+  right; Escape cancels and ⌘/Ctrl+Enter saves. An edited post shows a
+  small clock-with-back-arrow after its time (its title gives the edit
+  time). On the post's page it is a button that lists the earlier versions
+  under the text, newest first, in ink-2 behind a 2px rule.
 - **Repost** (`RepostButton` in `post-card.tsx`): the two-arrow icon with
   its count. Reposted, it turns accent with the heavier stroke, like a
   saved bookmark. Tapping it opens a two-item menu, the only text in the

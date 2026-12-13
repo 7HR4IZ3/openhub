@@ -85,7 +85,7 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 - [ ] **F12 Diff posts.** Quote a commit or a comparison between two refs as a diff.
 - [ ] **F13 Suggested-change posts.** "Here's how I'd write it", side by side with the original lines.
 - [ ] **F14 Drafts and scheduling.** Autosaved drafts and scheduled publishing.
-- [ ] **F15 Edit window.** Edit text for 10 minutes, marked as edited; quoted code never changes.
+- [x] **F15 Edit window.** Edit text for 10 minutes, marked as edited; quoted code never changes.
 - [ ] **F16 Polls.** With an optional snippet per option.
 - [ ] **F17 Mentions and hashtags.** `@login` notifies, `#topic` links, `owner/repo` auto-links.
 - [ ] **F18 Writing aids.** Markdown preview, and a quick picker to quote another file.

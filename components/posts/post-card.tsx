@@ -5,6 +5,7 @@ import {
   CircleBackslashIcon,
   DotsHorizontalIcon,
   ChevronRightIcon,
+  Pencil1Icon,
   ExclamationTriangleIcon,
   SpeakerOffIcon,
   TrashIcon,
@@ -42,6 +43,7 @@ import { cn, formatCount, timeAgo } from "@/lib/utils";
 import { ReportDialog } from "@/components/moderation/report-dialog";
 import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
+import { canEdit, EditedMark, EditHistory, PostEditor } from "./edit-post";
 import { ACTION_BUTTON, ACTION_COUNT, ACTION_ICON, REACTIONS, ReactionButtons } from "./reactions";
 import { QuotedPost } from "./quoted-post";
 import { AnchorExcerpt, CommentableSources } from "./line-comments";
@@ -79,6 +81,8 @@ export function PostCard({
   const name = author?.name ?? author?.login ?? "Deleted user";
   const detail = variant === "detail";
   const threaded = variant === "ancestor";
+  const [editing, setEditing] = useState(false);
+  const [history, setHistory] = useState(false);
 
   if (post.removed) return <Tombstone post={post} threaded={threaded} />;
 
@@ -93,7 +97,10 @@ export function PostCard({
         if (detail) return;
         // Navigate when the card itself is clicked, not a link, button or a text selection.
         const target = e.target as HTMLElement;
-        if (target.closest("a,button,dialog,[role=menu],figure,[data-quoted]") || window.getSelection()?.toString())
+        if (
+          target.closest("a,button,form,dialog,[role=menu],figure,[data-quoted]") ||
+          window.getSelection()?.toString()
+        )
           return;
         router.push(href);
       }}
@@ -130,6 +137,12 @@ export function PostCard({
             >
               <time dateTime={new Date(post.createdAt).toISOString()}>{timeAgo(post.createdAt)}</time>
             </Link>
+            {post.editedAt !== null &&
+              (detail ? (
+                <EditedMark editedAt={post.editedAt} open={history} onToggle={() => setHistory((h) => !h)} />
+              ) : (
+                <EditedMark editedAt={post.editedAt} />
+              ))}
             {post.question && (
               <span
                 className={cn("shrink-0", post.acceptedReplyId ? "text-accent" : "text-ink-3")}
@@ -143,7 +156,9 @@ export function PostCard({
                 <span className="sr-only">{post.acceptedReplyId ? "Answered question" : "Question"}</span>
               </span>
             )}
-            {isAuthenticated && <PostMenu post={post} detail={detail} answerFor={answerFor} />}
+            {isAuthenticated && (
+              <PostMenu post={post} detail={detail} answerFor={answerFor} onEdit={() => setEditing(true)} />
+            )}
           </header>
 
           {post.held && (
@@ -169,7 +184,12 @@ export function PostCard({
 
           <AnchorExcerpt post={post} />
 
-          <PostBody text={post.body} className={cn("mt-1", detail && "text-[20px]")} />
+          {editing ? (
+            <PostEditor post={post} onDone={() => setEditing(false)} />
+          ) : (
+            <PostBody text={post.body} className={cn("mt-1", detail && "text-[20px]")} />
+          )}
+          {detail && history && <EditHistory postId={post._id} />}
 
           {detail ? (
             <CommentableSources post={post} />
@@ -480,7 +500,17 @@ function ThreadLine() {
 }
 
 /** Your post: Delete. Someone else's: mute or block its author, or mute its repository. */
-function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean; answerFor: AnswerFor | null }) {
+function PostMenu({
+  post,
+  detail,
+  answerFor,
+  onEdit,
+}: {
+  post: PostView;
+  detail: boolean;
+  answerFor: AnswerFor | null;
+  onEdit: () => void;
+}) {
   const remove = useMutation(api.posts.remove);
   const accept = useMutation(api.posts.acceptAnswer);
   const muteUser = useMutation(api.privacy.muteUser);
@@ -489,6 +519,8 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
   const router = useRouter();
   const [reporting, setReporting] = useState(false);
   const [newFolder, setNewFolder] = useState(false);
+  // Read when the menu opens, so the Edit item shows only inside the edit window.
+  const [openedAt, setOpenedAt] = useState(0);
   const createFolder = useMutation(api.bookmarks.createFolder);
   const moveBookmark = useMutation(api.bookmarks.move);
   const pin = useMutation(api.users.pin);
@@ -504,7 +536,7 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
     return null;
   return (
     <>
-      <Menu.Root>
+      <Menu.Root onOpenChange={(open) => open && setOpenedAt(Date.now())}>
         <Menu.Trigger
           className="ml-auto rounded-full p-1.5 text-ink-3 hover:bg-sunken hover:text-ink"
           aria-label="Post options"
@@ -556,6 +588,11 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
               <Menu.Item onSelect={() => void pin({ postId: post.pinned ? null : post._id })} className={MENU_ITEM}>
                 <PinIcon active={post.pinned} className="size-[15px]" />{" "}
                 {post.pinned ? "Unpin from profile" : "Pin to profile"}
+              </Menu.Item>
+            )}
+            {canEdit(post, openedAt) && (
+              <Menu.Item onSelect={onEdit} className={MENU_ITEM}>
+                <Pencil1Icon /> Edit post
               </Menu.Item>
             )}
             {post.viewerIsAuthor ? (

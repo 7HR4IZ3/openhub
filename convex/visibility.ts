@@ -126,11 +126,7 @@ export class ViewerRules {
 }
 
 /** Whether `viewerId` may see `post` at all (as content or as a tombstone). */
-export async function canSee(
-  ctx: QueryCtx,
-  viewerId: Id<"users"> | null,
-  post: Doc<"posts">,
-): Promise<boolean> {
+export async function canSee(ctx: QueryCtx, viewerId: Id<"users"> | null, post: Doc<"posts">): Promise<boolean> {
   return await new ViewerRules(ctx, viewerId).canSee(post);
 }
 
@@ -219,6 +215,7 @@ async function buildView(
     held: !!post.heldAt,
     viewerIsAuthor: viewerId === post.authorId,
     pinned: !removed && author?.pinnedPostId === post._id,
+    editedAt: removed ? null : (post.editedAt ?? null),
     removed,
   };
 }

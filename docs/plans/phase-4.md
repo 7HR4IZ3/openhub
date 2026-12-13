@@ -56,6 +56,12 @@ scheduled posts (F14), suggested changes (F13), diff posts (F12), images
 **Done when:** tests cover someone else's post, a late edit, a removed post,
 the edit limit, search text, and mentions only for new names.
 
+**As built:** `tests/edits.test.ts`. The edited mark is a clock with a back
+arrow (`HistoryIcon`), not a pencil, because the quote count already uses a
+pen. The Edit item reads the time when the "…" menu opens, so it disappears
+once the window has passed; the server checks again. The × and ✓ buttons
+moved to `components/ui/edit-actions.tsx`, shared with snippet notes.
+
 ### 4.2 Hashtags and GitHub links (F17) — S
 
 - **Hashtags:**

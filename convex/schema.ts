@@ -211,6 +211,9 @@ export default defineSchema({
     anchorCounts: v.optional(v.array(vAnchorCount)),
     /** Original time of a reply migrated from a v2 comment. */
     createdAt: v.optional(v.number()),
+    /** Set when the author edited the text (within `EDIT_WINDOW_MS`); `edits` keeps the earlier texts, oldest first. */
+    editedAt: v.optional(v.number()),
+    edits: v.optional(v.array(v.object({ body: v.string(), at: v.number() }))),
 
     // v2, removed after migration
     source: v.optional(v.union(vSource, v.null())),

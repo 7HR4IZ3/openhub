@@ -268,6 +268,17 @@ export function LinkIcon(p: IconProps) {
   );
 }
 
+/** A clock with a back arrow: a post's earlier versions. */
+export function HistoryIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
+      <path d="M3.5 4v4.5H8" />
+      <path d="M12 8v4l2.5 2.5" />
+    </Svg>
+  );
+}
+
 export function PencilIcon(p: IconProps) {
   return (
     <Svg {...p}>

@@ -1,7 +1,7 @@
 "use client";
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { Cross2Icon, DotsHorizontalIcon, Pencil1Icon, TrashIcon } from "@radix-ui/react-icons";
+import { DotsHorizontalIcon, Pencil1Icon, TrashIcon } from "@radix-ui/react-icons";
 import { useAction, useMutation } from "convex/react";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -11,8 +11,8 @@ import { autoGrow, errorMessage, Remaining } from "@/components/posts/composer";
 import { PostBody } from "@/components/posts/post-body";
 import { SourceCard } from "@/components/posts/source-card";
 import { useAddToCollection } from "@/components/collections/add-to-collection";
-import { CheckIcon, ForkIcon, ShareIcon } from "@/components/ui/action-icons";
-import { Button } from "@/components/ui/button";
+import { ForkIcon, ShareIcon } from "@/components/ui/action-icons";
+import { EditActions } from "@/components/ui/edit-actions";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import { composeSearch, MAX_SNIPPET_NOTE } from "@/lib/source";
 import { cn, timeAgo } from "@/lib/utils";
@@ -280,27 +280,5 @@ function LinesEditor({ snippet, onDone }: { snippet: SnippetView; onDone: () => 
         </p>
       )}
     </form>
-  );
-}
-
-/** Cancel and save for an inline editor: an × and a solid check. */
-function EditActions({ onCancel, disabled }: { onCancel: () => void; disabled: boolean }) {
-  return (
-    <span className="flex items-center gap-1">
-      <Button
-        type="button"
-        size="icon"
-        variant="ghost"
-        className="size-8"
-        onClick={onCancel}
-        aria-label="Cancel"
-        title="Cancel"
-      >
-        <Cross2Icon />
-      </Button>
-      <Button type="submit" size="icon" className="size-8" disabled={disabled} aria-label="Save" title="Save">
-        <CheckIcon className="size-4" active />
-      </Button>
-    </span>
   );
 }

@@ -532,3 +532,8 @@ export function tagHref(tag: string): string {
   if (!parsed) return "/explore";
   return parsed.kind === "topic" ? `/t/${parsed.name}` : `/lang/${encodeURIComponent(parsed.name)}`;
 }
+
+/** How long after posting its author may edit a post's text. */
+export const EDIT_WINDOW_MS = 10 * 60 * 1000;
+/** How many times a post's text may be edited. */
+export const MAX_EDITS = 5;

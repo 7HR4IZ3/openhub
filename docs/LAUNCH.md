@@ -138,6 +138,13 @@ after a deploy that touches it.
 - [ ] Long lists (replies, notifications, people, collections) end in a
       chevron that loads more.
 
+### Phase 4: writing
+
+- [ ] Edit a post within 10 minutes from its "…" menu: the text changes in
+      place, a clock mark appears after the time, and on the post's page
+      the mark lists the earlier text. After 10 minutes the menu has no
+      Edit. Adding an @mention in an edit notifies only the new name.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

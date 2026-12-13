@@ -113,6 +113,8 @@ export const vPostView = v.object({
   viewerIsAuthor: v.boolean(),
   /** Pinned to its author's profile. */
   pinned: v.boolean(),
+  /** When the text was last edited, if it was. */
+  editedAt: v.union(v.number(), v.null()),
   /** Set when the post is a tombstone: its content is gone, its thread stays. */
   removed: v.union(v.literal("author"), v.literal("moderator"), v.null()),
 });

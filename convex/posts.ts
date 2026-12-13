@@ -10,11 +10,21 @@ import { notify } from "./notify";
 import { enforceLimit, isNewAccount } from "./limits";
 import { fetchSources } from "./quote";
 import { insertReport } from "./reports";
-import { cleanText, emptyReactionCounts, MAX_POST_CHARS, postSources, vPostView, vSourceRef, type SourceRef } from "./model";
+import {
+  cleanText,
+  emptyReactionCounts,
+  MAX_POST_CHARS,
+  postSources,
+  vPostView,
+  vSourceRef,
+  type SourceRef,
+} from "./model";
 import { vAnchor, vPostSource, type Anchor, type PostSource } from "./schema";
 import { canSee, toVisibleViews } from "./visibility";
 import {
   countLinks,
+  EDIT_WINDOW_MS,
+  MAX_EDITS,
   MAX_POST_CODE_CHARS,
   MAX_POST_LINES,
   MAX_POST_SOURCES,
@@ -563,7 +573,8 @@ export const acceptAnswer = mutation({
       .query("notifications")
       .withIndex("by_user_group", (q) => q.eq("userId", reply.authorId).eq("groupKey", groupKey))
       .first();
-    if (sent === null) await notify(ctx, { userId: reply.authorId, actorId: user._id, kind: "answer", postId: replyId });
+    if (sent === null)
+      await notify(ctx, { userId: reply.authorId, actorId: user._id, kind: "answer", postId: replyId });
     return null;
   },
 });
@@ -598,6 +609,51 @@ export const remove = mutation({
       });
     }
     return null;
+  },
+});
+
+/**
+ * Edits your own post's text, within 10 minutes of posting and at most five
+ * times. Code, quotes and replies never change. The earlier text is kept in
+ * `edits`; people mentioned for the first time are notified (by the trigger).
+ */
+export const edit = mutation({
+  args: { postId: v.id("posts"), body: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { postId, body: raw }) => {
+    const user = await requireWriter(ctx, "edit posts");
+    const post = await ctx.db.get(postId);
+    if (post === null || post.removedAt) throw new ConvexError("That post isn't available.");
+    if (post.authorId !== user._id) throw new ConvexError("You can only edit your own posts.");
+    const createdAt = post.createdAt ?? post._creationTime;
+    if (Date.now() - createdAt > EDIT_WINDOW_MS) throw new ConvexError("Posts can only be edited for 10 minutes.");
+    const edits = post.edits ?? [];
+    if (edits.length >= MAX_EDITS) throw new ConvexError(`A post can be edited ${MAX_EDITS} times.`);
+    const body = cleanText(raw, MAX_POST_CHARS, post.isReply ? "Reply" : "Post");
+    if (body === post.body) return null;
+    if (isNewAccount(user) && countLinks(body) > MAX_LINKS_NEW_ACCOUNT) {
+      throw new ConvexError(`New accounts can include at most ${MAX_LINKS_NEW_ACCOUNT} links.`);
+    }
+    const now = Date.now();
+    await ctx.db.patch(postId, {
+      body,
+      editedAt: now,
+      edits: [...edits, { body: post.body, at: post.editedAt ?? createdAt }],
+      searchText: postSearchText(body, postSources(post)),
+    });
+    return null;
+  },
+});
+
+/** A post's earlier texts, oldest first, for its page. */
+export const edits = query({
+  args: { postId: v.id("posts") },
+  returns: v.array(v.object({ body: v.string(), at: v.number() })),
+  handler: async (ctx, { postId }) => {
+    const post = await ctx.db.get(postId);
+    if (post === null || post.removedAt) return [];
+    if (!(await canSee(ctx, await getAuthUserId(ctx), post))) return [];
+    return post.edits ?? [];
   },
 });
 

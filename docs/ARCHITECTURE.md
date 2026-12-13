@@ -53,7 +53,11 @@ small, pinned code excerpts that posts quote.
   `body`, `sources` (pinned excerpts), `repoKey`, `quoteOfId`, and
   denormalised counts: `reactionCounts`, `reactionTotal`, `replyCount`,
   `repostCount`, `quoteCount`, `bookmarkCount`. `removedAt` and
-  `removedReason` mark a tombstone. Indexes: `by_top_level`,
+  `removedReason` mark a tombstone. `editedAt` and `edits` (the earlier
+  texts, at most 5) record edits: `posts.edit` lets the author change the
+  text, never the code, for 10 minutes, updates `searchText`, and the
+  posts trigger notifies only logins the old text didn't mention.
+  Indexes: `by_top_level`,
   `by_author_kind`, `by_repo_kind` (each with `isReply`, so lists skip
   replies), `by_reply_to`, `by_root`, `by_quote_of`, `by_root_thread`.
   - **Threads:** a reply continues its author's thread when they wrote the

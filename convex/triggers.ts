@@ -101,6 +101,12 @@ triggers.register("posts", async (ctx, change) => {
     if (!change.newDoc.heldAt) await publish(ctx, change.id, change.newDoc);
   } else if (change.operation === "update") {
     if (change.oldDoc.heldAt && !change.newDoc.heldAt) await publish(ctx, change.id, change.newDoc);
+    // An edit notifies only the people it mentions for the first time.
+    const edited = change.newDoc.editedAt !== change.oldDoc.editedAt && change.newDoc.body !== change.oldDoc.body;
+    if (edited && !change.newDoc.heldAt && !change.newDoc.removedAt && !ctx.quiet) {
+      const before = new Set(extractMentions(change.oldDoc.body));
+      await notifyMentions(ctx, change.newDoc.authorId, change.id, change.newDoc.body, [], before);
+    }
     // A deleted or removed answer is no longer accepted.
     if (!change.oldDoc.removedAt && change.newDoc.removedAt) await unaccept(ctx, change.newDoc, change.id);
   } else if (change.operation === "delete") {
@@ -136,8 +142,10 @@ async function notifyMentions(
   postId: Id<"posts">,
   body: string,
   alreadyNotified: Id<"users">[],
+  skipLogins: Set<string> = new Set(),
 ) {
   for (const login of extractMentions(body)) {
+    if (skipLogins.has(login)) continue;
     const target =
       (await ctx.db
         .query("users")
