@@ -165,3 +165,25 @@ export function languageFromPath(path: string): string {
 export function shortSha(sha: string): string {
   return sha.slice(0, 7);
 }
+
+/**
+ * Parses a comma- or whitespace-separated list of site origins (the Convex
+ * `SITE_URL`). Each entry is reduced to its origin, so trailing slashes,
+ * paths and a missing scheme ("example.com") are tolerated. Invalid entries
+ * are dropped.
+ */
+export function parseOrigins(value: string): string[] {
+  const out = new Set<string>();
+  for (const raw of value.split(/[\s,]+/)) {
+    const entry = raw.trim().replace(/^["']|["']$/g, "");
+    if (!entry) continue;
+    const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(entry) ? entry : `https://${entry}`;
+    try {
+      const url = new URL(withScheme);
+      if (url.protocol === "https:" || url.protocol === "http:") out.add(url.origin);
+    } catch {
+      // not a URL; skip it
+    }
+  }
+  return [...out];
+}

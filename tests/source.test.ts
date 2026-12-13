@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseOrigins,
   isSafeRepoPath,
   languageFromPath,
   parseGitHubBlobUrl,
@@ -80,5 +81,19 @@ describe("helpers", () => {
   });
   it("normalizes repo keys", () => {
     expect(repoKey("Tokio-RS", "Mini-Redis")).toBe("github:tokio-rs/mini-redis");
+  });
+});
+
+describe("parseOrigins", () => {
+  it("reduces entries to origins and tolerates common mistakes", () => {
+    expect(parseOrigins("https://openhub-mocha.vercel.app/")).toEqual(["https://openhub-mocha.vercel.app"]);
+    expect(parseOrigins(" openhub-mocha.vercel.app , http://localhost:3000/path ")).toEqual([
+      "https://openhub-mocha.vercel.app",
+      "http://localhost:3000",
+    ]);
+    expect(parseOrigins('"https://a.example"')).toEqual(["https://a.example"]);
+  });
+  it("drops invalid and non-web entries", () => {
+    expect(parseOrigins("javascript:alert(1), ftp://x.example, ,")).toEqual([]);
   });
 });
