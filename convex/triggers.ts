@@ -5,6 +5,7 @@ import type { MutationCtx } from "./_generated/server";
 import { extractMentions } from "../lib/source";
 import { emptyReactionCounts } from "./model";
 import { notify } from "./notify";
+import { addFeedItem } from "./feedWrite";
 import { fanoutPool } from "./pools";
 
 /**
@@ -42,6 +43,15 @@ triggers.register("posts", async (ctx, change) => {
       await notifyMentions(ctx, post.authorId, change.id, post.body, parent?.authorId ?? null);
     }
     if (post.isReply === false) {
+      // Your own post is in your Following feed at once; everyone else's copy comes from the fan-out job.
+      await addFeedItem(ctx, {
+        ownerId: post.authorId,
+        postId: change.id,
+        reason: "author",
+        actorId: post.authorId,
+        repoKey: null,
+        at: change.newDoc._creationTime,
+      });
       await fanoutPool.enqueueMutation(ctx, internal.fanout.fanOutPost, { postId: change.id });
     }
   } else if (change.operation === "delete") {
@@ -119,5 +129,42 @@ triggers.register("follows", async (ctx, change) => {
   }
   if (by === 1 && !ctx.quiet) {
     await notify(ctx, { userId: row.followeeId, actorId: row.followerId, kind: "follow", postId: null });
+  }
+  if (by === 1) {
+    await fanoutPool.enqueueMutation(ctx, internal.fanout.backfill, {
+      ownerId: row.followerId,
+      authorId: row.followeeId,
+      repoKey: null,
+    });
+  } else {
+    await fanoutPool.enqueueMutation(ctx, internal.fanout.removeFrom, {
+      ownerId: row.followerId,
+      actorId: row.followeeId,
+      repoKey: null,
+    });
+  }
+});
+
+triggers.register("repoFollows", async (ctx, change) => {
+  const row = change.newDoc ?? change.oldDoc!;
+  const by = change.operation === "insert" ? 1 : change.operation === "delete" ? -1 : 0;
+  if (by === 0) return;
+  const stats = await ctx.db
+    .query("repoStats")
+    .withIndex("by_repo", (q) => q.eq("repoKey", row.repoKey))
+    .unique();
+  if (stats) await ctx.innerDb.patch(stats._id, { followerCount: Math.max(0, stats.followerCount + by) });
+  if (by === 1) {
+    await fanoutPool.enqueueMutation(ctx, internal.fanout.backfill, {
+      ownerId: row.userId,
+      authorId: null,
+      repoKey: row.repoKey,
+    });
+  } else {
+    await fanoutPool.enqueueMutation(ctx, internal.fanout.removeFrom, {
+      ownerId: row.userId,
+      actorId: null,
+      repoKey: row.repoKey,
+    });
   }
 });

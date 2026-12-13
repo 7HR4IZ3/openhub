@@ -40,8 +40,8 @@ moderator roles. See
 ### Phase 1: social core
 
 - [x] **F1 Follow people.** Follow and unfollow, follower and following counts and lists.
-- [ ] **F2 Follow repositories.** Posts about followed repositories reach your feed.
-- [ ] **F3 Feed tabs.** *Following* (chronological) and *For you* (ranked by engagement and your reading).
+- [x] **F2 Follow repositories.** Posts about followed repositories reach your feed.
+- [x] **F3 Feed tabs.** *Following* (chronological) and *For you* (ranked by engagement and your reading).
 - [ ] **F6 Mute and block.** Mute users, repositories and words. Blocking hides both ways and stops interaction.
 - [ ] **F8 Reposts and quote posts.** Repost to followers; a quote post embeds the original card with its code.
 - [x] **F19 Bookmarks.** Private saves and a Bookmarks page.

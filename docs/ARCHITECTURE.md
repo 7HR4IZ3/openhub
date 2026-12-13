@@ -58,6 +58,16 @@ small, pinned code excerpts that posts quote.
   `clean`, `wow`).
 - `follows`: `followerId`, `followeeId` (`by_follower`, `by_followee`,
   `by_pair`). The trigger keeps `users.followerCount` and `followingCount`.
+- `repoFollows` (`userId`, `repoKey`; `by_user`, `by_repo`, `by_pair`) and
+  `repoStats` (one row per followed repository: display owner and name, and
+  `followerCount`, kept by the trigger). The first follow of a repository
+  asks GitHub that it is public; later follows trust the `repoStats` row.
+- `feedItems`: each reader's Following feed, written ahead. One row per
+  reader and post, with `reason` (`author`, `repo` or `repost`), the actor
+  or repository it came through, and `at` (the post's time). Indexes:
+  `by_owner` (`ownerId`, `at`) for reading, `by_owner_post` for
+  de-duplication, `by_owner_actor` and `by_owner_repo` for unfollows,
+  `by_post` for deletes.
 - `bookmarks`: private saves (`by_user`, `by_pair`, `by_post`). The trigger
   keeps `posts.bookmarkCount`, which only feeds ranking.
 - `notifications`: one row per group (`groupKey` is `kind:postId`, or
@@ -82,9 +92,14 @@ triggers in `convex/triggers.ts` run in the same transaction as the write:
 - a reply changes its parent's `replyCount`; a deleted reply that leaves a
   tombstone with no replies deletes the tombstone too;
 - a reaction changes its post's `reactionCounts` and `reactionTotal`;
-- a new top-level post is enqueued on the `fanout` workpool (a no-op until
-  the Following feed);
-- a deleted post schedules removal of its reactions and bookmarks in batches;
+- a new top-level post goes into its author's own Following feed and is
+  enqueued on the `fanout` workpool (`convex/fanout.ts`), which adds it to
+  the feed of each follower of the author, then of each follower of its
+  repository, 200 readers per job, skipping readers who already have it;
+- following a person or a repository backfills their 20 latest posts;
+  unfollowing removes what came through them, in batches;
+- a deleted post schedules removal of its reactions, bookmarks and feed
+  items in batches;
 - a follow changes both people's counts;
 - new reactions, replies, follows and @mentions notify (`convex/notify.ts`),
   skipping your own actions and suspended actors. Migrations run through
@@ -99,6 +114,29 @@ Writes that add content pass `requireWriter` (`convex/guards.ts`), which
 rejects signed-out and suspended users, and spend a named rate limit
 (`convex/limits.ts`, `@convex-dev/rate-limiter`). Accounts younger than seven
 days get stricter post and follow limits.
+
+A daily cron (`convex/crons.ts`) prunes feed items older than 60 days.
+
+### Feeds
+
+- **Following** (`feeds.following`): the reader's `feedItems`, newest first,
+  paginated, each joined to its post through the visibility rules, with the
+  reason, reposter and repository for the context line.
+- **For you** (`feeds.forYou`): top-level posts from the last 72 hours (at
+  most 300; the latest 300 of all time when fewer than 60 are that recent),
+  ranked by `convex/ranking.ts`:
+
+  ```
+  score = (1 + reactions + 2·replies + 3·reposts + 2·quotes + bookmarks)
+          / (ageHours + 2)^1.5
+        × 1.6 if you follow the author
+        × 1.4 if you follow its repository
+        × 0.3 if you wrote it or already reacted
+  ```
+
+  The client sends `bucket`, the visit's start time rounded down to 10
+  minutes, so the order doesn't shift while reading and the query result is
+  shared, and raises `limit` (20 at a time, up to 100) as you scroll.
 
 ### Reads and visibility
 

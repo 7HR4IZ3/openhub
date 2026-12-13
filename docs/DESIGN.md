@@ -9,8 +9,15 @@ for concentrating, so it is quiet and dense.
 - **Words and code first.** No decorative panels, gradients or illustrations.
   Hierarchy comes from type, spacing and thin rules. The one exception is the
   profile banner, a blurred wash of the person's own avatar.
-- **One accent.** Ink blue is used for links and focus only. Likes use rose.
-  Selected code lines use a soft amber highlight with a left edge.
+- **One accent.** Ink blue is used for links and focus only. Each reaction
+  has its own colour (below), seen only on the reaction it marks. Selected
+  code lines use a soft amber highlight with a left edge.
+- **Icons before words.** An action that an icon names clearly has no text
+  label: the icon carries an `aria-label` and a `title`, and a count when
+  there is one. Text stays where an icon would be ambiguous: tab names,
+  "Follow" on a person, empty states, errors and confirmations.
+- **Outline icons only.** Icons are outlined in every state. Active is shown
+  with colour and a heavier stroke (2.25 instead of 1.75), never a fill.
 - **Honest states.** Loading shows skeletons. Empty states say what to do next.
   Errors say what happened ("GitHub's rate limit was reached").
 - **Everything pinned shows where it came from.** Every excerpt shows its
@@ -27,7 +34,11 @@ for concentrating, so it is quiet and dense.
 | `ink` / `ink-2` / `ink-3` | `#1f1e1c` / `#57534e` / `#8a857d` | `#ecebe6` / `#b6b1a8` / `#847f78` | Text levels |
 | `line` / `line-strong` | `#e8e5df` / `#d6d2ca` | `#2a2825` / `#3a3733` | Rules and borders |
 | `accent` | `#1f4fd1` | `#8aa7ff` | Links, focus |
-| `like` | `#d0335e` | `#f0608a` | Liked state |
+| `like` | `#d0335e` | `#f0608a` | Like reaction |
+| `til` | `#b7791f` | `#f2b84b` | TIL reaction |
+| `bug` | `#2f855a` | `#5fcf8f` | Bug? reaction |
+| `clean` | `#0e7c86` | `#4fd1db` | Clean reaction |
+| `wow` | `#7c3aed` | `#b794f6` | Mind-blown reaction |
 | `mark` | `#fff3c9` | `#3a3218` | Selected lines |
 
 The theme follows the system setting (`prefers-color-scheme`).
@@ -82,28 +93,42 @@ actions, the GitHub link in the repository header) are fully rounded. Cards
 use 12px corners and a 1px `line` border. Menus, the floating Write button and
 the selection toolbar are the only elements with a soft shadow. Interface
 icons are Radix Icons. The navigation uses its own 24px glyphs
-(`components/ui/nav-icons.tsx`), which are filled when active. Touch targets
+(`components/ui/nav-icons.tsx`), which are filled when active. Post actions,
+reactions and follow states use the outline set in
+`components/ui/action-icons.tsx` (24px grid, 1.75 stroke, drawn at 18px). Touch targets
 are at least 36px, and 44px in the mobile navigation. Route-level
 `loading.tsx` skeletons mirror the real layout (the reader and Explore).
 
 ### Social components
 
-- **Post actions:** Reply (count), React, Bookmark, Copy link. On a post's
-  own page, "N reactions" on the right opens the list of who reacted.
-- **Reactions** (`components/posts/reactions.tsx`): a tap likes or removes
-  your reaction. Long-press on touch, half a second of hover with a mouse, or
-  the small arrow opens the picker: ❤️ Like, 💡 TIL, 🐛 Bug?, ✨ Clean,
-  🤯 Mind-blown, each with its count. It is a Radix menu, so arrow keys,
-  Enter and Escape work. The button shows your reaction's emoji (or the
-  heart), the two most used kinds when they aren't all likes, and the total.
+- **Post actions** (`components/posts/post-card.tsx`): one row of outline
+  icons spread across the card like X: Reply, the five reactions, Bookmark,
+  Share. Counts sit beside icons only when above zero. Share opens the system
+  share sheet on touch devices and copies the link elsewhere (the icon turns
+  into a check). On a post's own page, a line under the row shows the
+  reaction kinds used and the total, and opens the list of who reacted.
+- **Reactions** (`components/posts/reactions.tsx`): every kind is always
+  visible, with no picker: heart (like), bulb (TIL), bug (bug?), sparkle
+  (clean), bolt (mind-blown). A person has one reaction per post; tapping
+  another moves it and tapping yours removes it. The chosen one takes its
+  kind's colour.
+- **Home** (`components/posts/home-feed.tsx`): signed-in readers get two
+  tabs of equal width, For you and Following, and the last one chosen is
+  remembered on the device. Signed out, Home is For you only. A Following
+  post that arrived through a followed repository (or a repost) shows a
+  context line above the author: a repository (or repost) icon in the avatar
+  column and the repository name (or reposter).
+- **Repository follow** (`components/repos/repo-follow-button.tsx`): an eye
+  icon and the follower count in a pill beside the GitHub link. Following
+  fills the pill with `accent-soft` and turns the eye accent.
 - **Threads:** a reply's page shows its ancestors above it, joined by a 2px
   line under the avatars, then the post, the reply box and its direct
   replies. A reply with its own replies shows "Show N replies". A deleted
   post with replies is a tombstone: a dashed avatar outline and "This post
   was deleted by its author." on a sunken pill.
 - **Tabs** (`components/ui/tabs.tsx`): under a page header, the active tab
-  semibold with a 3px accent underline. Route tabs (Followers / Following)
-  are links; in-place tabs (Notifications, Reactions) are buttons.
+  semibold with a 3px accent underline. Route tabs (Followers / Following /
+  Repositories) are links; in-place tabs (Notifications, Reactions) are buttons.
 - **Follow button:** a solid pill "Follow", or an outline "Following" that
   turns into a red "Unfollow" on hover.
 - **Notifications:** one row per group, with the kind's icon in a 40px

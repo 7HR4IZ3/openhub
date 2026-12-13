@@ -4,21 +4,31 @@ import { usePaginatedQuery } from "convex/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { PostCard } from "./post-card";
+import type { PostView } from "@/convex/model";
+import { PostCard, type FeedContext } from "./post-card";
 
 type Source =
   | { kind: "feed" }
   | { kind: "repo"; owner: string; repo: string }
   | { kind: "author"; authorId: Id<"users"> }
-  | { kind: "bookmarks" };
+  | { kind: "bookmarks" }
+  | { kind: "following" };
+
+type Entry = { post: PostView; context: FeedContext | null };
 
 const PAGE = 15;
 
 function usePosts(source: Source) {
-  const feed = usePaginatedQuery(api.posts.feed, source.kind === "feed" ? {} : "skip", { initialNumItems: PAGE });
+  const feed = usePaginatedQuery(
+    api.posts.feed,
+    source.kind === "feed" ? {} : "skip",
+    { initialNumItems: PAGE },
+  );
   const repo = usePaginatedQuery(
     api.posts.byRepo,
-    source.kind === "repo" ? { owner: source.owner, repo: source.repo } : "skip",
+    source.kind === "repo"
+      ? { owner: source.owner, repo: source.repo }
+      : "skip",
     { initialNumItems: PAGE },
   );
   const author = usePaginatedQuery(
@@ -26,22 +36,60 @@ function usePosts(source: Source) {
     source.kind === "author" ? { authorId: source.authorId } : "skip",
     { initialNumItems: PAGE },
   );
-  const bookmarks = usePaginatedQuery(api.social.bookmarks, source.kind === "bookmarks" ? {} : "skip", {
-    initialNumItems: PAGE,
-  });
-  return { feed, repo, author, bookmarks }[source.kind];
+  const bookmarks = usePaginatedQuery(
+    api.social.bookmarks,
+    source.kind === "bookmarks" ? {} : "skip",
+    {
+      initialNumItems: PAGE,
+    },
+  );
+  const following = usePaginatedQuery(
+    api.feeds.following,
+    source.kind === "following" ? {} : "skip",
+    {
+      initialNumItems: PAGE,
+    },
+  );
+  if (source.kind === "following") {
+    return {
+      ...following,
+      results: following.results.map((e): Entry => ({
+        post: e.post,
+        context:
+          e.reason === "repo" && e.repo
+            ? { kind: "repo", repo: e.repo }
+            : e.reason === "repost" && e.actorLogin
+              ? { kind: "repost", login: e.actorLogin }
+              : null,
+      })),
+    };
+  }
+  const list = { feed, repo, author, bookmarks }[source.kind];
+  return {
+    ...list,
+    results: list.results.map((post): Entry => ({ post, context: null })),
+  };
 }
 
-export function PostList({ source, empty }: { source: Source; empty: ReactNode }) {
+export function PostList({
+  source,
+  empty,
+}: {
+  source: Source;
+  empty: ReactNode;
+}) {
   const { results, status, loadMore } = usePosts(source);
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = sentinel.current;
     if (!el || status !== "CanLoadMore") return;
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) loadMore(PAGE);
-    }, { rootMargin: "600px" });
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) loadMore(PAGE);
+      },
+      { rootMargin: "600px" },
+    );
     io.observe(el);
     return () => io.disconnect();
   }, [status, loadMore]);
@@ -51,8 +99,8 @@ export function PostList({ source, empty }: { source: Source; empty: ReactNode }
 
   return (
     <div>
-      {results.map((post) => (
-        <PostCard key={post._id} post={post} />
+      {results.map(({ post, context }) => (
+        <PostCard key={post._id} post={post} context={context} />
       ))}
       <div ref={sentinel} />
       {status === "LoadingMore" && <PostSkeletons count={1} />}

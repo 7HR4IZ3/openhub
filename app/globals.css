@@ -14,6 +14,10 @@
   --accent: #1f4fd1;
   --accent-soft: #e8eefc;
   --like: #d0335e;
+  --til: #b7791f;
+  --bug: #2f855a;
+  --clean: #0e7c86;
+  --wow: #7c3aed;
   --mark: #fff3c9;
   --mark-edge: #e8b93a;
   --danger: #b42318;
@@ -33,6 +37,10 @@
     --accent: #8aa7ff;
     --accent-soft: #1c2440;
     --like: #f0608a;
+    --til: #f2b84b;
+    --bug: #5fcf8f;
+    --clean: #4fd1db;
+    --wow: #b794f6;
     --mark: #3a3218;
     --mark-edge: #c79a2a;
     --danger: #f97066;
@@ -52,6 +60,10 @@
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-like: var(--like);
+  --color-til: var(--til);
+  --color-bug: var(--bug);
+  --color-clean: var(--clean);
+  --color-wow: var(--wow);
   --color-mark: var(--mark);
   --color-mark-edge: var(--mark-edge);
   --color-danger: var(--danger);

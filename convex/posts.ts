@@ -3,7 +3,8 @@ import { paginationOptsValidator, paginationResultValidator } from "convex/serve
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { action, env, query, type MutationCtx } from "./_generated/server";
+import { action, query, type MutationCtx } from "./_generated/server";
+import { fetchRepoMeta } from "./github";
 import { internalMutation, mutation } from "./functions";
 import { requireUser, requireWriter, requireWriterById } from "./guards";
 import { enforceLimit } from "./limits";
@@ -282,37 +283,6 @@ export const publishWithSource = action({
   },
 });
 
-async function fetchRepoMeta(
-  owner: string,
-  repo: string,
-): Promise<{ owner: string; repo: string; private: boolean; license: string | null } | null> {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "User-Agent": "openhub",
-  };
-  if (env.GITHUB_API_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_API_TOKEN}`;
-  try {
-    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      name: string;
-      owner: { login: string };
-      private: boolean;
-      license: { spdx_id: string | null } | null;
-    };
-    const spdx = data.license?.spdx_id;
-    return {
-      owner: data.owner.login,
-      repo: data.name,
-      private: data.private,
-      license: spdx && spdx !== "NOASSERTION" ? spdx : null,
-    };
-  } catch {
-    // Metadata is a nicety; the raw fetch already proved the file is public.
-    return null;
-  }
-}
-
 /**
  * Deletes your own post. A post that has replies becomes a tombstone so its
  * thread keeps its shape; the triggers delete the tombstone once its last
@@ -348,7 +318,7 @@ export const remove = mutation({
 
 const CHILD_BATCH = 200;
 
-/** Removes a deleted post's reactions and bookmarks (and any v2 likes or comments) in batches. */
+/** Removes a deleted post's reactions, bookmarks and feed items (and any v2 likes or comments) in batches. */
 export const deleteChildren = internalMutation({
   args: { postId: v.id("posts") },
   returns: v.null(),
@@ -369,8 +339,13 @@ export const deleteChildren = internalMutation({
       .query("bookmarks")
       .withIndex("by_post", (q) => q.eq("postId", postId))
       .take(CHILD_BATCH);
-    for (const row of [...reactions, ...bookmarks, ...likes, ...comments]) await ctx.db.delete(row._id);
-    if ([reactions, bookmarks, likes, comments].some((rows) => rows.length === CHILD_BATCH)) {
+    const feedItems = await ctx.db
+      .query("feedItems")
+      .withIndex("by_post", (q) => q.eq("postId", postId))
+      .take(CHILD_BATCH);
+    const groups = [reactions, bookmarks, feedItems, likes, comments];
+    for (const row of groups.flat()) await ctx.db.delete(row._id);
+    if (groups.some((rows) => rows.length === CHILD_BATCH)) {
       await ctx.scheduler.runAfter(0, internal.posts.deleteChildren, { postId });
     }
     return null;

@@ -145,6 +145,46 @@ export default defineSchema({
     .index("by_followee", ["followeeId"])
     .index("by_pair", ["followerId", "followeeId"]),
 
+  repoFollows: defineTable({
+    userId: v.id("users"),
+    /** `github:owner/repo`, lowercased, as on posts. */
+    repoKey: v.string(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_repo", ["repoKey"])
+    .index("by_pair", ["userId", "repoKey"]),
+
+  /**
+   * Per-repository counts, created the first time someone follows the
+   * repository. Only repositories GitHub reported as public get a row.
+   */
+  repoStats: defineTable({
+    repoKey: v.string(),
+    owner: v.string(),
+    repo: v.string(),
+    followerCount: v.number(),
+  }).index("by_repo", ["repoKey"]),
+
+  /**
+   * Each reader's Following feed, written ahead by the fan-out jobs. `actorId`
+   * is whose action put the post here (its author, or who reposted it);
+   * `repoKey` is set when it came through a followed repository.
+   */
+  feedItems: defineTable({
+    ownerId: v.id("users"),
+    postId: v.id("posts"),
+    reason: v.union(v.literal("author"), v.literal("repo"), v.literal("repost")),
+    actorId: v.union(v.id("users"), v.null()),
+    repoKey: v.union(v.string(), v.null()),
+    /** When the post (or the repost) happened: the feed's order. */
+    at: v.number(),
+  })
+    .index("by_owner", ["ownerId", "at"])
+    .index("by_owner_post", ["ownerId", "postId"])
+    .index("by_owner_actor", ["ownerId", "actorId"])
+    .index("by_owner_repo", ["ownerId", "repoKey"])
+    .index("by_post", ["postId"]),
+
   /** Private saves. `folderId` arrives with bookmark folders (F20). */
   bookmarks: defineTable({
     userId: v.id("users"),

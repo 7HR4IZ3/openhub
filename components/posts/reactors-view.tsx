@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
-import { formatCount } from "@/lib/utils";
+import { cn, formatCount } from "@/lib/utils";
 import { REACTIONS, reactionMeta } from "./reactions";
 
 const PAGE = 40;
@@ -49,7 +49,7 @@ export function ReactorsView({ postId }: { postId: string }) {
               key: r.kind,
               label: (
                 <span className="flex items-center gap-1.5">
-                  <span aria-hidden>{r.emoji}</span>
+                  <r.Icon className={cn("size-[18px]", r.on)} />
                   <span className="sr-only">{r.label}</span>
                   {formatCount(post.reactionCounts[r.kind])}
                 </span>
@@ -81,12 +81,7 @@ function Reactors({ postId, kind }: { postId: Id<"posts">; kind: ReactionKind | 
             <Link href={`/u/${user.login}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface/60">
               <span className="relative">
                 <Avatar src={user.avatarUrl} name={user.login} size={40} />
-                <span
-                  className="absolute -right-1 -bottom-1 rounded-full bg-bg text-[14px] leading-none"
-                  title={reactionMeta(k).label}
-                >
-                  {reactionMeta(k).emoji}
-                </span>
+                <ReactionBadge kind={k} />
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-[15px] font-semibold">{user.name ?? user.login}</span>
@@ -104,5 +99,17 @@ function Reactors({ postId, kind }: { postId: Id<"posts">; kind: ReactionKind | 
         </div>
       )}
     </>
+  );
+}
+
+function ReactionBadge({ kind }: { kind: ReactionKind }) {
+  const r = reactionMeta(kind);
+  return (
+    <span
+      className={cn("absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-bg", r.on)}
+      title={r.label}
+    >
+      <r.Icon active className="size-3.5" />
+    </span>
   );
 }

@@ -1,14 +1,7 @@
 "use client";
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import {
-  BookmarkFilledIcon,
-  BookmarkIcon,
-  ChatBubbleIcon,
-  DotsHorizontalIcon,
-  Link2Icon,
-  TrashIcon,
-} from "@radix-ui/react-icons";
+import { DotsHorizontalIcon, TrashIcon } from "@radix-ui/react-icons";
 import { useConvexAuth, useMutation } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,11 +9,20 @@ import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { PostView } from "@/convex/model";
 import type { ReactionCounts, ReactionKind } from "@/convex/schema";
+import {
+  BookmarkIcon,
+  CheckIcon,
+  RepoIcon,
+  ReplyIcon,
+  RepostIcon,
+  ShareIcon,
+} from "@/components/ui/action-icons";
+import { readerTreeUrl } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
 import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
-import { REACTIONS, ReactionButton } from "./reactions";
+import { REACTIONS, ReactionButtons } from "./reactions";
 import { SourceCard } from "./source-card";
 
 /**
@@ -31,7 +33,18 @@ import { SourceCard } from "./source-card";
  */
 export type PostVariant = "feed" | "detail" | "ancestor" | "reply";
 
-export function PostCard({ post, variant = "feed" }: { post: PostView; variant?: PostVariant }) {
+/** Why a post is in the Following feed, when it isn't from someone you follow. */
+export type FeedContext = { kind: "repo"; repo: string } | { kind: "repost"; login: string };
+
+export function PostCard({
+  post,
+  variant = "feed",
+  context = null,
+}: {
+  post: PostView;
+  variant?: PostVariant;
+  context?: FeedContext | null;
+}) {
   const router = useRouter();
   const href = `/posts/${post._id}`;
   const author = post.author;
@@ -56,6 +69,7 @@ export function PostCard({ post, variant = "feed" }: { post: PostView; variant?:
         router.push(href);
       }}
     >
+      {context && <ContextLine context={context} />}
       <div className="flex gap-3">
         <div className="flex shrink-0 flex-col items-center">
           {author ? (
@@ -154,62 +168,80 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
     }
   }
 
+  async function share() {
+    const url = new URL(href, window.location.origin).toString();
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      await navigator.share({ url }).catch(() => {});
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  }
+
+  const icon = "size-[18px] transition-transform group-active:scale-90";
+  const btn = "group flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-1.5 transition-colors";
+
   return (
-    <div className="-ml-2 mt-2 flex items-center gap-1 text-[13px] text-ink-3">
-      <Link
-        href={`${href}#reply`}
-        className="flex h-9 items-center gap-1.5 rounded-full px-2 hover:bg-accent-soft hover:text-accent"
-        aria-label={`Reply. ${post.replyCount} ${post.replyCount === 1 ? "reply" : "replies"}`}
-      >
-        <ChatBubbleIcon />
-        <span className="tabular-nums">{post.replyCount > 0 ? formatCount(post.replyCount) : ""}</span>
-      </Link>
-      <ReactionButton reaction={reaction} total={total} counts={counts} onReact={(k) => void choose(k)} />
-      <button
-        type="button"
-        aria-pressed={bookmarked}
-        aria-label={bookmarked ? "Remove bookmark" : "Bookmark"}
-        onClick={async () => {
-          if (requireSignIn()) return;
-          setSaved(!bookmarked);
-          setError(null);
-          try {
-            await setBookmark({ postId: post._id, saved: !bookmarked });
-          } catch (e) {
-            setError(errorMessage(e));
-          } finally {
-            setSaved(null);
-          }
-        }}
-        className={cn(
-          "flex h-9 items-center rounded-full px-2 hover:bg-accent-soft hover:text-accent",
-          bookmarked && "text-accent",
-        )}
-      >
-        {bookmarked ? <BookmarkFilledIcon /> : <BookmarkIcon />}
-      </button>
-      <button
-        type="button"
-        onClick={async () => {
-          await navigator.clipboard.writeText(new URL(href, window.location.origin).toString());
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1600);
-        }}
-        className="flex h-9 items-center gap-1.5 rounded-full px-2 hover:bg-sunken hover:text-ink"
-        aria-label="Copy link to post"
-      >
-        <Link2Icon />
-        <span aria-live="polite">{copied ? "Copied" : ""}</span>
-      </button>
+    <div className="mt-1.5 -ml-1.5">
+      <div className="flex max-w-[460px] items-center justify-between text-ink-3">
+        <Link
+          href={`${href}#reply`}
+          className={cn(btn, "hover:bg-accent-soft hover:text-accent")}
+          aria-label={`Reply${post.replyCount > 0 ? `, ${post.replyCount}` : ""}`}
+          title="Reply"
+        >
+          <ReplyIcon className={icon} />
+          {post.replyCount > 0 && <span className="text-[13px] tabular-nums">{formatCount(post.replyCount)}</span>}
+        </Link>
+        <ReactionButtons reaction={reaction} counts={counts} onReact={(k) => void choose(k)} />
+        <button
+          type="button"
+          aria-pressed={bookmarked}
+          aria-label="Bookmark"
+          title="Bookmark"
+          onClick={async () => {
+            if (requireSignIn()) return;
+            setSaved(!bookmarked);
+            setError(null);
+            try {
+              await setBookmark({ postId: post._id, saved: !bookmarked });
+            } catch (e) {
+              setError(errorMessage(e));
+            } finally {
+              setSaved(null);
+            }
+          }}
+          className={cn(btn, "hover:bg-accent-soft hover:text-accent", bookmarked && "text-accent")}
+        >
+          <BookmarkIcon active={bookmarked} className={icon} />
+        </button>
+        <button
+          type="button"
+          onClick={() => void share()}
+          className={cn(btn, "hover:bg-sunken hover:text-ink", copied && "text-accent")}
+          aria-label={copied ? "Link copied" : "Share"}
+          title="Share"
+        >
+          {copied ? <CheckIcon active className={icon} /> : <ShareIcon className={icon} />}
+        </button>
+      </div>
       {detail && total > 0 && (
-        <Link href={`${href}/reactions`} className="ml-auto rounded px-2 py-1 text-[13px] hover:text-ink hover:underline">
-          {formatCount(total)} {total === 1 ? "reaction" : "reactions"}
+        <Link
+          href={`${href}/reactions`}
+          className="mt-1 ml-1.5 inline-flex items-center gap-1 rounded text-[13px] text-ink-3 hover:text-ink"
+          aria-label={`See who reacted (${total})`}
+        >
+          {REACTIONS.filter((r) => counts[r.kind] > 0).map((r) => (
+            <r.Icon key={r.kind} className={cn("size-4", r.on)} />
+          ))}
+          <span className="ml-0.5 tabular-nums">{formatCount(total)}</span>
         </Link>
       )}
       {error && (
-        <span role="alert" className="ml-1 truncate text-[12px] text-danger">
+        <p role="alert" className="mt-1 ml-1.5 text-[12px] text-danger">
           {error}
-        </span>
+        </p>
       )}
     </div>
   );
@@ -236,6 +268,30 @@ function Tombstone({ post, threaded }: { post: PostView; threaded: boolean }) {
       </div>
     </article>
   );
+}
+
+function ContextLine({ context }: { context: FeedContext }) {
+  return (
+    <p className="mb-1 flex items-center gap-3 text-[13px] font-medium text-ink-3">
+      <span className="flex w-10 justify-end">
+        {context.kind === "repo" ? <RepoIcon className="size-4" /> : <RepostIcon className="size-4" />}
+      </span>
+      {context.kind === "repo" ? (
+        <Link href={readerTreeUrl(...splitRepo(context.repo))} className="truncate hover:underline">
+          {context.repo}
+        </Link>
+      ) : (
+        <Link href={`/u/${context.login}`} className="truncate hover:underline">
+          <span className="sr-only">Reposted by </span>@{context.login}
+        </Link>
+      )}
+    </p>
+  );
+}
+
+function splitRepo(full: string): [string, string] {
+  const [owner = "", repo = ""] = full.split("/");
+  return [owner, repo];
 }
 
 function ThreadLine() {

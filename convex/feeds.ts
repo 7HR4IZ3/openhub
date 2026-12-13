@@ -1,0 +1,146 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { paginationOptsValidator, paginationResultValidator } from "convex/server";
+import { v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import { query } from "./_generated/server";
+import { requireUser } from "./guards";
+import { postCounts, vPostView } from "./model";
+import { BUCKET_MS, bucketOf, score, WINDOW_HOURS } from "./ranking";
+import { toVisibleViews } from "./visibility";
+
+const HOUR = 60 * 60 * 1000;
+const LIST = { tombstones: false };
+
+const vFeedEntry = v.object({
+  post: vPostView,
+  reason: v.union(v.literal("author"), v.literal("repo"), v.literal("repost")),
+  /** Who reposted it, for "↻ @login reposted". */
+  actorLogin: v.union(v.string(), v.null()),
+  /** The followed repository it came through, as "owner/repo". */
+  repo: v.union(v.string(), v.null()),
+});
+
+/** The viewer's Following feed: people and repositories they follow, newest first. */
+export const following = query({
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(vFeedEntry),
+  handler: async (ctx, { paginationOpts }) => {
+    const viewer = await requireUser(ctx, "see your Following feed");
+    const page = await ctx.db
+      .query("feedItems")
+      .withIndex("by_owner", (q) => q.eq("ownerId", viewer._id))
+      .order("desc")
+      .paginate(paginationOpts);
+    const entries = [];
+    for (const item of page.page) {
+      const post = await ctx.db.get(item.postId);
+      if (post === null) continue;
+      const [view] = await toVisibleViews(ctx, viewer._id, [post], LIST);
+      if (!view) continue;
+      const actor = item.reason === "repost" && item.actorId ? await ctx.db.get(item.actorId) : null;
+      const source = view.sources[0];
+      entries.push({
+        post: view,
+        reason: item.reason,
+        actorLogin: actor?.login ?? null,
+        repo: item.reason === "repo" && source ? `${source.owner}/${source.repo}` : null,
+      });
+    }
+    return { ...page, page: entries };
+  },
+});
+
+const MAX_CANDIDATES = 300;
+const MIN_FRESH = 60;
+const MAX_LIMIT = 100;
+
+/**
+ * "For you": recent top-level posts ranked by `convex/ranking.ts`. The
+ * client sends `bucket` (now, rounded to 10 minutes) so the result is cached
+ * and stable while scrolling, and asks for more by raising `limit`. When the
+ * last 72 hours are quiet, older posts fill in.
+ */
+export const forYou = query({
+  args: { bucket: v.number(), limit: v.number() },
+  returns: v.object({ posts: v.array(vPostView), hasMore: v.boolean() }),
+  handler: async (ctx, { bucket, limit }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const serverNow = Date.now();
+    // Accept the client's bucket only if it is close to the server's clock.
+    const now = Math.abs(bucket - serverNow) <= HOUR ? bucketOf(bucket) + BUCKET_MS : serverNow;
+    const take = Math.max(1, Math.min(MAX_LIMIT, Math.floor(limit)));
+
+    let candidates = await ctx.db
+      .query("posts")
+      .withIndex("by_top_level", (q) => q.eq("isReply", false).gte("_creationTime", now - WINDOW_HOURS * HOUR))
+      .order("desc")
+      .take(MAX_CANDIDATES);
+    if (candidates.length < MIN_FRESH) {
+      candidates = await ctx.db
+        .query("posts")
+        .withIndex("by_top_level", (q) => q.lte("isReply", false))
+        .order("desc")
+        .take(MAX_CANDIDATES);
+    }
+    candidates = candidates.filter((p) => !p.removedAt && p._creationTime <= now);
+
+    const follows = new Map<Id<"users">, boolean>();
+    const repoFollows = new Map<string, boolean>();
+    const scored: { post: Doc<"posts">; value: number }[] = [];
+    for (const post of candidates) {
+      let followsAuthor = false;
+      let followsRepo = false;
+      let engaged = false;
+      if (viewerId !== null) {
+        if (!follows.has(post.authorId)) {
+          const row = await ctx.db
+            .query("follows")
+            .withIndex("by_pair", (q) => q.eq("followerId", viewerId).eq("followeeId", post.authorId))
+            .unique();
+          follows.set(post.authorId, row !== null);
+        }
+        followsAuthor = follows.get(post.authorId)!;
+        const key = post.repoKey;
+        if (key) {
+          if (!repoFollows.has(key)) {
+            const row = await ctx.db
+              .query("repoFollows")
+              .withIndex("by_pair", (q) => q.eq("userId", viewerId).eq("repoKey", key))
+              .unique();
+            repoFollows.set(key, row !== null);
+          }
+          followsRepo = repoFollows.get(key)!;
+        }
+        engaged =
+          post.authorId === viewerId ||
+          (await ctx.db
+            .query("reactions")
+            .withIndex("by_post_user", (q) => q.eq("postId", post._id).eq("userId", viewerId))
+            .unique()) !== null;
+      }
+      const counts = postCounts(post);
+      scored.push({
+        post,
+        value: score({
+          reactions: counts.reactionTotal,
+          replies: counts.replyCount,
+          reposts: post.repostCount ?? 0,
+          quotes: post.quoteCount ?? 0,
+          bookmarks: post.bookmarkCount ?? 0,
+          ageHours: (now - post._creationTime) / HOUR,
+          followsAuthor,
+          followsRepo,
+          engaged,
+        }),
+      });
+    }
+    scored.sort((a, b) => b.value - a.value || b.post._creationTime - a.post._creationTime);
+    const posts = await toVisibleViews(
+      ctx,
+      viewerId,
+      scored.slice(0, take).map((s) => s.post),
+      LIST,
+    );
+    return { posts, hasMore: scored.length > take };
+  },
+});

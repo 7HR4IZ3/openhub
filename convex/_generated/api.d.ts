@@ -9,8 +9,12 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as crons from "../crons.js";
 import type * as fanout from "../fanout.js";
+import type * as feedWrite from "../feedWrite.js";
+import type * as feeds from "../feeds.js";
 import type * as functions from "../functions.js";
+import type * as github from "../github.js";
 import type * as guards from "../guards.js";
 import type * as limits from "../limits.js";
 import type * as migrations from "../migrations.js";
@@ -19,6 +23,8 @@ import type * as notifications from "../notifications.js";
 import type * as notify from "../notify.js";
 import type * as pools from "../pools.js";
 import type * as posts from "../posts.js";
+import type * as ranking from "../ranking.js";
+import type * as repos from "../repos.js";
 import type * as social from "../social.js";
 import type * as triggers from "../triggers.js";
 import type * as users from "../users.js";
@@ -32,8 +38,12 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  crons: typeof crons;
   fanout: typeof fanout;
+  feedWrite: typeof feedWrite;
+  feeds: typeof feeds;
   functions: typeof functions;
+  github: typeof github;
   guards: typeof guards;
   limits: typeof limits;
   migrations: typeof migrations;
@@ -42,6 +52,8 @@ declare const fullApi: ApiFromModules<{
   notify: typeof notify;
   pools: typeof pools;
   posts: typeof posts;
+  ranking: typeof ranking;
+  repos: typeof repos;
   social: typeof social;
   triggers: typeof triggers;
   users: typeof users;

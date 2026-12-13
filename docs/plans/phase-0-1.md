@@ -250,17 +250,17 @@ cleanup, and block skipping.
   - The post page shows "N reposts · N quotes". The quotes count links to
     `/posts/<id>/quotes`.
 
-### 1.7 Reactions picker (F23) — S
+### 1.7 Reactions row (F23) — S
 
-- **Picker:** the heart becomes a reaction button. A tap gives or removes
-  *like*. Long-press on touch, hover on desktop, or the arrow next to it
-  opens the picker: like, TIL, bug?, clean, mind-blown. Choosing another
-  kind replaces your reaction, so each person has one per post.
-- **Count:** the button shows `reactionTotal`, with the top two kinds as
-  small icons. The post page lists who reacted, with a tab per kind.
+- **Row, not a picker** (changed at review): all five kinds are outline
+  icons in the post's action row, each with its count: like, TIL, bug?,
+  clean, mind-blown. Tapping another kind moves your reaction, tapping
+  yours removes it, so each person has one per post.
+- **Count:** each icon shows its own count when above zero. The post page
+  lists who reacted, with a tab per kind.
 - **Ranking:** `reactionTotal` replaces likes in the 1.5 score.
-- **Accessibility:** the picker works by keyboard (arrow keys, Enter, Escape)
-  and each option has a text label.
+- **Accessibility:** each icon is a toggle button with `aria-pressed`, and an
+  `aria-label` and `title` naming the kind and its count.
 
 ### 1.8 Bookmarks (F19) — S
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { ChatBubbleIcon, LoopIcon, PersonIcon, QuoteIcon } from "@radix-ui/react-icons";
+import { LoopIcon, PersonIcon, QuoteIcon } from "@radix-ui/react-icons";
+import { HeartIcon, ReplyIcon } from "@/components/ui/action-icons";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -113,9 +114,9 @@ function KindIcon({ kind }: { kind: Row["kind"] }) {
   const cls = "size-[22px]";
   switch (kind) {
     case "reaction":
-      return <span className="text-[20px] leading-none">❤️</span>;
+      return <HeartIcon className={`${cls} text-like`} />;
     case "reply":
-      return <ChatBubbleIcon className={`${cls} text-accent`} />;
+      return <ReplyIcon className={`${cls} text-accent`} />;
     case "repost":
       return <LoopIcon className={`${cls} text-accent`} />;
     case "quote":
