@@ -1,0 +1,154 @@
+# Phase 4b plan: reach and richer posts
+
+Phase 4a shipped the posts that need nothing but Convex and GitHub (see
+[`phase-4.md`](phase-4.md)). Phase 4b finishes Phase 4: the ways a post
+travels off OpenHub, and the post kinds that were left over.
+
+**In:** the GitHub URL swap (F52), "Copy as image" (F31), embeds (F32),
+video (F9), the ⌘K file picker (F18), and a snippet per poll option (F16).
+
+**Out:** the browser extension (F52), dropped in December 2026 in favour
+of the URL swap.
+
+## Decisions
+
+1. **No new services.** Snippet images and embeds are rendered by Next.js,
+   and videos go to Convex file storage, like images.
+2. **Code is still fetched by the server at a full SHA.** A snippet image
+   is drawn from a stored post's excerpt, or from lines the server fetches
+   at a full commit of a public repository. Embeds read stored posts. A
+   poll option's code is fetched at publish time from coordinates, like any
+   excerpt. The browser never sends code and never calls GitHub.
+3. **Only public output leaves OpenHub.** Images and embeds read posts as a
+   signed-out visitor does, so held, removed and suspended content never
+   shows, and private repositories are refused.
+4. **Only the embed route can be framed.** Every other page sends
+   `frame-ancestors 'self'`, which also stops clickjacking.
+5. **One video per post, up to 60 seconds and 50 MB**, MP4 or WebM. A post
+   has images or a video, not both. The browser reads the length from the
+   file; the server checks type and size from the `_storage` table, since
+   Convex can't read a video's length.
+
+---
+
+### 4b.1 GitHub URL swap (F52) — S
+
+Change `github.com` to OpenHub's domain in a GitHub URL and land in the
+reader: `https://github.com/tokio-rs/tokio/blob/master/tokio/src/lib.rs#L10-L20`
+becomes `https://<openhub>/tokio-rs/tokio/blob/master/tokio/src/lib.rs#L10-L20`.
+
+- **Mapping** (`readerPathForGitHub(segments)` in `lib/source.ts`, shared
+  with `readerUrlForGitHub`):
+  - `/<owner>/<repo>` → the repository;
+  - `tree/<ref>/<path>` → the folder; `blob`, `blame` and `raw` → the file;
+  - `commit/<sha>` and `compare/<a>...<b>` → Write with the change
+    (`/compose?link=`), which pins it and lists its files;
+  - anything else in a repository (issues, pulls, actions…) → the repository;
+  - GitHub's own top-level pages (`orgs`, `settings`…) and OpenHub's own
+    routes → 404.
+- **Route:** a root catch-all route handler,
+  `app/[owner]/[repo]/[[...rest]]/route.ts`, answers with a 307 redirect.
+  The `Location` has no fragment, so the browser keeps `#L10-L20`. Nothing
+  is fetched in the redirect; the reader shows its usual not-found page for
+  a private or missing repository.
+- **Known gaps:** an owner named like an OpenHub route (`u`, `t`, `posts`,
+  `explore`, …) can't be swapped. A ref with a slash is read as its first
+  segment, as in the reader. A bare `/<owner>` is a 404.
+
+**Done when:** tests cover each kind of link, reserved names, unsafe paths
+and `.git`, and `docs/LAUNCH.md` has a hand check in a real browser.
+
+### 4b.2 Copy as image (F31) — M
+
+- **Renderer:** `CodeImage` in `lib/og.tsx`: the excerpt's repository,
+  path and lines in a header, then the code, highlighted with Shiki's light
+  theme (tokens drawn as coloured spans), on the paper ground with the
+  OpenHub mark. Width 1200; height follows the lines (up to 60).
+- **Routes** (PNG, `force-dynamic`):
+  - `/posts/<id>/code/<n>/image`: a post's nth excerpt, read as a signed-out
+    visitor;
+  - `/api/code-image?owner&repo&sha&path&start&end`: lines the server
+    fetches at a full SHA from a public repository (the reader's
+    selection). Bad coordinates or a private repository answer 404.
+- **UI:** "Copy as image" in a post's "…" menu (one per excerpt when there
+  are several) and an outline image icon in the reader's selection toolbar.
+  Both write the PNG to the clipboard (`ClipboardItem`, given a promise so
+  Safari accepts it) and fall back to a download. The icon becomes a check.
+
+**Done when:** tests cover line clamping and the token-to-span layout, and
+a held or removed post's image is refused.
+
+### 4b.3 Embeds (F32) — M
+
+- **Route:** `/embed/posts/<id>`, a server-rendered card with no app shell:
+  the author, the text, the first excerpt highlighted on the server (or the
+  diff), counts, and "View on OpenHub". It reads as a signed-out visitor; a
+  post that isn't public shows "This post is unavailable".
+- **Headers** (`next.config.ts`): `/embed/:path*` sends
+  `Content-Security-Policy: frame-ancestors *`; every other route sends
+  `frame-ancestors 'self'`.
+- **Height:** the embed posts its height to the parent (`postMessage`).
+  `/embed.js`, a few lines of script, resizes iframes whose source is ours.
+- **UI:** "Copy embed code" in a post's "…" menu copies an `<iframe>` and
+  the script tag.
+
+**Done when:** tests cover the embed snippet builder, and a held, removed
+or suspended author's post renders as unavailable.
+
+### 4b.4 Video (F9, video) — M
+
+- **Uploads:** `media.register` also accepts MP4 and WebM up to 50 MB.
+  `uploads.kind` records image or video.
+- **Publishing:** a post takes `video: { storageId, durationMs }` or
+  `images`, never both. `checkVideo` checks the upload as `checkImages`
+  does; a stated length over 60 s is refused.
+- **Rendering:** a 16:9 frame with `<video controls playsInline
+  preload="metadata">`, in the images' rounded frame.
+- **Write:** the image button accepts one video too; the preview shows the
+  video with its length and ×.
+
+**Done when:** tests cover type, size, length, mixing with images, and
+someone else's upload.
+
+### 4b.5 ⌘K file picker (F18) — M
+
+- **Listing:** `/api/repos/<owner>/<repo>/files?sha=` lists a public
+  repository's files at a commit through the git trees API (recursive,
+  cached by SHA, capped at 20,000 entries, `truncated` flagged).
+- **Picker:** ⌘K (Ctrl+K) in Write, or a search icon in its bottom row,
+  opens a dialog: the repositories already quoted in the post as chips (or
+  an `owner/repo` field when there are none), a filter field, and matching
+  paths ranked by name match. Enter opens the file in the reader; the
+  reader's "Add to post" brings the chosen lines back.
+
+**Done when:** tests cover the ranking helper, and the route refuses bad
+names and private repositories.
+
+### 4b.6 A snippet per poll option (F16, rest) — M
+
+- **Schema:** each `poll.options[]` may carry `source`, a fetched excerpt.
+- **Writing:** each option field has the add-code icon, taking a GitHub
+  link to lines. Compose pins it (`?o0=`…`?o3=`, like `?s=`) and shows the
+  excerpt under the option.
+- **Publishing:** the option refs are fetched with the post's own code by
+  `fetchSources`, counting towards the post's 4 excerpts and 200 lines.
+- **Rendering:** under each option, a compact source card; voting stays a
+  tap on the option row.
+
+**Done when:** tests cover the shared limits, a private repository, and the
+option view.
+
+---
+
+## Order
+
+```
+4b.1 URL swap
+4b.2 copy as image ─► 4b.3 embeds   (shared server highlighting)
+4b.4 video
+4b.5 file picker
+4b.6 poll snippets
+```
+
+Each slice ships with its docs updated, all checks run, a commit, and a push
+to the working branch and `main`.

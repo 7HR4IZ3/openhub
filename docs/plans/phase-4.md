@@ -11,7 +11,8 @@ scheduled posts (F14), suggested changes (F13), diff posts (F12), images
 
 **Later (4b):** the GitHub URL swap (F52), "Copy as image" (F31), embeds
 (F32), video (F9), the ⌘K file picker (F18), and a snippet per poll option
-(F16). The browser extension (F52) was dropped in favour of the URL swap.
+(F16), planned in [`phase-4b.md`](phase-4b.md). The browser extension
+(F52) was dropped in favour of the URL swap.
 
 ## Decisions
 

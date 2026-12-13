@@ -56,34 +56,8 @@ each working session.
 
 ## Next
 
-1. Plan Phase 4b in `docs/plans/phase-4.md` (or a new `phase-4b.md`):
-   the GitHub URL swap (F52, below), "Copy as image" (F31, can reuse
-   `lib/og.tsx`), embeds (F32), video (F9), the ⌘K file picker (F18), a
-   snippet per poll option (F16). The browser extension (F52) was dropped;
-   don't build it. Phase 3b is also still to plan.
-
-### GitHub URL swap (F52)
-
-Change `github.com` to OpenHub's domain in any GitHub URL and land in the
-reader: `https://github.com/tokio-rs/tokio/blob/master/tokio/src/lib.rs#L10-L20`
-becomes `https://<openhub>/tokio-rs/tokio/blob/master/tokio/src/lib.rs#L10-L20`.
-
-- `readerUrlForGitHub` in `lib/source.ts` already maps repository, `tree`
-  and `blob` URLs to the reader (`/repos/...`). Reuse it rather than writing
-  a second parser.
-- The reader uses GitHub's `#L10-L20` form. The fragment never reaches the
-  server, but a redirect whose `Location` has no fragment keeps the
-  browser's, so a server redirect (`proxy.ts` or a root catch-all route)
-  keeps the line range. Check this in a real browser.
-- Top-level routes (`u`, `t`, `posts`, `explore`, `lang`, `compose`,
-  `settings`, `admin`, `api`, `auth`, `rss`, `signin`, `bookmarks`,
-  `notifications`, `snippets`, `repos`) win over an owner of the same name;
-  list that as a known gap.
-- Map `commit/<sha>`, `compare/<a>...<b>` and `pull/<n>` to Write's change
-  flow (`/compose?change=...`, see `parseGitHubChangeUrl`) or to the
-  repository, whichever is simpler; a bare `/<owner>` can go to GitHub's
-  profile or 404.
-- Unknown or private repositories show the reader's usual not-found page.
-  Nothing new is fetched in the redirect itself.
-- Tests for the mapping; a hand check in `docs/LAUNCH.md`.
-2. Or start Phase 5 from the outline in `docs/plans/README.md`.
+Phase 4b is planned in `docs/plans/phase-4b.md` and is being built slice by
+slice: the GitHub URL swap (F52), Copy as image (F31), embeds (F32), video
+(F9), the ⌘K file picker (F18), a snippet per poll option (F16). Each
+slice's "As built" note there says what shipped. After that: Phase 3b (to
+plan) or Phase 5 from the outline in `docs/plans/README.md`.
