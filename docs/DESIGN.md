@@ -323,6 +323,13 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   person for good. Three in the right rail (after "New this week", or
   after "Start here" on Explore), five above the empty Following feed's
   note. Following someone takes them off the list at once.
+- **Repository filters** (`components/discovery/repo-filters.tsx`): under
+  Explore's Repositories tab, a `ChipRow` of outline pills: Language
+  (`<>`), Stars (star) and the order are menus, Active (clock) and
+  Discussed (reply glyph) toggle. Set pills are accent on `accent-soft`;
+  an × at the end clears them. One sideways row on phones. A result with
+  OpenHub posts shows an accent reply glyph and the count beside its
+  stars and language.
 - **Your topics** (`components/discovery/followed-tags.tsx`): signed in,
   Explore lists the topics and languages you follow as tag chips under an
   eye glyph, above "Start here": in the right rail from 1024px (wrapping),

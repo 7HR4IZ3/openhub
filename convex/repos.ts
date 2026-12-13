@@ -8,7 +8,7 @@ import { fetchRepoMeta } from "./github";
 import { userToken } from "./githubTokens";
 import { requireUser, requireWriterById } from "./guards";
 import { enforceLimit } from "./limits";
-import { isValidRepoPart, repoKey } from "../lib/source";
+import { DISCUSSED_CAP, isValidRepoPart, repoKey } from "../lib/source";
 
 /** Whether the repository is already known to be public (it has a stats row). */
 export const knownRepo = internalQuery({
@@ -134,5 +134,27 @@ export const followedBy = query({
       rows.push({ owner: stats.owner, repo: stats.repo, followerCount: stats.followerCount, viewerFollows });
     }
     return { ...page, page: rows };
+  },
+});
+
+/**
+ * For a page of search results (at most 20 `owner/repo` keys): how many
+ * visible top-level posts each has, counted up to 100. Public counts, the
+ * same for everyone; repositories without posts are left out.
+ */
+export const discussed = query({
+  args: { repoKeys: v.array(v.string()) },
+  returns: v.array(v.object({ repoKey: v.string(), posts: v.number() })),
+  handler: async (ctx, { repoKeys }) => {
+    const out = [];
+    for (const key of [...new Set(repoKeys)].slice(0, 20)) {
+      const posts = await ctx.db
+        .query("posts")
+        .withIndex("by_repo_kind", (q) => q.eq("repoKey", key).lte("isReply", false))
+        .take(DISCUSSED_CAP);
+      const visible = posts.filter((p) => !p.removedAt && !p.heldAt).length;
+      if (visible > 0) out.push({ repoKey: key, posts: visible });
+    }
+    return out;
   },
 });

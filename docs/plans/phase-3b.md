@@ -162,6 +162,23 @@ The plan as written:
   can be shared.
 - **Done when:** helper tests, and the tab checked at the three widths.
 
+**As built** (shipped): as planned, with these choices.
+
+- Language, stars and order are pill menus (each with an "Any" choice);
+  Active and Discussed are on/off pills; an × at the row's end clears
+  them all and stays in reach while the row scrolls on phones. The
+  language menu offers 14 common languages; any valid language works in
+  the URL (`lang`), and the pill shows it.
+- `repos.discussed` counts each repository's visible top-level posts up
+  to 100 (`DISCUSSED_CAP` in `lib/source.ts`) and leaves out the ones with
+  none. Explore asks for every results page, filter or not, so each row
+  with posts shows an accent reply glyph and the count ("100+" past the
+  cap). If Convex can't be reached, the counts are simply missing.
+- The Discussed filter keeps only the 20 GitHub results that have posts,
+  so a page can show fewer than 20; its empty state says so.
+- "Good first read" waits for 3b.5, which adds it as a pill linking to
+  the picks.
+
 ### 3b.4 Repository hub (F39) — L
 
 - **Schema** (counts kept by the posts trigger, decremented on delete and

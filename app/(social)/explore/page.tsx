@@ -1,3 +1,4 @@
+import { fetchQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -5,6 +6,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { SearchBox } from "@/components/discovery/right-rail";
 import { RepoRow } from "@/components/discovery/repo-row";
 import { FollowedTags } from "@/components/discovery/followed-tags";
+import { RepoFilters } from "@/components/discovery/repo-filters";
 import { StartingPoints } from "@/components/discovery/starting-points";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
 import { PeopleResults, PostResults } from "@/components/discovery/search-results";
@@ -13,7 +15,16 @@ import { RepoIcon, SparkleIcon } from "@/components/ui/action-icons";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Tabs } from "@/components/ui/tabs";
 import { searchRepos, trendingRepos, type RepoSummary } from "@/lib/github";
-import { isValidRepoPart, parseGitHubBlobUrl, readerBlobUrl } from "@/lib/source";
+import { api } from "@/convex/_generated/api";
+import {
+  isValidRepoPart,
+  parseGitHubBlobUrl,
+  parseRepoFilters,
+  readerBlobUrl,
+  repoKey,
+  repoSearchQuery,
+  type RepoFilters as RepoFiltersValue,
+} from "@/lib/source";
 
 export const metadata: Metadata = { title: "Explore" };
 
@@ -37,9 +48,27 @@ function directTarget(q: string): string | null {
 
 type Tab = "posts" | "people" | "repos";
 
-export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string }> }) {
+/** A repository search with Explore's filters as GitHub qualifiers. */
+async function findRepos(q: string, filters: RepoFiltersValue): Promise<RepoSummary[]> {
+  const search = repoSearchQuery(q, filters, Date.now());
+  return await searchRepos(search.q, search.sort);
+}
+
+/** OpenHub post counts for a page of results; none if Convex can't be reached. */
+async function discussion(repos: RepoSummary[]): Promise<Map<string, number>> {
+  if (repos.length === 0) return new Map();
+  const keys = repos.map((r) => repoKey(r.owner, r.name));
+  const counts = await fetchQuery(api.repos.discussed, { repoKeys: keys }).catch(() => []);
+  return new Map(counts.map((c) => [c.repoKey, c.posts]));
+}
+
+export default async function ExplorePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const params = await searchParams;
-  const q = (params.q ?? "").trim();
+  const q = (typeof params.q === "string" ? params.q : "").trim();
   const target = q ? directTarget(q) : null;
   if (target) redirect(target);
   // A repository-style query ("owner/repo", "language:rust") starts on Repositories.
@@ -52,15 +81,18 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         : "posts";
 
   const slash = /^([\w.-]+)\/([\w.-]+)$/.exec(q);
+  const filters = parseRepoFilters(params);
   let repos: RepoSummary[] = [];
   let error: unknown = null;
   if (!q || tab === "repos") {
     try {
-      repos = q ? await searchRepos(q) : await trendingRepos(20);
+      repos = q ? await findRepos(q, filters) : await trendingRepos(20);
     } catch (e) {
       error = e;
     }
   }
+  const posts = await discussion(repos);
+  if (q && filters.discussed) repos = repos.filter((r) => posts.has(repoKey(r.owner, r.name)));
   const href = (t: Tab) => `/explore?${new URLSearchParams({ q, tab: t })}`;
 
   return (
@@ -84,6 +116,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         )}
       </PageHeader>
 
+      {q && tab === "repos" && <RepoFilters q={q} filters={filters} />}
       {q && tab === "posts" && <PostResults q={q} />}
       {q && tab === "people" && <PeopleResults q={q} />}
 
@@ -112,12 +145,16 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           {!q && <SectionTitle icon={<SparkleIcon className="size-[18px]" />}>New this week</SectionTitle>}
           {repos.length === 0 ? (
             <p className="px-4 py-12 text-center text-sm text-ink-2">
-              {q ? `No repositories matched “${q}”.` : "No new repositories this week yet."}
+              {!q
+                ? "No new repositories this week yet."
+                : filters.discussed
+                  ? `No repositories matching “${q}” have posts on OpenHub yet.`
+                  : `No repositories matched “${q}”.`}
             </p>
           ) : (
             <div className="divide-y divide-line">
               {repos.map((r) => (
-                <RepoRow key={r.fullName} repo={r} />
+                <RepoRow key={r.fullName} repo={r} posts={posts.get(repoKey(r.owner, r.name)) ?? 0} />
               ))}
             </div>
           )}

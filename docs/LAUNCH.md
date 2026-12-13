@@ -314,6 +314,13 @@ after a deploy that touches it.
       posts"). × drops someone for good; Follow takes them off the list.
       Someone B blocks or mutes never appears. With an empty Following
       feed, the list shows above "Your Following feed is empty".
+- [ ] Explore, search "parser", Repositories: pick Language → rust, Stars
+      → 1k+, Active and Most stars; each pill turns accent, the URL holds
+      them, and the results are Rust repositories with at least 1,000
+      stars pushed in the last 30 days, most stars first. Typing
+      `language:go` in the box with the Rust pill on still searches Rust.
+      A repository with OpenHub posts shows the reply glyph and its count;
+      Discussed keeps only those. × clears every filter.
 - [ ] Account menu → Edit profile (`/settings/profile`): change the bio and
       website and save; the profile shows them. Turn off Top languages:
       the chips go. Unpin the pinned post from here. On a phone, your

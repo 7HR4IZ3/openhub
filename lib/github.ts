@@ -230,10 +230,11 @@ export async function getReadme(
   }
 }
 
-export async function searchRepos(query: string): Promise<RepoSummary[]> {
-  const q = query.trim().slice(0, 200);
+export async function searchRepos(query: string, sort: "stars" | "updated" | null = null): Promise<RepoSummary[]> {
+  const q = query.trim().slice(0, 256);
   if (!q) return [];
-  const res = await gh(`/search/repositories?q=${encodeURIComponent(q)}&per_page=20`, {
+  const order = sort ? `&sort=${sort}&order=desc` : "";
+  const res = await gh(`/search/repositories?q=${encodeURIComponent(q)}${order}&per_page=20`, {
     revalidate: 600,
     userFirst: true,
   });

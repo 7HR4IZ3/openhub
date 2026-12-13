@@ -1076,3 +1076,101 @@ export function compareHeadTarget(
   }
   return null;
 }
+
+/*
+ * Explore's repository filters (F37). They live in the URL (`lang`,
+ * `stars`, `active`, `discussed`, `sort`) and become GitHub search
+ * qualifiers here; a qualifier of the same kind typed in the box gives way
+ * to the filter.
+ */
+
+export const STAR_FILTERS = { "100": 100, "1k": 1000, "10k": 10000 } as const;
+export type StarFilter = keyof typeof STAR_FILTERS;
+export type RepoSort = "best" | "stars" | "updated";
+export type RepoFilters = {
+  lang: string | null;
+  stars: StarFilter | null;
+  /** Pushed in the last 30 days. */
+  active: boolean;
+  /** Only repositories with posts on OpenHub (applied after the search). */
+  discussed: boolean;
+  sort: RepoSort;
+};
+export const ACTIVE_DAYS = 30;
+/** Posts counted per repository for Explore's results; more shows as "100+". */
+export const DISCUSSED_CAP = 100;
+/** Languages offered in the filter menu; any valid language works in the URL. */
+export const FILTER_LANGUAGES = [
+  "c",
+  "c#",
+  "c++",
+  "go",
+  "java",
+  "javascript",
+  "kotlin",
+  "php",
+  "python",
+  "ruby",
+  "rust",
+  "swift",
+  "typescript",
+  "zig",
+];
+
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+/** Reads the filters from search parameters, ignoring anything malformed. */
+export function parseRepoFilters(params: Record<string, string | string[] | undefined>): RepoFilters {
+  const lang = first(params.lang)?.trim().toLowerCase() ?? "";
+  const stars = first(params.stars) ?? "";
+  const sort = first(params.sort) ?? "";
+  return {
+    lang: lang && isValidLanguage(lang) ? lang : null,
+    stars: stars in STAR_FILTERS ? (stars as StarFilter) : null,
+    active: first(params.active) === "1",
+    discussed: first(params.discussed) === "1",
+    sort: sort === "stars" || sort === "updated" ? sort : "best",
+  };
+}
+
+/** The filters as search parameters, leaving defaults out. */
+export function repoFilterParams(f: RepoFilters): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (f.lang) out.lang = f.lang;
+  if (f.stars) out.stars = f.stars;
+  if (f.active) out.active = "1";
+  if (f.discussed) out.discussed = "1";
+  if (f.sort !== "best") out.sort = f.sort;
+  return out;
+}
+
+/**
+ * The GitHub search for a typed query and the filters: `q` with the filter
+ * qualifiers added (and typed ones of the same kind removed), and the sort.
+ */
+export function repoSearchQuery(
+  typed: string,
+  f: RepoFilters,
+  now: number,
+): { q: string; sort: "stars" | "updated" | null } {
+  let q = typed.trim();
+  const strip = (name: string) => {
+    q = q.replace(new RegExp(`(^|\\s)${name}:("[^"]*"|\\S+)`, "gi"), " ");
+  };
+  const parts: string[] = [];
+  if (f.lang) {
+    strip("language");
+    parts.push(`language:${/[\s#+]/.test(f.lang) ? `"${f.lang}"` : f.lang}`);
+  }
+  if (f.stars) {
+    strip("stars");
+    parts.push(`stars:>=${STAR_FILTERS[f.stars]}`);
+  }
+  if (f.active) {
+    strip("pushed");
+    const since = new Date(now - ACTIVE_DAYS * 86_400_000).toISOString().slice(0, 10);
+    parts.push(`pushed:>=${since}`);
+  }
+  q = [q.replace(/\s+/g, " ").trim(), ...parts].filter(Boolean).join(" ");
+  return { q, sort: f.sort === "best" ? null : f.sort };
+}

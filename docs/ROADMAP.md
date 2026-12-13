@@ -71,7 +71,7 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 - [x] **F34 Trending on OpenHub.** Most-discussed repositories and posts over 24 hours and 7 days.
 - [x] **F35 Search posts and people.** Full-text search beside repository search.
 - [ ] **F36 Topic and language pages.** `/t/rust`: top posts, active repositories, people. _(Pages with the newest posts, and topic chips on repositories and posts, are done; active repositories and people are next.)_
-- [ ] **F37 Explore filters.** Language, stars, recently active, has discussion, good first read.
+- [x] **F37 Explore filters.** Language, stars, recently active, has discussion, good first read (3b.5).
 - [ ] **F39 Repository hub.** Top posts, most-discussed files (a heatmap on the tree), active people, followers.
 - [ ] **F40 Readable picks.** Small, well-structured repositories for learners.
 - [x] **F41 Discussion markers in the reader.** Lines that posts quote are marked in the gutter; open the thread in place.

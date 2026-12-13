@@ -180,6 +180,14 @@ small, pinned code excerpts that posts quote.
   Indexes: `by_owner` (`ownerId`, `at`) for reading, `by_owner_post` for
   de-duplication, `by_owner_actor`, `by_owner_repo` and `by_owner_tag` for
   unfollows, `by_post_reason_actor` for deletes and for undoing a repost.
+- **Explore filters:** the Repositories tab reads `lang`, `stars`,
+  `active`, `discussed` and `sort` from the URL (`parseRepoFilters`) and
+  turns them into GitHub search qualifiers and a sort
+  (`repoSearchQuery`, both in `lib/source.ts`); a qualifier of the same
+  kind typed in the box gives way to the filter. `repos.discussed` counts
+  posts for a results page (one `posts.by_repo_kind` read per repository,
+  at most 20, counted to 100), which the page shows and the Discussed
+  filter applies.
 - **Suggested people** (`convex/people.ts`): `people.suggested` computes
   "Who to read" on read from bounded indexed reads (followed repositories'
   maintainers and posters, followed tags' posters, the viewer's recent
