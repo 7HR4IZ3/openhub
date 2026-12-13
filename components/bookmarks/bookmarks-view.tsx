@@ -3,7 +3,6 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { DotsHorizontalIcon, Pencil1Icon, PlusIcon, TrashIcon } from "@radix-ui/react-icons";
 import { useMutation, useQuery } from "convex/react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
@@ -11,11 +10,9 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import { PostList } from "@/components/posts/post-list";
 import { NameDialog } from "@/components/ui/name-dialog";
+import { CHIP, Chip, ChipRow } from "@/components/ui/chips";
 import { MAX_FOLDER_NAME } from "@/lib/source";
 import { cn } from "@/lib/utils";
-
-const CHIP =
-  "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap transition-colors";
 
 /** Bookmarks: a row of folder chips over the saved posts. */
 export function BookmarksView({ folder }: { folder: string | null }) {
@@ -90,47 +87,25 @@ export function FolderChips({
   menu?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-1 border-b border-line pr-2">
-      <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-3 pr-2 pl-4">
-        <Chip href="/bookmarks" active={current === null}>
-          All
+    <ChipRow end={menu}>
+      <Chip href="/bookmarks" active={current === null}>
+        All
+      </Chip>
+      {folders.map((f) => (
+        <Chip key={f._id} href={`/bookmarks?folder=${f._id}`} active={current === f._id}>
+          {f.name}
+          <span className="text-ink-3 tabular-nums">{f.count}</span>
         </Chip>
-        {folders.map((f) => (
-          <Chip key={f._id} href={`/bookmarks?folder=${f._id}`} active={current === f._id}>
-            {f.name}
-            <span className="text-ink-3 tabular-nums">{f.count}</span>
-          </Chip>
-        ))}
-        <button
-          type="button"
-          onClick={onCreate}
-          aria-label="New folder"
-          className={cn(CHIP, "border-dashed border-line-strong px-2 text-ink-3 hover:bg-sunken hover:text-ink")}
-        >
-          <PlusIcon />
-        </button>
-      </div>
-      {menu}
-    </div>
-  );
-}
-
-function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      replace
-      scroll={false}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        CHIP,
-        active
-          ? "border-accent bg-accent-soft font-medium text-accent [&>span]:text-accent/70"
-          : "border-line text-ink-2 hover:bg-sunken hover:text-ink",
-      )}
-    >
-      {children}
-    </Link>
+      ))}
+      <button
+        type="button"
+        onClick={onCreate}
+        aria-label="New folder"
+        className={cn(CHIP, "border-dashed border-line-strong px-2 text-ink-3 hover:bg-sunken hover:text-ink")}
+      >
+        <PlusIcon />
+      </button>
+    </ChipRow>
   );
 }
 

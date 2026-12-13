@@ -10,6 +10,7 @@ import {
   BookmarkGlyph,
   GitHubGlyph,
   HomeGlyph,
+  LibraryGlyph,
   PenGlyph,
   PersonGlyph,
   SearchGlyph,
@@ -61,6 +62,13 @@ function useItems(): { items: Item[]; loading: boolean } {
       label: "Bookmarks",
       icon: BookmarkGlyph,
       match: (p) => p.startsWith("/bookmarks"),
+      sideOnly: true,
+    });
+    items.push({
+      href: "/snippets",
+      label: "Library",
+      icon: LibraryGlyph,
+      match: (p) => p.startsWith("/snippets"),
       sideOnly: true,
     });
     items.push({

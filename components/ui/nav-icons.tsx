@@ -78,6 +78,16 @@ export function BellGlyph({ active, className }: GlyphProps) {
   );
 }
 
+/** The snippet library: a stack of cards. Active is a heavier stroke. */
+export function LibraryGlyph({ active, className }: GlyphProps) {
+  return (
+    <svg {...base} className={className} strokeWidth={active ? 2.4 : 1.75}>
+      <rect x="4" y="9" width="16" height="11" rx="2" />
+      <path d="M6.5 6h11M9 3h6" />
+    </svg>
+  );
+}
+
 export function BookmarkGlyph({ active, className }: GlyphProps) {
   return (
     <svg {...base} className={className}>

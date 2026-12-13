@@ -193,6 +193,17 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 - **Post menu** ("…" in a post's header, signed in): Delete on your own
   posts; on others', Mute @x, Mute owner/repo (when it quotes code), and in
   danger red Block @x (which asks to confirm) and Report post.
+- **Library** (`/snippets`, `components/snippets/`; "Library" with a stack
+  glyph in the side nav, and a stack button on your own profile on phones):
+  newest first, with repository chips once there are two. Each card is a
+  line in `ink-3` (a fork icon and "from @x", or "from a deleted post", then
+  the date) with a "…" menu (Share in a post, Edit lines, Edit note, Delete
+  snippet), the source card, and the note in Newsreader. Tapping the note
+  edits it in place; without one, a quiet "Add a note". Edit lines swaps
+  the code for a small sunken form with two mono number fields. The
+  reader's selection toolbar has an outline Save icon after Discuss that
+  turns accent with the heavier stroke once saved. A post's "…" menu has
+  Save to library (a submenu of files when it quotes several).
 - **Bookmark folders** (`components/bookmarks/`): `/bookmarks` opens with a
   row of chips that scrolls sideways: All, each folder with its count in
   `ink-3`, and a dashed + for a new folder. The open chip is accent on

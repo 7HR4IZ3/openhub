@@ -319,6 +319,9 @@ export const MAX_COMPOSE_PARTS = 10;
 export const MAX_FOLDERS = 50;
 export const MAX_FOLDER_NAME = 40;
 
+/** How long a snippet's private note can be. */
+export const MAX_SNIPPET_NOTE = 2_000;
+
 export function partParam(index: number): string {
   return index === 0 ? "s" : `s${index}`;
 }

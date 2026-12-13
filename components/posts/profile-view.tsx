@@ -1,6 +1,7 @@
 "use client";
 
 import { BookmarkIcon, CalendarIcon, ExitIcon, GearIcon, GitHubLogoIcon, LockClosedIcon } from "@radix-ui/react-icons";
+import { LibraryIcon } from "@/components/ui/action-icons";
 import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
@@ -82,6 +83,11 @@ export function ProfileView({ login }: { login: string }) {
                       <Button asChild variant="outline" size="sm" className="rounded-full md:hidden">
                         <Link href="/bookmarks" aria-label="Bookmarks" title="Bookmarks">
                           <BookmarkIcon />
+                        </Link>
+                      </Button>
+                      <Button asChild variant="outline" size="sm" className="rounded-full md:hidden">
+                        <Link href="/snippets" aria-label="Library" title="Library">
+                          <LibraryIcon />
                         </Link>
                       </Button>
                       <Button asChild variant="outline" size="sm" className="rounded-full md:hidden">

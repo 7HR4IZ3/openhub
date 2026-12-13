@@ -41,8 +41,8 @@ small, pinned code excerpts that posts quote.
 | `lib/source.ts` | Pure helpers shared by Next.js and Convex: line ranges, path safety, URL building, language detection |
 | `components/settings` | `/settings/privacy`: blocked accounts and mutes |
 | `components/moderation` | The report dialog and `/admin/reports` (queue and log) |
-| `convex/` | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `quote.ts` (every code fetch), `pools.ts` (workpools), `migrations.ts` |
-| `proxy.ts` | Refreshes the session before each request; keeps signed-out users off `/compose` |
+| `convex/` | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `quote.ts` (every code fetch), `bookmarks.ts` (folders), `snippets.ts` (the library), `pools.ts` (workpools), `migrations.ts` |
+| `proxy.ts` | Refreshes the session before each request; keeps signed-out users off `/compose`, `/bookmarks`, `/snippets` and the other private pages |
 
 ## Data model (Convex)
 
@@ -117,6 +117,14 @@ small, pinned code excerpts that posts quote.
   `follow:<day>`), with the latest three actors, a count, `latestAt` and
   `readAt`. `inboxes` holds each user's unread count, apart from `users`, so
   a busy inbox doesn't re-run every query that shows that user.
+- `snippets`: each person's private library of excerpts (`by_owner`,
+  `by_owner_repo`, and `by_owner_lines` on the commit, path and range, so
+  saving the same lines twice returns the first). `snippets.save` and
+  `reslice` are actions that fetch through `fetchSources` and spend the
+  `snippet` limit (300 a day) on insert; `fork` copies one source of a post
+  the owner can see, with `forkOf` naming the post, the source and its
+  author for the credit. `note` is private Markdown of at most 2,000
+  characters. Only the owner can read or change a snippet.
 - `likes` and `comments`: the v2 tables, emptied by the v3 migrations and
   then dropped. Until then, v3 fields on `posts` are optional and reads
   accept both shapes.

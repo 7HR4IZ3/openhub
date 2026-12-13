@@ -3,7 +3,7 @@ import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convexAuth";
 // Browsing is public. The proxy refreshes the session up front so Server
 // Components see a current token, and keeps signed-out users off the pages
 // that only make sense with an account.
-const SIGNED_IN_ONLY = ["/compose", "/bookmarks", "/notifications", "/settings/privacy", "/admin/reports"];
+const SIGNED_IN_ONLY = ["/compose", "/bookmarks", "/snippets", "/notifications", "/settings/privacy", "/admin/reports"];
 
 export default convexAuthNextjsProxy(async (request, { isAuthenticated }) => {
   if (SIGNED_IN_ONLY.includes(request.nextUrl.pathname) && !(await isAuthenticated())) {

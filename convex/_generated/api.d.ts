@@ -30,6 +30,7 @@ import type * as quote from "../quote.js";
 import type * as ranking from "../ranking.js";
 import type * as reports from "../reports.js";
 import type * as repos from "../repos.js";
+import type * as snippets from "../snippets.js";
 import type * as social from "../social.js";
 import type * as triggers from "../triggers.js";
 import type * as users from "../users.js";
@@ -64,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   ranking: typeof ranking;
   reports: typeof reports;
   repos: typeof repos;
+  snippets: typeof snippets;
   social: typeof social;
   triggers: typeof triggers;
   users: typeof users;

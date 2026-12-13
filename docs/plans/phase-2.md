@@ -258,7 +258,7 @@ deleted or unknown folder falls back to All.
 - deleting a folder keeps every bookmark;
 - another person's folder can't be used.
 
-### 2.6 Snippet library and notes (F26, F28) — M
+### 2.6 Snippet library and notes (F26, F28) — M (done)
 
 **Model:** a snippet is a private saved excerpt.
 
@@ -299,7 +299,15 @@ deleted or unknown folder falls back to All.
 - the note length is limited;
 - a private repository can't be saved.
 
-### 2.7 Fork a snippet (F33) — S
+*As built:* a third index, `by_owner_lines`, finds the same lines at the
+same commit, so saving twice costs no fetch. Reslicing onto lines already
+saved is refused ("You already saved those lines."). The repository filter
+is a chip row shown once the library spans two repositories; `snippets.repos`
+walks `by_owner_repo` one `first()` per repository (at most 30). Notes and
+lines are edited inline on the card; the reader's Save is an icon button
+that turns accent once saved.
+
+### 2.7 Fork a snippet (F33) — S (post forks done; snippet forks ship with 2.8)
 
 - **Fork:** take someone else's code into your library, credited, then change
   its range or note.
@@ -321,6 +329,13 @@ deleted or unknown folder falls back to All.
 **Done when:** tests cover forking an invisible post (refused), forking from
 a private collection (refused), and the credit surviving the original's
 deletion.
+
+*As built (posts):* `snippets.fork({ postId, sourceIndex })` is a mutation,
+since nothing is fetched. `forkOf` also stores the original author, so the
+credit can name them; a post that is removed, gone or no longer visible to
+the owner shows "from a deleted post". Held posts can't be forked. Save to
+library stays open after a click and turns into "Saved to library" with a
+check. Forking a snippet from a collection arrives with collections.
 
 ### 2.8 Collections (F27) — M
 

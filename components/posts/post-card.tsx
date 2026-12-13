@@ -33,6 +33,7 @@ import {
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import { NameDialog } from "@/components/ui/name-dialog";
 import { FolderChoices } from "@/components/bookmarks/folder-choices";
+import { SaveToLibrary } from "@/components/snippets/save-to-library";
 import { MAX_FOLDER_NAME, readerTreeUrl } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
@@ -474,7 +475,7 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
   const toDialog = useRef(false);
   const author = post.author;
   const source = post.sources[0];
-  if (!post.viewerIsAuthor && !author && !post.viewerBookmarked) return null;
+  if (!post.viewerIsAuthor && !author && !post.viewerBookmarked && post.sources.length === 0) return null;
   return (
     <>
       <Menu.Root>
@@ -504,6 +505,7 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
                 <AnsweredIcon className="size-[15px]" /> {answerFor.accepted ? "Undo accept" : "Accept answer"}
               </Menu.Item>
             )}
+            <SaveToLibrary post={post} />
             {post.viewerBookmarked && (
               <Menu.Sub>
                 <Menu.SubTrigger className={MENU_ITEM}>

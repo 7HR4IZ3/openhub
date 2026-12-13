@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDraft } from "@/components/posts/draft";
+import { SaveLines } from "./save-lines";
 import {
   composeSearch,
   encodePath,
@@ -169,7 +170,7 @@ export function CodeViewer({
           <div
             role="toolbar"
             aria-label="Selected lines"
-            className="flex max-w-full items-center gap-0.5 sm:gap-1 rounded-2xl border border-line-strong bg-surface/95 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur-xl"
+            className="relative flex max-w-full items-center gap-0.5 sm:gap-1 rounded-2xl border border-line-strong bg-surface/95 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur-xl"
           >
             <span className="px-2 text-[13px] font-medium whitespace-nowrap">{formatLineLabel(range)}</span>
             {tooMany ? (
@@ -181,6 +182,16 @@ export function CodeViewer({
                     <ChatBubbleIcon /> Discuss
                   </Link>
                 </Button>
+                <SaveLines
+                  key={`${range.start}-${range.end}`}
+                  owner={owner}
+                  repo={repo}
+                  sha={sha}
+                  refName={refName}
+                  path={path}
+                  start={range.start}
+                  end={range.end}
+                />
                 {addHref && (
                   <Button asChild size="sm" variant="outline" title="Add these lines to the post you're writing">
                     <Link href={addHref}>

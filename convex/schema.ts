@@ -32,6 +32,15 @@ export const vSource = v.object(sourceFields);
 export const vPostSource = v.object({ kind: v.literal("lines"), ...sourceFields });
 export type PostSource = Infer<typeof vPostSource>;
 
+/** A forked snippet's origin: one source of a post, credited to its author. */
+export const vForkOf = v.object({
+  kind: v.literal("post"),
+  id: v.id("posts"),
+  sourceIndex: v.number(),
+  authorId: v.id("users"),
+});
+export type ForkOf = Infer<typeof vForkOf>;
+
 export const REACTION_KINDS = ["like", "til", "bug", "clean", "wow"] as const;
 export type ReactionKind = (typeof REACTION_KINDS)[number];
 export const vReactionKind = v.union(
@@ -331,6 +340,23 @@ export default defineSchema({
     .index("by_pair", ["userId", "postId"])
     .index("by_post", ["postId"])
     .index("by_user_folder", ["userId", "folderId"]),
+
+  /**
+   * A person's private saved excerpts. Nobody else sees one unless its owner
+   * puts it in a public collection, and nobody else ever sees `note`.
+   */
+  snippets: defineTable({
+    ownerId: v.id("users"),
+    source: vPostSource,
+    repoKey: v.string(),
+    /** Private Markdown, at most 2,000 characters. */
+    note: v.union(v.string(), v.null()),
+    /** Where a forked snippet came from, for its credit. */
+    forkOf: v.union(vForkOf, v.null()),
+  })
+    .index("by_owner", ["ownerId"])
+    .index("by_owner_repo", ["ownerId", "repoKey"])
+    .index("by_owner_lines", ["ownerId", "source.commitSha", "source.path", "source.startLine", "source.endLine"]),
 
   /** A person's bookmark folders. `count` is kept by the bookmarks trigger. */
   bookmarkFolders: defineTable({

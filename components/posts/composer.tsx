@@ -21,14 +21,14 @@ export function errorMessage(e: unknown): string {
 }
 
 /** The characters left, shown once fewer than 500 remain. */
-export function Remaining({ length }: { length: number }) {
-  const remaining = MAX_BODY - length;
+export function Remaining({ length, max = MAX_BODY }: { length: number; max?: number }) {
+  const remaining = max - length;
   return (
     <span
       className={cn("text-xs tabular-nums text-ink-3", remaining < 200 && "text-ink-2", remaining < 0 && "text-danger")}
       aria-live="polite"
     >
-      {remaining < 500 ? remaining : ""}
+      {remaining < Math.min(500, max / 4) ? remaining : ""}
     </span>
   );
 }
