@@ -1,9 +1,16 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
+import { query, type QueryCtx } from "./_generated/server";
 import { mutation } from "./functions";
-import { requireWriter } from "./guards";
+import { requireUser, requireWriter } from "./guards";
 import { enforceLimit } from "./limits";
+import { toPublicUser, vPostView, vPublicUser } from "./model";
 import { vReactionKind } from "./schema";
-import { canSee } from "./visibility";
+import { canSee, toVisibleViews } from "./visibility";
+
+// ---------------------------------------------------------------- reactions
 
 /**
  * Sets the viewer's reaction to a post: one per person, so a new kind
@@ -33,5 +40,157 @@ export const react = mutation({
       await ctx.db.insert("reactions", { postId, userId: user._id, kind });
     }
     return kind;
+  },
+});
+
+/** Who reacted to a post, optionally only with one kind (then newest first). */
+export const reactors = query({
+  args: {
+    postId: v.id("posts"),
+    kind: v.union(vReactionKind, v.null()),
+    paginationOpts: paginationOptsValidator,
+  },
+  returns: paginationResultValidator(v.object({ user: vPublicUser, kind: vReactionKind })),
+  handler: async (ctx, { postId, kind, paginationOpts }) => {
+    const base = ctx.db.query("reactions");
+    const indexed =
+      kind === null
+        ? base.withIndex("by_post_user", (q) => q.eq("postId", postId))
+        : base.withIndex("by_post_kind", (q) => q.eq("postId", postId).eq("kind", kind));
+    const page = await indexed.order("desc").paginate(paginationOpts);
+    const rows = [];
+    for (const r of page.page) {
+      const user = await ctx.db.get(r.userId);
+      if (user && !user.suspendedAt) rows.push({ user: toPublicUser(user), kind: r.kind });
+    }
+    return { ...page, page: rows };
+  },
+});
+
+// ---------------------------------------------------------------- bookmarks
+
+/** Saves or unsaves a post. Bookmarks are private. */
+export const setBookmark = mutation({
+  args: { postId: v.id("posts"), saved: v.boolean() },
+  returns: v.boolean(),
+  handler: async (ctx, { postId, saved }) => {
+    const user = await requireWriter(ctx, "save posts");
+    const existing = await ctx.db
+      .query("bookmarks")
+      .withIndex("by_pair", (q) => q.eq("userId", user._id).eq("postId", postId))
+      .unique();
+    if (!saved) {
+      if (existing) await ctx.db.delete(existing._id);
+      return false;
+    }
+    if (existing) return true;
+    const post = await ctx.db.get(postId);
+    if (post === null || post.removedAt || !(await canSee(ctx, user._id, post))) {
+      throw new ConvexError("This post isn't available.");
+    }
+    await enforceLimit(ctx, user, "react");
+    await ctx.db.insert("bookmarks", { userId: user._id, postId });
+    return true;
+  },
+});
+
+/** The viewer's saved posts, most recently saved first. */
+export const bookmarks = query({
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(vPostView),
+  handler: async (ctx, { paginationOpts }) => {
+    const user = await requireUser(ctx, "see your bookmarks");
+    const page = await ctx.db
+      .query("bookmarks")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .order("desc")
+      .paginate(paginationOpts);
+    const posts = [];
+    for (const b of page.page) {
+      const post = await ctx.db.get(b.postId);
+      if (post) posts.push(post);
+    }
+    return { ...page, page: await toVisibleViews(ctx, user._id, posts, { tombstones: false }) };
+  },
+});
+
+// ---------------------------------------------------------------- follows
+
+async function followRow(ctx: QueryCtx, followerId: Id<"users">, followeeId: Id<"users">) {
+  return await ctx.db
+    .query("follows")
+    .withIndex("by_pair", (q) => q.eq("followerId", followerId).eq("followeeId", followeeId))
+    .unique();
+}
+
+export const follow = mutation({
+  args: { userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    const me = await requireWriter(ctx, "follow people");
+    if (userId === me._id) throw new ConvexError("You can't follow yourself.");
+    const them = await ctx.db.get(userId);
+    if (them === null) throw new ConvexError("That account doesn't exist.");
+    if (await followRow(ctx, me._id, userId)) return null;
+    await enforceLimit(ctx, me, "follow");
+    await ctx.db.insert("follows", { followerId: me._id, followeeId: userId });
+    return null;
+  },
+});
+
+export const unfollow = mutation({
+  args: { userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    // Suspended people may still unfollow.
+    const me = await requireUser(ctx, "unfollow people");
+    const row = await followRow(ctx, me._id, userId);
+    if (row) await ctx.db.delete(row._id);
+    return null;
+  },
+});
+
+const vFollowEntry = v.object({ user: vPublicUser, viewerFollows: v.boolean(), isViewer: v.boolean() });
+
+async function followEntries(ctx: QueryCtx, ids: Id<"users">[]) {
+  const viewerId = await getAuthUserId(ctx);
+  const entries = [];
+  for (const id of ids) {
+    const user = await ctx.db.get(id);
+    if (user === null || (user.suspendedAt && user._id !== viewerId)) continue;
+    entries.push({
+      user: toPublicUser(user),
+      viewerFollows: viewerId !== null && viewerId !== id && (await followRow(ctx, viewerId, id)) !== null,
+      isViewer: viewerId === id,
+    });
+  }
+  return entries;
+}
+
+/** People who follow `userId`, most recent first. */
+export const followers = query({
+  args: { userId: v.id("users"), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(vFollowEntry),
+  handler: async (ctx, { userId, paginationOpts }) => {
+    const page = await ctx.db
+      .query("follows")
+      .withIndex("by_followee", (q) => q.eq("followeeId", userId))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...page, page: await followEntries(ctx, page.page.map((f) => f.followerId)) };
+  },
+});
+
+/** People `userId` follows, most recent first. */
+export const following = query({
+  args: { userId: v.id("users"), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(vFollowEntry),
+  handler: async (ctx, { userId, paginationOpts }) => {
+    const page = await ctx.db
+      .query("follows")
+      .withIndex("by_follower", (q) => q.eq("followerId", userId))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...page, page: await followEntries(ctx, page.page.map((f) => f.followeeId)) };
   },
 });

@@ -2,10 +2,10 @@
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
+  BookmarkFilledIcon,
+  BookmarkIcon,
   ChatBubbleIcon,
   DotsHorizontalIcon,
-  HeartFilledIcon,
-  HeartIcon,
   Link2Icon,
   TrashIcon,
 } from "@radix-ui/react-icons";
@@ -15,11 +15,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { PostView } from "@/convex/model";
-import type { ReactionKind } from "@/convex/schema";
+import type { ReactionCounts, ReactionKind } from "@/convex/schema";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
 import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
+import { REACTIONS, ReactionButton } from "./reactions";
 import { SourceCard } from "./source-card";
 
 /**
@@ -110,23 +111,48 @@ export function PostCard({ post, variant = "feed" }: { post: PostView; variant?:
             <SourceCard key={i} source={source} className="mt-3" collapseAfter={detail ? 40 : 14} />
           ))}
 
-          <PostActions post={post} href={href} />
+          <PostActions post={post} href={href} detail={detail} />
         </div>
       </div>
     </article>
   );
 }
 
-function PostActions({ post, href }: { post: PostView; href: string }) {
+function PostActions({ post, href, detail }: { post: PostView; href: string; detail: boolean }) {
   const { isAuthenticated } = useConvexAuth();
   const router = useRouter();
   const react = useMutation(api.social.react);
-  const [optimistic, setOptimistic] = useState<{ reaction: ReactionKind | null; total: number } | null>(null);
+  const setBookmark = useMutation(api.social.setBookmark);
+  const [optimistic, setOptimistic] = useState<{ reaction: ReactionKind | null; counts: ReactionCounts } | null>(null);
+  const [saved, setSaved] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const reaction = optimistic ? optimistic.reaction : post.viewerReaction;
-  const total = optimistic?.total ?? post.reactionTotal;
-  const reacted = reaction !== null;
+  const counts = optimistic?.counts ?? post.reactionCounts;
+  const total = REACTIONS.reduce((n, r) => n + counts[r.kind], 0);
+  const bookmarked = saved ?? post.viewerBookmarked;
+
+  function requireSignIn() {
+    if (isAuthenticated) return false;
+    router.push(`/signin?next=${encodeURIComponent(href)}`);
+    return true;
+  }
+
+  async function choose(kind: ReactionKind | null) {
+    if (requireSignIn() || kind === reaction) return;
+    const next = { ...counts };
+    if (reaction) next[reaction] = Math.max(0, next[reaction] - 1);
+    if (kind) next[kind] += 1;
+    setOptimistic({ reaction: kind, counts: next });
+    setError(null);
+    try {
+      await react({ postId: post._id, kind });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setOptimistic(null);
+    }
+  }
 
   return (
     <div className="-ml-2 mt-2 flex items-center gap-1 text-[13px] text-ink-3">
@@ -138,33 +164,29 @@ function PostActions({ post, href }: { post: PostView; href: string }) {
         <ChatBubbleIcon />
         <span className="tabular-nums">{post.replyCount > 0 ? formatCount(post.replyCount) : ""}</span>
       </Link>
+      <ReactionButton reaction={reaction} total={total} counts={counts} onReact={(k) => void choose(k)} />
       <button
         type="button"
-        aria-pressed={reacted}
-        aria-label={reacted ? "Remove reaction" : "Like"}
+        aria-pressed={bookmarked}
+        aria-label={bookmarked ? "Remove bookmark" : "Bookmark"}
         onClick={async () => {
-          if (!isAuthenticated) {
-            router.push(`/signin?next=${encodeURIComponent(href)}`);
-            return;
-          }
-          const next = reacted ? null : ("like" as const);
-          setOptimistic({ reaction: next, total: total + (reacted ? -1 : 1) });
+          if (requireSignIn()) return;
+          setSaved(!bookmarked);
           setError(null);
           try {
-            await react({ postId: post._id, kind: next });
+            await setBookmark({ postId: post._id, saved: !bookmarked });
           } catch (e) {
             setError(errorMessage(e));
           } finally {
-            setOptimistic(null);
+            setSaved(null);
           }
         }}
         className={cn(
-          "flex h-9 items-center gap-1.5 rounded-full px-2 hover:bg-like/10 hover:text-like",
-          reacted && "text-like",
+          "flex h-9 items-center rounded-full px-2 hover:bg-accent-soft hover:text-accent",
+          bookmarked && "text-accent",
         )}
       >
-        {reacted ? <HeartFilledIcon /> : <HeartIcon />}
-        <span className="tabular-nums">{total > 0 ? formatCount(total) : ""}</span>
+        {bookmarked ? <BookmarkFilledIcon /> : <BookmarkIcon />}
       </button>
       <button
         type="button"
@@ -179,6 +201,11 @@ function PostActions({ post, href }: { post: PostView; href: string }) {
         <Link2Icon />
         <span aria-live="polite">{copied ? "Copied" : ""}</span>
       </button>
+      {detail && total > 0 && (
+        <Link href={`${href}/reactions`} className="ml-auto rounded px-2 py-1 text-[13px] hover:text-ink hover:underline">
+          {formatCount(total)} {total === 1 ? "reaction" : "reactions"}
+        </Link>
+      )}
       {error && (
         <span role="alert" className="ml-1 truncate text-[12px] text-danger">
           {error}

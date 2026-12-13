@@ -53,6 +53,16 @@ export type ReactionCounts = Infer<typeof vReactionCounts>;
 export const vRole = v.union(v.literal("user"), v.literal("moderator"), v.literal("admin"));
 export type Role = Infer<typeof vRole>;
 
+export const vNotificationKind = v.union(
+  v.literal("reaction"),
+  v.literal("reply"),
+  v.literal("repost"),
+  v.literal("quote"),
+  v.literal("follow"),
+  v.literal("mention"),
+);
+export type NotificationKind = Infer<typeof vNotificationKind>;
+
 /** Why a post's content is gone while its row stays for its thread. */
 export const vRemovedReason = v.union(v.literal("author"), v.literal("moderator"));
 
@@ -60,15 +70,21 @@ export default defineSchema({
   users: defineTable({
     githubId: v.string(),
     login: v.string(),
+    /** `login` lowercased, for @mentions (GitHub logins ignore case). */
+    loginLower: v.optional(v.string()),
     name: v.union(v.string(), v.null()),
     avatarUrl: v.union(v.string(), v.null()),
     /** Absent means "user". */
     role: v.optional(vRole),
     /** Set while the account is suspended: it can read but not write. */
     suspendedAt: v.optional(v.union(v.number(), v.null())),
+    /** Kept by the follows trigger. Absent means 0. */
+    followerCount: v.optional(v.number()),
+    followingCount: v.optional(v.number()),
   })
     .index("by_githubId", ["githubId"])
-    .index("by_login", ["login"]),
+    .index("by_login", ["login"])
+    .index("by_login_lower", ["loginLower"]),
 
   /**
    * Top-level posts and replies. Fields marked "v3" are optional only until
@@ -120,6 +136,48 @@ export default defineSchema({
     .index("by_post_user", ["postId", "userId"])
     .index("by_user", ["userId"])
     .index("by_post_kind", ["postId", "kind"]),
+
+  follows: defineTable({
+    followerId: v.id("users"),
+    followeeId: v.id("users"),
+  })
+    .index("by_follower", ["followerId"])
+    .index("by_followee", ["followeeId"])
+    .index("by_pair", ["followerId", "followeeId"]),
+
+  /** Private saves. `folderId` arrives with bookmark folders (F20). */
+  bookmarks: defineTable({
+    userId: v.id("users"),
+    postId: v.id("posts"),
+  })
+    .index("by_user", ["userId"])
+    .index("by_pair", ["userId", "postId"])
+    .index("by_post", ["postId"]),
+
+  /**
+   * One row per group: "Ana and 4 others reacted to your post" is one row
+   * with `groupKey` "reaction:<postId>", the latest three actors and a count.
+   */
+  notifications: defineTable({
+    userId: v.id("users"),
+    kind: vNotificationKind,
+    groupKey: v.string(),
+    postId: v.union(v.id("posts"), v.null()),
+    /** The most recent actors first, at most three. */
+    actorIds: v.array(v.id("users")),
+    count: v.number(),
+    latestAt: v.number(),
+    readAt: v.union(v.number(), v.null()),
+  })
+    .index("by_user_latest", ["userId", "latestAt"])
+    .index("by_user_kind", ["userId", "kind", "latestAt"])
+    .index("by_user_group", ["userId", "groupKey"]),
+
+  /** Each user's unread notification count, kept apart from `users` so a busy inbox doesn't re-run every query that shows the user. */
+  inboxes: defineTable({
+    userId: v.id("users"),
+    unread: v.number(),
+  }).index("by_user", ["userId"]),
 
   /** v2: migrated into `reactions` (kind "like"), then dropped. */
   likes: defineTable({

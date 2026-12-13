@@ -35,6 +35,7 @@ export async function makeUser(
       login: fields.login ?? `user${n}`,
       name: fields.name ?? null,
       avatarUrl: null,
+      loginLower: (fields.login ?? `user${n}`).toLowerCase(),
       role: fields.role ?? "user",
       suspendedAt: fields.suspendedAt ?? null,
     }),

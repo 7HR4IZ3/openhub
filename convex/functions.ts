@@ -12,3 +12,9 @@ import { triggers } from "./triggers";
 
 export const mutation = customMutation(rawMutation, customCtx(triggers.wrapDB));
 export const internalMutation = customMutation(rawInternalMutation, customCtx(triggers.wrapDB));
+
+/** For data migrations: triggers keep counts, but nobody is notified. */
+export const quietInternalMutation = customMutation(
+  rawInternalMutation,
+  customCtx((ctx) => triggers.wrapDB({ ...ctx, quiet: true })),
+);

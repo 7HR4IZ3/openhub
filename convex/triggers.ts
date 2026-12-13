@@ -2,7 +2,9 @@ import { Triggers } from "convex-helpers/server/triggers";
 import { internal } from "./_generated/api";
 import type { DataModel, Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
+import { extractMentions } from "../lib/source";
 import { emptyReactionCounts } from "./model";
+import { notify } from "./notify";
 import { fanoutPool } from "./pools";
 
 /**
@@ -10,10 +12,15 @@ import { fanoutPool } from "./pools";
  * write that causes them. Count patches go through `innerDb` so they don't
  * fire the posts trigger again.
  */
-export const triggers = new Triggers<DataModel>();
+export type WriteCtx = MutationCtx & {
+  /** Set by migrations: keep counts, but send no notifications. */
+  quiet?: boolean;
+};
 
-type TriggerCtx = MutationCtx & { innerDb: MutationCtx["db"] };
-type Counter = "replyCount" | "quoteCount";
+export const triggers = new Triggers<DataModel, WriteCtx>();
+
+type TriggerCtx = WriteCtx & { innerDb: MutationCtx["db"] };
+type Counter = "replyCount" | "quoteCount" | "bookmarkCount";
 
 async function bump(ctx: TriggerCtx, postId: Id<"posts">, field: Counter, by: 1 | -1): Promise<Doc<"posts"> | null> {
   const post = await ctx.db.get(postId);
@@ -28,8 +35,12 @@ async function bump(ctx: TriggerCtx, postId: Id<"posts">, field: Counter, by: 1 
 triggers.register("posts", async (ctx, change) => {
   if (change.operation === "insert") {
     const post = change.newDoc;
-    if (post.replyToId) await bump(ctx, post.replyToId, "replyCount", 1);
+    const parent = post.replyToId ? await bump(ctx, post.replyToId, "replyCount", 1) : null;
     if (post.quoteOfId) await bump(ctx, post.quoteOfId, "quoteCount", 1);
+    if (!ctx.quiet) {
+      if (parent) await notify(ctx, { userId: parent.authorId, actorId: post.authorId, kind: "reply", postId: parent._id });
+      await notifyMentions(ctx, post.authorId, change.id, post.body, parent?.authorId ?? null);
+    }
     if (post.isReply === false) {
       await fanoutPool.enqueueMutation(ctx, internal.fanout.fanOutPost, { postId: change.id });
     }
@@ -44,6 +55,30 @@ triggers.register("posts", async (ctx, change) => {
     await ctx.scheduler.runAfter(0, internal.posts.deleteChildren, { postId: change.id });
   }
 });
+
+/** Notifies people mentioned in a new post, except whoever the reply notification already reached. */
+async function notifyMentions(
+  ctx: TriggerCtx,
+  authorId: Id<"users">,
+  postId: Id<"posts">,
+  body: string,
+  alreadyNotified: Id<"users"> | null,
+) {
+  for (const login of extractMentions(body)) {
+    const target =
+      (await ctx.db
+        .query("users")
+        .withIndex("by_login_lower", (q) => q.eq("loginLower", login))
+        .first()) ??
+      (await ctx.db
+        .query("users")
+        .withIndex("by_login", (q) => q.eq("login", login))
+        .first());
+    if (target && target._id !== alreadyNotified) {
+      await notify(ctx, { userId: target._id, actorId: authorId, kind: "mention", postId });
+    }
+  }
+}
 
 triggers.register("reactions", async (ctx, change) => {
   const postId = change.newDoc?.postId ?? change.oldDoc!.postId;
@@ -60,4 +95,29 @@ triggers.register("reactions", async (ctx, change) => {
     total += 1;
   }
   await ctx.innerDb.patch(postId, { reactionCounts: counts, reactionTotal: Math.max(0, total) });
+  // Only a new reaction notifies: changing its kind or removing it doesn't.
+  if (change.operation === "insert" && !ctx.quiet) {
+    await notify(ctx, { userId: post.authorId, actorId: change.newDoc.userId, kind: "reaction", postId });
+  }
+});
+
+triggers.register("bookmarks", async (ctx, change) => {
+  if (change.operation === "insert") await bump(ctx, change.newDoc.postId, "bookmarkCount", 1);
+  if (change.operation === "delete") await bump(ctx, change.oldDoc.postId, "bookmarkCount", -1);
+});
+
+triggers.register("follows", async (ctx, change) => {
+  const row = change.newDoc ?? change.oldDoc!;
+  const by = change.operation === "insert" ? 1 : change.operation === "delete" ? -1 : 0;
+  if (by === 0) return;
+  const [follower, followee] = await Promise.all([ctx.db.get(row.followerId), ctx.db.get(row.followeeId)]);
+  if (follower) {
+    await ctx.innerDb.patch(follower._id, { followingCount: Math.max(0, (follower.followingCount ?? 0) + by) });
+  }
+  if (followee) {
+    await ctx.innerDb.patch(followee._id, { followerCount: Math.max(0, (followee.followerCount ?? 0) + by) });
+  }
+  if (by === 1 && !ctx.quiet) {
+    await notify(ctx, { userId: row.followeeId, actorId: row.followerId, kind: "follow", postId: null });
+  }
 });

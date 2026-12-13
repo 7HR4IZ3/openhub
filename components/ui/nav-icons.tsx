@@ -65,3 +65,23 @@ export function GitHubGlyph({ className }: GlyphProps) {
     </svg>
   );
 }
+
+export function BellGlyph({ active, className }: GlyphProps) {
+  return (
+    <svg {...base} className={className}>
+      <path
+        d="M6.25 16.5V10.5a5.75 5.75 0 0 1 11.5 0v6l1.5 2H4.75z"
+        fill={active ? "currentColor" : "none"}
+      />
+      <path d="M10 20.5a2.1 2.1 0 0 0 4 0" />
+    </svg>
+  );
+}
+
+export function BookmarkGlyph({ active, className }: GlyphProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M6.5 4.75h11v15l-5.5-3.75-5.5 3.75z" fill={active ? "currentColor" : "none"} />
+    </svg>
+  );
+}

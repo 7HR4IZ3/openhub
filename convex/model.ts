@@ -49,6 +49,7 @@ export const vPostView = v.object({
   replyCount: v.number(),
   author: v.union(vPublicUser, v.null()),
   viewerReaction: v.union(vReactionKind, v.null()),
+  viewerBookmarked: v.boolean(),
   viewerIsAuthor: v.boolean(),
   /** Set when the post is a tombstone: its content is gone, its thread stays. */
   removed: v.union(v.literal("author"), v.literal("moderator"), v.null()),

@@ -46,8 +46,9 @@ The theme follows the system setting (`prefers-color-scheme`).
 - **Tablet (768–1279px):** icon-only navigation (76px). The right rail appears from 1024px.
 - **Phone (<768px):** no global top bar. Each page has one compact sticky
   header (`components/shell/page-header.tsx`): the avatar or a back button, the
-  title, and optional actions. A bottom tab bar holds Home, Explore, and your
-  profile (or Sign in). Signed-in users get a floating Write button on Home,
+  title, and optional actions. A bottom tab bar holds Home, Explore,
+  Notifications and your profile (or Home, Explore and Sign in). Bookmarks
+  are in the side navigation, and on phones a button on your own profile. Signed-in users get a floating Write button on Home,
   Explore and profiles. The page header and the tab bar slide away while
   scrolling down and come back on any scroll up
   (`components/shell/use-scroll-hidden.ts`). The tab bar is hidden on Write
@@ -84,3 +85,29 @@ icons are Radix Icons. The navigation uses its own 24px glyphs
 (`components/ui/nav-icons.tsx`), which are filled when active. Touch targets
 are at least 36px, and 44px in the mobile navigation. Route-level
 `loading.tsx` skeletons mirror the real layout (the reader and Explore).
+
+### Social components
+
+- **Post actions:** Reply (count), React, Bookmark, Copy link. On a post's
+  own page, "N reactions" on the right opens the list of who reacted.
+- **Reactions** (`components/posts/reactions.tsx`): a tap likes or removes
+  your reaction. Long-press on touch, half a second of hover with a mouse, or
+  the small arrow opens the picker: ❤️ Like, 💡 TIL, 🐛 Bug?, ✨ Clean,
+  🤯 Mind-blown, each with its count. It is a Radix menu, so arrow keys,
+  Enter and Escape work. The button shows your reaction's emoji (or the
+  heart), the two most used kinds when they aren't all likes, and the total.
+- **Threads:** a reply's page shows its ancestors above it, joined by a 2px
+  line under the avatars, then the post, the reply box and its direct
+  replies. A reply with its own replies shows "Show N replies". A deleted
+  post with replies is a tombstone: a dashed avatar outline and "This post
+  was deleted by its author." on a sunken pill.
+- **Tabs** (`components/ui/tabs.tsx`): under a page header, the active tab
+  semibold with a 3px accent underline. Route tabs (Followers / Following)
+  are links; in-place tabs (Notifications, Reactions) are buttons.
+- **Follow button:** a solid pill "Follow", or an outline "Following" that
+  turns into a red "Unfollow" on hover.
+- **Notifications:** one row per group, with the kind's icon in a 40px
+  column, up to three overlapping avatars, "Ana and 4 others reacted to your
+  post", the time, and two lines of the post. Unread rows have a 3px accent
+  bar on the left. The bell carries an accent badge with the unread count,
+  in the side navigation and the tab bar.

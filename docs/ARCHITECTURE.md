@@ -56,6 +56,14 @@ small, pinned code excerpts that posts quote.
   replies), `by_reply_to`, `by_root`, `by_quote_of`.
 - `reactions`: one per person per post, with a `kind` (`like`, `til`, `bug`,
   `clean`, `wow`).
+- `follows`: `followerId`, `followeeId` (`by_follower`, `by_followee`,
+  `by_pair`). The trigger keeps `users.followerCount` and `followingCount`.
+- `bookmarks`: private saves (`by_user`, `by_pair`, `by_post`). The trigger
+  keeps `posts.bookmarkCount`, which only feeds ranking.
+- `notifications`: one row per group (`groupKey` is `kind:postId`, or
+  `follow:<day>`), with the latest three actors, a count, `latestAt` and
+  `readAt`. `inboxes` holds each user's unread count, apart from `users`, so
+  a busy inbox doesn't re-run every query that shows that user.
 - `likes` and `comments`: the v2 tables, emptied by the v3 migrations and
   then dropped. Until then, v3 fields on `posts` are optional and reads
   accept both shapes.
@@ -76,7 +84,16 @@ triggers in `convex/triggers.ts` run in the same transaction as the write:
 - a reaction changes its post's `reactionCounts` and `reactionTotal`;
 - a new top-level post is enqueued on the `fanout` workpool (a no-op until
   the Following feed);
-- a deleted post schedules removal of its reactions in batches.
+- a deleted post schedules removal of its reactions and bookmarks in batches;
+- a follow changes both people's counts;
+- new reactions, replies, follows and @mentions notify (`convex/notify.ts`),
+  skipping your own actions and suspended actors. Migrations run through
+  `quietInternalMutation`, which keeps counts but sends nothing.
+
+Notifications are grouped: a new event folds into the recipient's existing
+group for the same kind and post, moves it to the top and marks it unread.
+Unread groups are therefore always the newest, so "mark all read" walks from
+the top and stops at the first read one.
 
 Writes that add content pass `requireWriter` (`convex/guards.ts`), which
 rejects signed-out and suspended users, and spend a named rate limit

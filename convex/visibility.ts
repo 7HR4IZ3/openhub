@@ -79,6 +79,13 @@ async function buildView(
           .query("reactions")
           .withIndex("by_post_user", (q) => q.eq("postId", post._id).eq("userId", viewerId))
           .unique();
+  const bookmark =
+    viewerId === null
+      ? null
+      : await ctx.db
+          .query("bookmarks")
+          .withIndex("by_pair", (q) => q.eq("userId", viewerId).eq("postId", post._id))
+          .unique();
   const removed = post.removedAt ? (post.removedReason ?? "author") : null;
   return {
     _id: post._id,
@@ -92,6 +99,7 @@ async function buildView(
     ...postCounts(post),
     author: removed || author === null ? null : toPublicUser(author),
     viewerReaction: reaction?.kind ?? null,
+    viewerBookmarked: bookmark !== null,
     viewerIsAuthor: viewerId === post.authorId,
     removed,
   };

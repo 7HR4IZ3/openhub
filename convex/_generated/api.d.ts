@@ -15,6 +15,8 @@ import type * as guards from "../guards.js";
 import type * as limits from "../limits.js";
 import type * as migrations from "../migrations.js";
 import type * as model from "../model.js";
+import type * as notifications from "../notifications.js";
+import type * as notify from "../notify.js";
 import type * as pools from "../pools.js";
 import type * as posts from "../posts.js";
 import type * as social from "../social.js";
@@ -36,6 +38,8 @@ declare const fullApi: ApiFromModules<{
   limits: typeof limits;
   migrations: typeof migrations;
   model: typeof model;
+  notifications: typeof notifications;
+  notify: typeof notify;
   pools: typeof pools;
   posts: typeof posts;
   social: typeof social;

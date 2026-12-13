@@ -22,6 +22,7 @@ export const createUser = internalMutation({
     return await ctx.db.insert("users", {
       githubId: p.id,
       login: p.login,
+      loginLower: p.login.toLowerCase(),
       name: p.name ?? null,
       avatarUrl: p.avatarUrl ?? null,
       role: isListedAdmin(p.login) ? "admin" : "user",
@@ -42,6 +43,7 @@ export const onSignIn = internalMutation({
     const p = method.profile;
     await ctx.db.patch(userId, {
       login: p.login,
+      loginLower: p.login.toLowerCase(),
       name: p.name ?? null,
       avatarUrl: p.avatarUrl ?? null,
       ...(isListedAdmin(p.login) ? { role: "admin" as const } : {}),
@@ -66,6 +68,49 @@ export const viewer = query({
     const user = await ctx.db.get(userId);
     if (user === null) return null;
     return { ...toPublicUser(user), role: roleOf(user), suspended: !!user.suspendedAt };
+  },
+});
+
+/** A profile page's header: the person, their counts, and how they relate to the viewer. */
+export const profile = query({
+  args: { login: v.string() },
+  returns: v.union(
+    v.object({
+      user: vPublicUser,
+      followerCount: v.number(),
+      followingCount: v.number(),
+      viewerFollows: v.boolean(),
+      followsViewer: v.boolean(),
+      isViewer: v.boolean(),
+    }),
+    v.null(),
+  ),
+  handler: async (ctx, { login }) => {
+    const user =
+      (await ctx.db
+        .query("users")
+        .withIndex("by_login", (q) => q.eq("login", login))
+        .first()) ??
+      (await ctx.db
+        .query("users")
+        .withIndex("by_login_lower", (q) => q.eq("loginLower", login.toLowerCase()))
+        .first());
+    if (user === null) return null;
+    const viewerId = await getAuthUserId(ctx);
+    const pair = async (followerId: typeof user._id, followeeId: typeof user._id) =>
+      (await ctx.db
+        .query("follows")
+        .withIndex("by_pair", (q) => q.eq("followerId", followerId).eq("followeeId", followeeId))
+        .unique()) !== null;
+    const isViewer = viewerId === user._id;
+    return {
+      user: toPublicUser(user),
+      followerCount: user.followerCount ?? 0,
+      followingCount: user.followingCount ?? 0,
+      viewerFollows: viewerId !== null && !isViewer && (await pair(viewerId, user._id)),
+      followsViewer: viewerId !== null && !isViewer && (await pair(user._id, viewerId)),
+      isViewer,
+    };
   },
 });
 

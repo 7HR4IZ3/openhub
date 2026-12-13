@@ -1,19 +1,23 @@
 "use client";
 
-import { CalendarIcon, ExitIcon, GitHubLogoIcon } from "@radix-ui/react-icons";
+import { BookmarkIcon, CalendarIcon, ExitIcon, GitHubLogoIcon } from "@radix-ui/react-icons";
 import { useQuery } from "convex/react";
+import Link from "next/link";
 import { api } from "@/convex/_generated/api";
 import { useSignOut, useViewer } from "@/components/shell/account";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FollowButton } from "@/components/people/follow-button";
+import { formatCount } from "@/lib/utils";
 import { PostList, PostSkeletons } from "./post-list";
 
 const joined = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
 
 export function ProfileView({ login }: { login: string }) {
-  const user = useQuery(api.users.byLogin, { login });
+  const profile = useQuery(api.users.profile, { login });
+  const user = profile === undefined ? undefined : (profile?.user ?? null);
   const { viewer } = useViewer();
   const signOut = useSignOut();
   const isSelf = !!user && viewer?._id === user._id;
@@ -72,19 +76,45 @@ export function ProfileView({ login }: { login: string }) {
                     </a>
                   </Button>
                   {isSelf && (
-                    <Button variant="outline" size="sm" className="rounded-full" onClick={signOut}>
-                      <ExitIcon /> Sign out
-                    </Button>
+                    <>
+                      <Button asChild variant="outline" size="sm" className="rounded-full md:hidden">
+                        <Link href="/bookmarks" aria-label="Bookmarks">
+                          <BookmarkIcon />
+                        </Link>
+                      </Button>
+                      <Button variant="outline" size="sm" className="rounded-full" onClick={signOut}>
+                        <ExitIcon /> Sign out
+                      </Button>
+                    </>
+                  )}
+                  {profile && !isSelf && (
+                    <FollowButton userId={user._id} login={user.login} following={profile.viewerFollows} />
                   )}
                 </div>
               </div>
               <h2 className="mt-3 font-serif text-[26px] leading-tight font-semibold tracking-tight">
                 {user.name ?? user.login}
               </h2>
-              <p className="text-[15px] text-ink-3">@{user.login}</p>
+              <p className="flex items-center gap-2 text-[15px] text-ink-3">
+                @{user.login}
+                {profile?.followsViewer && (
+                  <span className="rounded bg-sunken px-1.5 py-0.5 text-[12px] font-medium text-ink-2">Follows you</span>
+                )}
+              </p>
               <p className="mt-3 flex items-center gap-1.5 text-[14px] text-ink-3">
                 <CalendarIcon /> Joined {joined.format(user.joinedAt)}
               </p>
+              {profile && (
+                <p className="mt-2.5 flex gap-5 text-[14px] text-ink-3">
+                  <Link href={`/u/${user.login}/following`} className="hover:underline">
+                    <span className="font-semibold text-ink tabular-nums">{formatCount(profile.followingCount)}</span> Following
+                  </Link>
+                  <Link href={`/u/${user.login}/followers`} className="hover:underline">
+                    <span className="font-semibold text-ink tabular-nums">{formatCount(profile.followerCount)}</span>{" "}
+                    {profile.followerCount === 1 ? "Follower" : "Followers"}
+                  </Link>
+                </p>
+              )}
             </div>
             <div className="flex px-4" role="presentation">
               <span className="relative py-3 text-[15px] font-semibold">

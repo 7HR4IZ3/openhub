@@ -9,7 +9,8 @@ import { PostCard } from "./post-card";
 type Source =
   | { kind: "feed" }
   | { kind: "repo"; owner: string; repo: string }
-  | { kind: "author"; authorId: Id<"users"> };
+  | { kind: "author"; authorId: Id<"users"> }
+  | { kind: "bookmarks" };
 
 const PAGE = 15;
 
@@ -25,7 +26,10 @@ function usePosts(source: Source) {
     source.kind === "author" ? { authorId: source.authorId } : "skip",
     { initialNumItems: PAGE },
   );
-  return source.kind === "feed" ? feed : source.kind === "repo" ? repo : author;
+  const bookmarks = usePaginatedQuery(api.social.bookmarks, source.kind === "bookmarks" ? {} : "skip", {
+    initialNumItems: PAGE,
+  });
+  return { feed, repo, author, bookmarks }[source.kind];
 }
 
 export function PostList({ source, empty }: { source: Source; empty: ReactNode }) {

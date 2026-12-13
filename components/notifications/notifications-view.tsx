@@ -1,0 +1,181 @@
+"use client";
+
+import { ChatBubbleIcon, LoopIcon, PersonIcon, QuoteIcon } from "@radix-ui/react-icons";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { api } from "@/convex/_generated/api";
+import type { FunctionReturnType } from "convex/server";
+import { PageHeader } from "@/components/shell/page-header";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Tabs } from "@/components/ui/tabs";
+import { timeAgo } from "@/lib/utils";
+
+type Row = FunctionReturnType<typeof api.notifications.list>["page"][number];
+
+const PAGE = 30;
+
+export function NotificationsView() {
+  const [mentions, setMentions] = useState(false);
+  const unread = useQuery(api.notifications.unreadCount, {});
+  const markAllRead = useMutation(api.notifications.markAllRead);
+
+  // Opening the page reads everything; new ones that arrive while it is open stay marked until the next visit.
+  useEffect(() => {
+    void markAllRead({});
+  }, [markAllRead]);
+
+  return (
+    <>
+      <PageHeader title="Notifications" subtitle={unread ? `${unread} new` : undefined}>
+        <Tabs
+          label="Notification types"
+          items={[
+            { key: "all", label: "All", active: !mentions, onSelect: () => setMentions(false) },
+            { key: "mentions", label: "Mentions", active: mentions, onSelect: () => setMentions(true) },
+          ]}
+        />
+      </PageHeader>
+      <NotificationList key={String(mentions)} mentions={mentions} />
+    </>
+  );
+}
+
+function NotificationList({ mentions }: { mentions: boolean }) {
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.notifications.list,
+    { mentions },
+    { initialNumItems: PAGE },
+  );
+  if (status === "LoadingFirstPage") return <ListSkeleton />;
+  if (results.length === 0) {
+    return (
+      <div className="px-6 py-16 text-center">
+        <p className="font-serif text-xl">{mentions ? "No mentions yet" : "Nothing yet"}</p>
+        <p className="mx-auto mt-2 max-w-[42ch] text-sm text-ink-2">
+          {mentions
+            ? "When someone writes @your-login in a post, it shows up here."
+            : "Reactions, replies, mentions and new followers show up here."}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <>
+      <ol>
+        {results.map((n) => (
+          <NotificationRow key={n._id} n={n} />
+        ))}
+      </ol>
+      {status === "CanLoadMore" && (
+        <div className="flex justify-center py-4">
+          <Button variant="ghost" size="sm" onClick={() => loadMore(PAGE)}>
+            Show more
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+const VERB: Record<Row["kind"], string> = {
+  reaction: "reacted to your post",
+  reply: "replied to your post",
+  repost: "reposted your post",
+  quote: "quoted your post",
+  follow: "followed you",
+  mention: "mentioned you",
+};
+
+function who(n: Row) {
+  const first = n.actors[0]!;
+  const name = first.name ?? first.login;
+  const others = n.count - 1;
+  if (others <= 0) return <strong className="font-semibold">{name}</strong>;
+  if (others === 1 && n.actors[1]) {
+    return (
+      <>
+        <strong className="font-semibold">{name}</strong> and{" "}
+        <strong className="font-semibold">{n.actors[1].name ?? n.actors[1].login}</strong>
+      </>
+    );
+  }
+  return (
+    <>
+      <strong className="font-semibold">{name}</strong> and {others} others
+    </>
+  );
+}
+
+function KindIcon({ kind }: { kind: Row["kind"] }) {
+  const cls = "size-[22px]";
+  switch (kind) {
+    case "reaction":
+      return <span className="text-[20px] leading-none">❤️</span>;
+    case "reply":
+      return <ChatBubbleIcon className={`${cls} text-accent`} />;
+    case "repost":
+      return <LoopIcon className={`${cls} text-accent`} />;
+    case "quote":
+      return <QuoteIcon className={`${cls} text-accent`} />;
+    case "follow":
+      return <PersonIcon className={`${cls} text-accent`} />;
+    case "mention":
+      return <span className="font-mono text-[20px] leading-none font-semibold text-accent">@</span>;
+  }
+}
+
+function NotificationRow({ n }: { n: Row }) {
+  const router = useRouter();
+  const href = n.post ? `/posts/${n.post._id}` : `/u/${n.actors[0]!.login}`;
+  return (
+    <li
+      className="relative flex cursor-pointer gap-3 border-b border-line px-4 py-3.5 transition-colors hover:bg-surface/60"
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("a")) return;
+        router.push(href);
+      }}
+    >
+      {!n.read && <span aria-hidden className="absolute top-0 bottom-0 left-0 w-[3px] bg-accent" />}
+      <div className="flex w-10 shrink-0 justify-end pt-1">
+        <KindIcon kind={n.kind} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex -space-x-1.5">
+          {n.actors.map((a) => (
+            <Link key={a._id} href={`/u/${a.login}`} className="rounded-full ring-2 ring-bg" title={`@${a.login}`}>
+              <Avatar src={a.avatarUrl} name={a.login} size={30} />
+            </Link>
+          ))}
+        </div>
+        <p className="mt-2 text-[15px] leading-snug">
+          <Link href={href} className="hover:underline">
+            {who(n)} {VERB[n.kind]}
+          </Link>
+          <span className="text-ink-3"> · {timeAgo(n.latestAt)}</span>
+          {!n.read && <span className="sr-only"> (new)</span>}
+        </p>
+        {n.post?.excerpt && <p className="mt-1 line-clamp-2 font-serif text-[15px] text-ink-2">{n.post.excerpt}</p>}
+      </div>
+    </li>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div aria-hidden>
+      {Array.from({ length: 4 }, (_, i) => (
+        <div key={i} className="flex gap-3 border-b border-line px-4 py-4">
+          <div className="w-10" />
+          <div className="flex-1 space-y-2.5">
+            <div className="size-[30px] animate-pulse rounded-full bg-sunken" />
+            <div className="h-3.5 w-2/3 animate-pulse rounded bg-sunken" />
+            <div className="h-3.5 w-1/2 animate-pulse rounded bg-sunken" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

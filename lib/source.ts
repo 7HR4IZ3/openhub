@@ -225,3 +225,18 @@ export function parentDirs(path: string): string[] {
   for (let i = 1; i < parts.length; i++) out.push(parts.slice(0, i).join("/"));
   return out;
 }
+
+/**
+ * GitHub logins mentioned as `@login` in post text, lowercased, at most
+ * `limit`. Mentions inside code spans and blocks, and email addresses, don't
+ * count.
+ */
+export function extractMentions(text: string, limit = 10): string[] {
+  const prose = text.replace(/```[\s\S]*?(```|$)/g, " ").replace(/`[^`\n]*`/g, " ");
+  const found = new Set<string>();
+  for (const m of prose.matchAll(/(^|[^\w@/.-])@([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})(?![\w-])/g)) {
+    found.add(m[2]!.toLowerCase());
+    if (found.size >= limit) break;
+  }
+  return [...found];
+}

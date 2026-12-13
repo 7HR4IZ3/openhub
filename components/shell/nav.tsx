@@ -3,7 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
-import { GitHubGlyph, HomeGlyph, PenGlyph, PersonGlyph, SearchGlyph } from "@/components/ui/nav-icons";
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import {
+  BellGlyph,
+  BookmarkGlyph,
+  GitHubGlyph,
+  HomeGlyph,
+  PenGlyph,
+  PersonGlyph,
+  SearchGlyph,
+} from "@/components/ui/nav-icons";
 import { Wordmark } from "@/components/ui/wordmark";
 import { cn } from "@/lib/utils";
 import { AccountControl, useViewer } from "./account";
@@ -14,12 +24,23 @@ type Item = {
   label: string;
   icon: ComponentType<{ active?: boolean; className?: string }>;
   match: (p: string) => boolean;
+  /** Unread count shown on the icon. */
+  badge?: number;
+  /** Shown in the side nav only; phones reach it from the profile. */
+  sideOnly?: boolean;
 };
 
 function useItems(): { items: Item[]; loading: boolean } {
   const { viewer, loading } = useViewer();
+  const unread =
+    useQuery(api.notifications.unreadCount, viewer ? {} : "skip") ?? 0;
   const items: Item[] = [
-    { href: "/", label: "Home", icon: HomeGlyph, match: (p) => p === "/" || p.startsWith("/posts") },
+    {
+      href: "/",
+      label: "Home",
+      icon: HomeGlyph,
+      match: (p) => p === "/" || p.startsWith("/posts"),
+    },
     {
       href: "/explore",
       label: "Explore",
@@ -29,13 +50,33 @@ function useItems(): { items: Item[]; loading: boolean } {
   ];
   if (viewer) {
     items.push({
+      href: "/notifications",
+      label: "Notifications",
+      icon: BellGlyph,
+      match: (p) => p.startsWith("/notifications"),
+      badge: unread,
+    });
+    items.push({
+      href: "/bookmarks",
+      label: "Bookmarks",
+      icon: BookmarkGlyph,
+      match: (p) => p.startsWith("/bookmarks"),
+      sideOnly: true,
+    });
+    items.push({
       href: `/u/${viewer.login}`,
       label: "Profile",
       icon: PersonGlyph,
-      match: (p) => p === `/u/${viewer.login}`,
+      match: (p) =>
+        p === `/u/${viewer.login}` || p.startsWith(`/u/${viewer.login}/`),
     });
   } else if (!loading) {
-    items.push({ href: "/signin", label: "Sign in", icon: GitHubGlyph, match: (p) => p === "/signin" });
+    items.push({
+      href: "/signin",
+      label: "Sign in",
+      icon: GitHubGlyph,
+      match: (p) => p === "/signin",
+    });
   }
   return { items, loading };
 }
@@ -50,7 +91,14 @@ export function SideNav({ compact = false }: { compact?: boolean }) {
   const sideItems = items.filter((i) => i.href !== "/signin");
   // Responsive classes, or their always-collapsed equivalents.
   const c = compact
-    ? { center: "justify-center", full: "hidden", mark: "", label: "sr-only", pill: "size-12 self-center", glyph: "" }
+    ? {
+        center: "justify-center",
+        full: "hidden",
+        mark: "",
+        label: "sr-only",
+        pill: "size-12 self-center",
+        glyph: "",
+      }
     : {
         center: "max-xl:justify-center",
         full: "max-xl:hidden",
@@ -64,7 +112,10 @@ export function SideNav({ compact = false }: { compact?: boolean }) {
       <div className="flex flex-col gap-0.5">
         <Link
           href="/"
-          className={cn("mb-3 flex h-12 items-center rounded-lg px-3 hover:bg-sunken", c.center)}
+          className={cn(
+            "mb-3 flex h-12 items-center rounded-lg px-3 hover:bg-sunken",
+            c.center,
+          )}
           aria-label="OpenHub home"
         >
           <Wordmark className={c.full} />
@@ -86,8 +137,16 @@ export function SideNav({ compact = false }: { compact?: boolean }) {
                   active && "font-semibold",
                 )}
               >
-                <item.icon active={active} className="size-[26px] shrink-0" />
-                <span className={c.label}>{item.label}</span>
+                <span className="relative shrink-0">
+                  <item.icon active={active} className="size-[26px]" />
+                  <Badge count={item.badge} />
+                </span>
+                <span className={c.label}>
+                  {item.label}
+                  {item.badge ? (
+                    <span className="sr-only">, {item.badge} unread</span>
+                  ) : null}
+                </span>
               </Link>
             );
           })}
@@ -116,8 +175,21 @@ export function SideNav({ compact = false }: { compact?: boolean }) {
   );
 }
 
+function Badge({ count }: { count?: number }) {
+  if (!count) return null;
+  return (
+    <span
+      aria-hidden
+      className="absolute -top-1.5 -right-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] leading-none font-semibold text-bg ring-2 ring-bg tabular-nums"
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 const HIDE_TABS = ["/compose", "/signin"];
-const FAB_ROUTES = (p: string) => p === "/" || p.startsWith("/u/") || p.startsWith("/explore");
+const FAB_ROUTES = (p: string) =>
+  p === "/" || p.startsWith("/u/") || p.startsWith("/explore");
 
 /** Phone tab bar and floating Write button. Both slide away while scrolling down. */
 export function MobileTabBar() {
@@ -150,24 +222,32 @@ export function MobileTabBar() {
         )}
       >
         <ul className="mx-auto flex h-14 max-w-md items-stretch">
-          {items.map((item) => {
-            const active = item.match(pathname);
-            return (
-              <li key={item.href} className="flex-1">
-                <Link
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "relative flex h-full flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-ink-3 transition-colors active:text-ink",
-                    active && "text-ink",
-                  )}
-                >
-                  <item.icon active={active} className="size-6" />
-                  {item.label}
-                </Link>
-              </li>
-            );
-          })}
+          {items
+            .filter((item) => !item.sideOnly)
+            .map((item) => {
+              const active = item.match(pathname);
+              return (
+                <li key={item.href} className="flex-1">
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex h-full flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-ink-3 transition-colors active:text-ink",
+                      active && "text-ink",
+                    )}
+                  >
+                    <span className="relative">
+                      <item.icon active={active} className="size-6" />
+                      <Badge count={item.badge} />
+                    </span>
+                    {item.label}
+                    {item.badge ? (
+                      <span className="sr-only">, {item.badge} unread</span>
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
         </ul>
       </nav>
     </>

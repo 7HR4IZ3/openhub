@@ -1,12 +1,12 @@
 import { Migrations } from "@convex-dev/migrations";
 import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
-import { internalMutation } from "./functions";
+import { quietInternalMutation } from "./functions";
 import { emptyReactionCounts, postSources } from "./model";
 
 /**
- * Data migrations, run through the wrapped `internalMutation` so the
- * triggers keep counts exact while rows move. Every migration is safe to
+ * Data migrations, run through `quietInternalMutation` so the triggers keep
+ * counts exact while rows move, without notifying anyone. Every migration is safe to
  * run twice.
  *
  * Run them after a deploy that adds one (finished ones are skipped):
@@ -14,7 +14,9 @@ import { emptyReactionCounts, postSources } from "./model";
  *   npx convex run migrations:runAll --prod   # production
  * or run `migrations:runAll` from the Functions page of the dashboard.
  */
-export const migrations = new Migrations<DataModel>(components.migrations, { internalMutation });
+export const migrations = new Migrations<DataModel>(components.migrations, {
+  internalMutation: quietInternalMutation,
+});
 
 export const run = migrations.runner();
 
@@ -98,12 +100,13 @@ export const likesToReactions = migrations.define({
   },
 });
 
-/** Gives v2 users an explicit role. */
+/** Gives v2 users an explicit role and a lowercased login. */
 export const usersToV3 = migrations.define({
   table: "users",
   migrateOne: async (_ctx, user) => {
-    if (user.role !== undefined && user.suspendedAt !== undefined) return;
-    return { role: user.role ?? "user", suspendedAt: user.suspendedAt ?? null };
+    const loginLower = user.login.toLowerCase();
+    if (user.role !== undefined && user.suspendedAt !== undefined && user.loginLower === loginLower) return;
+    return { role: user.role ?? "user", suspendedAt: user.suspendedAt ?? null, loginLower };
   },
 });
 

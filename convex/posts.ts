@@ -348,7 +348,7 @@ export const remove = mutation({
 
 const CHILD_BATCH = 200;
 
-/** Removes a deleted post's reactions (and any v2 likes or comments) in batches. */
+/** Removes a deleted post's reactions and bookmarks (and any v2 likes or comments) in batches. */
 export const deleteChildren = internalMutation({
   args: { postId: v.id("posts") },
   returns: v.null(),
@@ -365,8 +365,12 @@ export const deleteChildren = internalMutation({
       .query("comments")
       .withIndex("by_post", (q) => q.eq("postId", postId))
       .take(CHILD_BATCH);
-    for (const row of [...reactions, ...likes, ...comments]) await ctx.db.delete(row._id);
-    if ([reactions, likes, comments].some((rows) => rows.length === CHILD_BATCH)) {
+    const bookmarks = await ctx.db
+      .query("bookmarks")
+      .withIndex("by_post", (q) => q.eq("postId", postId))
+      .take(CHILD_BATCH);
+    for (const row of [...reactions, ...bookmarks, ...likes, ...comments]) await ctx.db.delete(row._id);
+    if ([reactions, bookmarks, likes, comments].some((rows) => rows.length === CHILD_BATCH)) {
       await ctx.scheduler.runAfter(0, internal.posts.deleteChildren, { postId });
     }
     return null;
