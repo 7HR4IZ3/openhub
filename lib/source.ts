@@ -187,3 +187,41 @@ export function parseOrigins(value: string): string[] {
   }
   return [...out];
 }
+
+export type ReaderLocation = {
+  owner: string;
+  repo: string;
+  /** "root" is `/repos/o/r` at the default branch. */
+  mode: "root" | "tree" | "blob";
+  /** null at the root, where the default branch applies. */
+  ref: string | null;
+  path: string;
+};
+
+/** Parses a reader pathname such as `/repos/o/r/blob/main/src/a.ts`. */
+export function parseReaderPath(pathname: string): ReaderLocation | null {
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts[0] !== "repos" || parts.length < 3) return null;
+  let decoded: string[];
+  try {
+    decoded = parts.map((p) => decodeURIComponent(p));
+  } catch {
+    return null;
+  }
+  const [, owner, repo, mode, ref, ...rest] = decoded as [string, string, string, ...string[]];
+  if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) return null;
+  if (mode === undefined) return { owner, repo, mode: "root", ref: null, path: "" };
+  if ((mode !== "tree" && mode !== "blob") || !ref) return null;
+  const path = rest.join("/");
+  if (path && !isSafeRepoPath(path)) return null;
+  if (mode === "blob" && !path) return null;
+  return { owner, repo, mode, ref, path };
+}
+
+/** `a/b/c` → `["", "a", "a/b"]`: every folder above a path, starting at the root. */
+export function parentDirs(path: string): string[] {
+  const parts = path ? path.split("/") : [];
+  const out = [""];
+  for (let i = 1; i < parts.length; i++) out.push(parts.slice(0, i).join("/"));
+  return out;
+}

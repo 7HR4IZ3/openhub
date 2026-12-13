@@ -24,8 +24,8 @@ export function AppShell({
         Skip to content
       </a>
       <div className={cn("mx-auto flex w-full md:px-3", wide ? "max-w-[1680px]" : "max-w-[1265px]")}>
-        <aside className="hidden w-[76px] shrink-0 md:block xl:w-[260px]">
-          <SideNav />
+        <aside className={cn("hidden w-[76px] shrink-0 md:block", !wide && "xl:w-[260px]")}>
+          <SideNav compact={wide} />
         </aside>
         <main
           id="main"

@@ -10,7 +10,11 @@ small, pinned code excerpts that posts quote.
    directly in the reader.
 2. **Read.** `/repos/<owner>/<repo>/[tree|blob]/<ref>/<path>` renders the
    repository on the server. Every view resolves the ref to a commit SHA first,
-   so what you read is pinned.
+   so what you read is pinned. The repository layout
+   (`app/(reader)/repos/[owner]/[name]/layout.tsx`) holds the header and the
+   file tree, so moving between folders and files only re-renders the content
+   pane. The tree expands folders in place, loading each listing once from
+   `/api/repos/<owner>/<repo>/contents`, a server route that calls GitHub.
 3. **Select.** In a file, click a line number and shift-click to extend. The
    selection lives in the URL hash (`#L10-L24`).
 4. **Post.** *Discuss* opens `/compose` with the selection. The server shows
@@ -24,12 +28,13 @@ small, pinned code excerpts that posts quote.
 | Path | What lives there |
 | --- | --- |
 | `app/(social)/` | Feed-style pages that share the three-column shell: home, explore, compose, post, profile |
-| `app/(reader)/repos/...` | The code reader (wide shell, no right rail) |
+| `app/(reader)/repos/...` | The code reader (wide shell, no right rail). The repository layout keeps the header and file tree; the page renders the path bar and content |
+| `app/api/repos/.../contents` | Folder listings for the file tree (public repositories only) |
 | `app/auth/*` | Convex Auth route handlers (sign-in proxy, refresh, sign-out) |
 | `app/signin` | GitHub sign-in page |
 | `components/shell` | Navigation, account menu, page frame |
 | `components/posts` | Post card, source card, composer, comments, feed list |
-| `components/reader` | Repo header, file list, code viewer, README renderer |
+| `components/reader` | Repo header, file tree (sidebar and phone drawer), file list, code viewer, README renderer |
 | `lib/github.ts` | Server-only GitHub REST adapter (`import "server-only"`) |
 | `lib/highlight.ts` | Server-side Shiki highlighting for the reader |
 | `lib/source.ts` | Pure helpers shared by Next.js and Convex: line ranges, path safety, URL building, language detection |
@@ -79,7 +84,9 @@ The reader's GitHub calls use the Next.js fetch cache. Commit-addressed
 content (`contents`, `readme` at a SHA) is cached indefinitely, because it
 can't change. Repository metadata is cached for 5 minutes and branch-to-SHA
 resolution for 1 minute. Search is cached for 10 minutes and trending for an
-hour.
+hour. The file tree's listing route sends `Cache-Control` to match: immutable
+for a SHA, 60 seconds for a branch. In the browser, the tree keeps every
+listing it has loaded for as long as the repository stays open.
 
 ## Rendering
 

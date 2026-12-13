@@ -53,12 +53,19 @@ The theme follows the system setting (`prefers-color-scheme`).
   (`components/shell/use-scroll-hidden.ts`). The tab bar is hidden on Write
   and Sign in. The viewport uses `viewport-fit=cover`, and the bars pad
   themselves with `env(safe-area-inset-bottom)`.
-- **Reader:** wide shell without the right rail. The path bar is the sticky
-  header. On phones it starts with an up-one-folder button, or back at the
-  repository root, and long paths scroll sideways. On directory pages,
-  Discussion is a column on the right. On file pages, a folder sidebar sits on
-  the left, collapsed into a disclosure on phones. Above the code, a file bar
-  shows lines, size and language, a Raw link, and the wrap toggle.
+- **Reader:** wide shell without the right rail, and the left navigation
+  stays icon-only to leave room for code. The repository header and a file
+  tree stay on screen while you browse; only the content pane changes, with a
+  content-only skeleton while it loads. From 1024px the tree is a sticky 280px
+  sidebar; below that, a **Files** button in the path bar opens it as a drawer.
+  In the tree, the chevron expands a folder in place and the name opens it.
+  The open file or folder is highlighted and scrolled into view, and a small
+  dot shows a link that is still loading. The path bar is the sticky header.
+  It shows the ref and short commit on the right. On phones it starts with an
+  up-one-folder button, or back at the repository root, and long paths scroll
+  sideways. On folder pages, Discussion is a column on the right from 1280px
+  and follows the README below that. Above the code, a file bar shows lines,
+  size and language, a Raw link, and the wrap toggle.
 
 ## Code blocks
 

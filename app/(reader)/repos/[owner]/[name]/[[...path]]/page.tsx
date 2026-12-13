@@ -6,8 +6,8 @@ import { BackButton } from "@/components/shell/page-header";
 import { CodeViewer } from "@/components/reader/code-viewer";
 import { FileList } from "@/components/reader/file-list";
 import { MarkdownDoc } from "@/components/reader/markdown-doc";
-import { RepoHeader } from "@/components/reader/repo-header";
 import { RepoDiscussion } from "@/components/reader/repo-discussion";
+import { FilesButton } from "@/components/reader/repo-tree";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
 import {
   getContents,
@@ -20,7 +20,7 @@ import {
   type TreeEntry,
 } from "@/lib/github";
 import { highlightFile } from "@/lib/highlight";
-import { githubBlobUrl, isSafeRepoPath, languageFromPath, readerTreeUrl, splitLines } from "@/lib/source";
+import { githubBlobUrl, isSafeRepoPath, languageFromPath, readerTreeUrl, shortSha, splitLines } from "@/lib/source";
 import { formatBytes } from "@/lib/utils";
 
 type Params = { owner: string; name: string; path?: string[] };
@@ -64,8 +64,7 @@ export default async function RepoPage({ params }: { params: Promise<Params> }) 
 
   return (
     <div>
-      <RepoHeader repo={repo} refName={refName} sha={sha} />
-      <Breadcrumbs owner={o} repo={r} refName={refName} path={loc.path} />
+      <Breadcrumbs owner={o} repo={r} refName={refName} sha={sha} path={loc.path} />
       {loc.mode === "tree" ? (
         <TreeView repo={repo} sha={sha} refName={refName} dir={loc.path} />
       ) : (
@@ -75,7 +74,19 @@ export default async function RepoPage({ params }: { params: Promise<Params> }) 
   );
 }
 
-function Breadcrumbs({ owner, repo, refName, path }: { owner: string; repo: string; refName: string; path: string }) {
+function Breadcrumbs({
+  owner,
+  repo,
+  refName,
+  sha,
+  path,
+}: {
+  owner: string;
+  repo: string;
+  refName: string;
+  sha: string;
+  path: string;
+}) {
   const parts = path ? path.split("/") : [];
   const parent = parts.length > 1 ? parts.slice(0, -1).join("/") : "";
   // Up one folder, or back out of the reader from the repository root.
@@ -83,7 +94,7 @@ function Breadcrumbs({ owner, repo, refName, path }: { owner: string; repo: stri
   return (
     <nav
       aria-label="Path"
-      className="sticky top-0 z-20 flex h-11 items-center gap-1 border-b border-line bg-bg/90 pr-4 pl-2 backdrop-blur-xl md:px-6"
+      className="sticky top-0 z-20 flex h-11 items-center gap-2 border-b border-line bg-bg/90 pr-2 pl-2 backdrop-blur-xl md:pr-4 md:pl-6"
     >
       {up ? (
         <Link
@@ -123,6 +134,11 @@ function Breadcrumbs({ owner, repo, refName, path }: { owner: string; repo: stri
           );
         })}
       </ol>
+      <span className="shrink-0 font-mono text-[12px] text-ink-3 max-md:hidden" title={`Reading commit ${sha}`}>
+        {refName === sha ? "" : `${refName} @ `}
+        {shortSha(sha)}
+      </span>
+      <FilesButton className="ml-1 lg:hidden" />
     </nav>
   );
 }
@@ -141,8 +157,8 @@ async function TreeView({ repo, sha, refName, dir }: { repo: RepoSummary; sha: s
   const readmeDir = readme?.path.includes("/") ? readme.path.slice(0, readme.path.lastIndexOf("/")) : "";
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="min-w-0 lg:border-r lg:border-line">
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0 xl:border-r xl:border-line">
         <section aria-label="Files" className="border-b border-line">
           <FileList entries={entries} owner={repo.owner} repo={repo.name} refName={refName} dir={dir} />
         </section>
@@ -153,7 +169,7 @@ async function TreeView({ repo, sha, refName, dir }: { repo: RepoSummary; sha: s
           </section>
         )}
       </div>
-      <aside aria-label="Discussion" className="border-t border-line lg:border-t-0">
+      <aside aria-label="Discussion" className="border-t border-line xl:border-t-0">
         <RepoDiscussion owner={repo.owner} repo={repo.name} />
       </aside>
     </div>
@@ -161,67 +177,47 @@ async function TreeView({ repo, sha, refName, dir }: { repo: RepoSummary; sha: s
 }
 
 async function BlobView({ repo, sha, refName, path }: { repo: RepoSummary; sha: string; refName: string; path: string }) {
-  const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
   let file: FileContent;
-  let siblings: TreeEntry[] = [];
   try {
-    const [res, parent] = await Promise.all([
-      getContents(repo.owner, repo.name, sha, path),
-      getContents(repo.owner, repo.name, sha, dir).catch(() => null),
-    ]);
+    const res = await getContents(repo.owner, repo.name, sha, path);
     if (res.kind !== "file") notFound();
     file = res.file;
-    if (parent?.kind === "dir") siblings = parent.entries;
   } catch (e) {
     if (e instanceof GitHubError && e.kind === "not_found") notFound();
     return <GitHubErrorNote error={e} />;
   }
 
-  const fileList = (
-    <FileList entries={siblings} owner={repo.owner} repo={repo.name} refName={refName} dir={dir} currentPath={path} dense />
-  );
-
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <aside aria-label="Files in this folder" className="hidden border-r border-line lg:block">
-        <div className="sticky top-11 max-h-[calc(100dvh-2.75rem)] overflow-y-auto p-2">{fileList}</div>
-      </aside>
-      <div className="min-w-0">
-        {siblings.length > 0 && (
-          <details className="border-b border-line lg:hidden">
-            <summary className="cursor-pointer px-4 py-2.5 text-[13px] text-ink-2">Files in this folder</summary>
-            <div className="px-2 pb-2">{fileList}</div>
-          </details>
-        )}
-        {file.text === null ? (
-          <div className="px-6 py-16 text-center">
-            <p className="font-serif text-xl">
-              {file.reason === "too_large" ? "This file is too large to show here" : "This file isn't text"}
-            </p>
-            <p className="mt-2 text-sm text-ink-2">{formatBytes(file.size)}</p>
-            <a
-              href={githubBlobUrl(repo.owner, repo.name, sha, path)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-block text-sm font-medium text-accent hover:underline"
-            >
-              View it on GitHub
-            </a>
-          </div>
-        ) : (
-          <CodeViewer
-            html={await highlightFile(file.text, languageFromPath(path))}
-            lineCount={splitLines(file.text).length}
-            owner={repo.owner}
-            repo={repo.name}
-            sha={sha}
-            refName={refName}
-            path={path}
-            size={file.size}
-            language={languageFromPath(path) === "text" ? null : languageFromPath(path)}
-          />
-        )}
+  if (file.text === null) {
+    return (
+      <div className="px-6 py-16 text-center">
+        <p className="font-serif text-xl">
+          {file.reason === "too_large" ? "This file is too large to show here" : "This file isn't text"}
+        </p>
+        <p className="mt-2 text-sm text-ink-2">{formatBytes(file.size)}</p>
+        <a
+          href={githubBlobUrl(repo.owner, repo.name, sha, path)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-4 inline-block text-sm font-medium text-accent hover:underline"
+        >
+          View it on GitHub
+        </a>
       </div>
-    </div>
+    );
+  }
+
+  const language = languageFromPath(path);
+  return (
+    <CodeViewer
+      html={await highlightFile(file.text, language)}
+      lineCount={splitLines(file.text).length}
+      owner={repo.owner}
+      repo={repo.name}
+      sha={sha}
+      refName={refName}
+      path={path}
+      size={file.size}
+      language={language === "text" ? null : language}
+    />
   );
 }

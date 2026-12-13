@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  parentDirs,
+  parseReaderPath,
   parseOrigins,
   isSafeRepoPath,
   languageFromPath,
@@ -95,5 +97,31 @@ describe("parseOrigins", () => {
   });
   it("drops invalid and non-web entries", () => {
     expect(parseOrigins("javascript:alert(1), ftp://x.example, ,")).toEqual([]);
+  });
+});
+
+describe("parseReaderPath", () => {
+  it("parses root, tree and blob paths", () => {
+    expect(parseReaderPath("/repos/tokio-rs/mini-redis")).toEqual({
+      owner: "tokio-rs", repo: "mini-redis", mode: "root", ref: null, path: "",
+    });
+    expect(parseReaderPath("/repos/o/r/tree/main/src")).toMatchObject({ mode: "tree", ref: "main", path: "src" });
+    expect(parseReaderPath("/repos/o/r/blob/feature%2Fx/src/a%20b.ts")).toMatchObject({
+      mode: "blob", ref: "feature/x", path: "src/a b.ts",
+    });
+  });
+  it("rejects other and unsafe paths", () => {
+    expect(parseReaderPath("/explore")).toBeNull();
+    expect(parseReaderPath("/repos/o/r/blob/main")).toBeNull();
+    expect(parseReaderPath("/repos/o/r/tree/main/../x")).toBeNull();
+    expect(parseReaderPath("/repos/o/r/raw/main/a")).toBeNull();
+  });
+});
+
+describe("parentDirs", () => {
+  it("lists every folder above a path", () => {
+    expect(parentDirs("")).toEqual([""]);
+    expect(parentDirs("a")).toEqual([""]);
+    expect(parentDirs("a/b/c.ts")).toEqual(["", "a", "a/b"]);
   });
 });

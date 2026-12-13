@@ -1,11 +1,11 @@
 import { ExternalLinkIcon, GitHubLogoIcon, StarIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
 import type { RepoSummary } from "@/lib/github";
-import { readerTreeUrl, shortSha } from "@/lib/source";
+import { readerTreeUrl } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
 import { formatCount, timeAgo } from "@/lib/utils";
 
-export function RepoHeader({ repo, refName, sha }: { repo: RepoSummary; refName: string; sha: string }) {
+export function RepoHeader({ repo }: { repo: RepoSummary }) {
   return (
     <header className="border-b border-line px-4 pt-4 pb-4 md:px-6 md:pt-5">
       <div className="flex items-start justify-between gap-3">
@@ -57,13 +57,6 @@ export function RepoHeader({ repo, refName, sha }: { repo: RepoSummary; refName:
         <div>
           <dt className="sr-only">Last push</dt>
           <dd>Updated {timeAgo(new Date(repo.pushedAt).getTime())}</dd>
-        </div>
-        <div className="font-mono text-[12px]" title={`Reading commit ${sha}`}>
-          <dt className="sr-only">Commit</dt>
-          <dd>
-            {refName === sha ? "" : `${refName} @ `}
-            {shortSha(sha)}
-          </dd>
         </div>
       </dl>
     </header>
