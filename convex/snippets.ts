@@ -89,6 +89,13 @@ async function ownSnippet(ctx: QueryCtx, userId: Id<"users">, snippetId: Id<"sni
 }
 
 /** Saves a copy of `source` to the person's library, or returns the one already there. */
+function withoutProposal(source: PostSource): PostSource {
+  if (source.proposed === undefined) return source;
+  const rest = { ...source };
+  delete rest.proposed;
+  return rest;
+}
+
 async function insertSnippet(
   ctx: Parameters<typeof enforceLimit>[0],
   user: Doc<"users">,
@@ -98,6 +105,8 @@ async function insertSnippet(
   const existing = await sameLines(ctx, user._id, source);
   if (existing) return existing._id;
   await enforceLimit(ctx, user, "snippet");
+  // The library keeps the repository's code, never a suggestion.
+  source = withoutProposal(source);
   return await ctx.db.insert("snippets", {
     ownerId: user._id,
     source,
@@ -222,7 +231,7 @@ export const replaceSource = internalMutation({
     await ownSnippet(ctx, userId, snippetId);
     const clash = await sameLines(ctx, userId, source);
     if (clash && clash._id !== snippetId) throw new ConvexError("You already saved those lines.");
-    await ctx.db.patch(snippetId, { source });
+    await ctx.db.patch(snippetId, { source: withoutProposal(source) });
     return null;
   },
 });

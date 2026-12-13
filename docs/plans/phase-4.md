@@ -169,6 +169,13 @@ starts when it is published.
 **Done when:** tests cover the fetched original, the proposal limits, and
 the diff helper.
 
+**As built:** `tests/suggestions.test.ts`. Rather than a new source kind,
+a `lines` source gains an optional `proposed`, so markers, line comments,
+search and tags keep working on the original lines without changes.
+Suggestions show as a plain-text diff (not syntax-highlighted) so the
+proposal never looks like repository code. Proposals live in Write's tab
+copy, not in server drafts.
+
 ### 4.7 Diff posts (F12) — L
 
 - **Source kind:** `{ kind: "diff", owner, repo, baseSha, headSha, path,

@@ -21,6 +21,8 @@
   --mark: #fff3c9;
   --mark-edge: #e8b93a;
   --danger: #b42318;
+  --added: #e3f4e8;
+  --removed: #fbe9e7;
   color-scheme: light;
 }
 
@@ -44,6 +46,8 @@
     --mark: #3a3218;
     --mark-edge: #c79a2a;
     --danger: #f97066;
+    --added: #15301f;
+    --removed: #3a1c19;
     color-scheme: dark;
   }
 }
@@ -67,6 +71,8 @@
   --color-mark: var(--mark);
   --color-mark-edge: var(--mark-edge);
   --color-danger: var(--danger);
+  --color-added: var(--added);
+  --color-removed: var(--removed);
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
   --font-serif: var(--font-newsreader), "Iowan Old Style", Georgia, serif;

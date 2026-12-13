@@ -26,6 +26,8 @@ export const vSourceRef = v.object({
   path: v.string(),
   startLine: v.number(),
   endLine: v.number(),
+  /** A suggested change: the author's replacement for these lines. */
+  proposed: v.optional(v.string()),
 });
 export type SourceRef = Infer<typeof vSourceRef>;
 

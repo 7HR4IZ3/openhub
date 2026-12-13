@@ -298,6 +298,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
           pinned={previews.map((p) => p.map(toParam))}
           replyToId={replyTo?.id ?? null}
           quoted={quote}
+          suggest={one(sp.suggest) === "1"}
         />
       </div>
       {empty && (

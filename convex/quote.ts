@@ -15,6 +15,9 @@ import {
   languageFromPath,
   MAX_SNIPPET_CHARS,
   MAX_SNIPPET_LINES,
+  MAX_SUGGESTION_CHARS,
+  MAX_SUGGESTION_LINES,
+  normalizeProposal,
   repoKey,
   repoTagsFrom,
   sliceLines,
@@ -29,6 +32,18 @@ import {
 const MAX_FILE_BYTES = 2_000_000;
 
 /** Throws a readable error unless `ref` could name lines of a public file. */
+/** Validates a suggested change against the fetched original. Returns it as stored. */
+export function checkProposal(original: string, raw: string): string {
+  const proposed = normalizeProposal(raw);
+  if (proposed.length > MAX_SUGGESTION_CHARS || proposed.split("\n").length > MAX_SUGGESTION_LINES) {
+    throw new ConvexError(
+      `A suggestion can be at most ${MAX_SUGGESTION_LINES} lines and ${MAX_SUGGESTION_CHARS.toLocaleString("en")} characters.`,
+    );
+  }
+  if (proposed === normalizeProposal(original)) throw new ConvexError("The suggestion doesn't change anything.");
+  return proposed;
+}
+
 export function checkRef(ref: SourceRef): void {
   const { owner, repo, commitSha, path, startLine, endLine } = ref;
   if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) throw new ConvexError("Invalid repository.");
@@ -110,6 +125,7 @@ export async function fetchSources(ctx: ActionCtx, userId: Id<"users">, refs: So
     if (code.length > MAX_SNIPPET_CHARS) throw new ConvexError("That selection is too long to quote.");
     const meta = metas.get(repoOf(r)) ?? null;
     if (meta?.private) throw new ConvexError("Only public repositories can be quoted.");
+    const proposed = r.proposed === undefined ? undefined : checkProposal(code, r.proposed);
     out.push({
       kind: "lines",
       provider: "github",
@@ -123,6 +139,7 @@ export async function fetchSources(ctx: ActionCtx, userId: Id<"users">, refs: So
       language: languageFromPath(r.path),
       code,
       license: meta?.license ?? null,
+      ...(proposed === undefined ? {} : { proposed }),
     });
   }
   return out;

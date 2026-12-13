@@ -8,7 +8,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { QuotedPost as QuotedPostView } from "@/convex/model";
 import { useViewer } from "@/components/shell/account";
-import { AddCodeIcon, ClockIcon, EyeIcon, PollIcon, QuestionIcon } from "@/components/ui/action-icons";
+import { AddCodeIcon, ClockIcon, EyeIcon, PencilIcon, PollIcon, QuestionIcon } from "@/components/ui/action-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,7 +38,10 @@ export function WriteForm({
   pinned,
   replyToId,
   quoted,
+  suggest = false,
 }: {
+  /** Open a suggested change for the first excerpt (from the reader's Suggest). */
+  suggest?: boolean;
   /** Each part's code previews. */
   parts: SourceRef[][];
   /** The same code as coordinates, pinned to commits. */
@@ -65,6 +68,10 @@ export function WriteForm({
   const [question, setQuestion] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [poll, setPoll] = useState<PollDraft | null>(null);
+  // Suggested changes, by `part:index` of the excerpt they replace.
+  const [proposals, setProposals] = useState<Record<string, string>>((): Record<string, string> =>
+    suggest && parts[0]?.[0] ? { "0:0": parts[0][0].code } : {},
+  );
   const [schedule, setSchedule] = useState<{ value: string; min: string; max: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +86,11 @@ export function WriteForm({
     const saved = readDraft();
     if (!saved || saved.context !== context) return;
     if (saved.draftId) draftId.current = saved.draftId as Id<"drafts">;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (saved.proposals && Object.keys(saved.proposals).length > 0) {
+      const kept = saved.proposals;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setProposals((current) => ({ ...kept, ...current }));
+    }
     setBodies((current) => {
       if (current.some((b) => b.length > 0)) return current;
       const length = Math.min(Math.max(saved.bodies.length, parts.length, 1), MAX_COMPOSE_PARTS);
@@ -94,8 +105,9 @@ export function WriteForm({
       context,
       partSources: bodies.map((_, i) => pinned[i]?.length ?? 0),
       draftId: draftId.current ?? undefined,
+      proposals,
     });
-  }, [bodies, search, context, pinned]);
+  }, [bodies, search, context, pinned, proposals]);
 
   // Save the draft to the server a second after typing stops.
   const signedIn = viewer !== null;
@@ -116,32 +128,47 @@ export function WriteForm({
   }, [signedIn, pending, bodies, search, context, saveDraft]);
 
   /** Moves to a new set of code, keeping the text. */
-  function go(nextPinned: SourceParam[][], nextBodies: string[], extra = "") {
+  function go(
+    nextPinned: SourceParam[][],
+    nextBodies: string[],
+    extra = "",
+    nextProposals: Record<string, string> = proposals,
+  ) {
     writeDraft({
       bodies: nextBodies,
       search: searchFor(nextPinned),
       context,
       partSources: nextBodies.map((_, i) => nextPinned[i]?.length ?? 0),
       draftId: draftId.current ?? undefined,
+      proposals: nextProposals,
     });
     const s = searchFor(nextPinned);
     router.replace(`/compose?${s}${s && extra ? "&" : ""}${extra}`, { scroll: false });
   }
 
   function removeSource(part: number, index: number) {
+    // The part's later excerpts move up a place, and their suggestions with them.
+    const next = rekey(proposals, (p, j) => (p !== part ? [p, j] : j === index ? null : [p, j > index ? j - 1 : j]));
+    setProposals(next);
     go(
       pinned.map((p, i) => (i === part ? p.filter((_, j) => j !== index) : p)),
       bodies,
+      "",
+      next,
     );
   }
 
   function removePart(part: number) {
     const nextBodies = bodies.filter((_, i) => i !== part);
+    const nextProposals = rekey(proposals, (p, j) => (p === part ? null : [p > part ? p - 1 : p, j]));
+    setProposals(nextProposals);
     // Later parts' code moves up a place, so the page must reload it.
     if (pinned.slice(part).some((p) => p.length > 0)) {
       go(
         pinned.filter((_, i) => i !== part),
         nextBodies,
+        "",
+        nextProposals,
       );
     }
     setBodies(nextBodies);
@@ -169,7 +196,7 @@ export function WriteForm({
     setPending(true);
     setError(null);
     const refs = bodies.map((_, i) =>
-      (pinned[i] ?? []).map((p) => ({
+      (pinned[i] ?? []).map((p, j) => ({
         owner: p.owner,
         repo: p.repo,
         commitSha: p.sha ?? "",
@@ -177,6 +204,7 @@ export function WriteForm({
         path: p.path,
         startLine: p.start,
         endLine: p.end,
+        ...(proposals[`${i}:${j}`] !== undefined ? { proposed: proposals[`${i}:${j}`] } : {}),
       })),
     );
     try {
@@ -242,6 +270,15 @@ export function WriteForm({
             count={bodies.length}
             body={body}
             preview={previewing}
+            proposals={(parts[i] ?? []).map((_, j) => proposals[`${i}:${j}`])}
+            onPropose={(j, text) =>
+              setProposals((all) => {
+                const next = { ...all };
+                if (text === null) delete next[`${i}:${j}`];
+                else next[`${i}:${j}`] = text;
+                return next;
+              })
+            }
             sources={parts[i] ?? []}
             avatar={viewer ? { src: viewer.avatarUrl, name: viewer.login } : null}
             adding={adding === i}
@@ -389,6 +426,8 @@ function Part({
   count,
   body,
   preview,
+  proposals,
+  onPropose,
   sources,
   avatar,
   adding,
@@ -412,6 +451,9 @@ function Part({
   body: string;
   /** Show the part as it will be published, instead of the editor. */
   preview: boolean;
+  /** Each excerpt's suggested change, if one is being written. */
+  proposals: (string | undefined)[];
+  onPropose: (index: number, text: string | null) => void;
   sources: SourceRef[];
   avatar: { src: string | null; name: string } | null;
   adding: boolean;
@@ -427,6 +469,7 @@ function Part({
   const id = useId();
   const thread = count > 1;
   const last = index === count - 1;
+  const withProposals = sources.map((s, j) => (proposals[j] === undefined ? s : { ...s, proposed: proposals[j] }));
   return (
     // On phones the avatar column (and its thread line) is hidden, so a hairline separates the parts.
     <li className={cn("flex gap-3", index > 0 && "max-sm:border-t max-sm:border-line max-sm:pt-2")}>
@@ -441,9 +484,9 @@ function Part({
         <div className={cn("min-w-0 flex-1 pt-1", thread && !last && "pb-4")}>
           {body.trim() && <PostBody text={body} />}
           {sources.length > 1 ? (
-            <SourceTabs sources={sources} className="mt-3" />
+            <SourceTabs sources={withProposals} className="mt-3" />
           ) : (
-            sources.map((source, j) => <SourceCard key={j} source={source} className="mt-3" collapseAfter={14} />)
+            withProposals.map((source, j) => <SourceCard key={j} source={source} className="mt-3" collapseAfter={14} />)
           )}
           {poll?.draft && <PollPreview poll={poll.draft} />}
           {attachment && <div className="mt-3">{attachment}</div>}
@@ -454,7 +497,23 @@ function Part({
             <ul className="mb-2 space-y-3 pt-1">
               {sources.map((preview, j) => (
                 <li key={`${preview.path}:${preview.startLine}-${preview.endLine}:${j}`} className="relative">
-                  <SourceCard source={preview} collapseAfter={sources.length > 1 ? 12 : 30} />
+                  <SourceCard source={withProposals[j]!} collapseAfter={sources.length > 1 ? 12 : 30} />
+                  {proposals[j] !== undefined && (
+                    <ProposalField value={proposals[j]!} onChange={(text) => onPropose(j, text)} />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => (proposals[j] === undefined ? onPropose(j, preview.code) : onPropose(j, null))}
+                    aria-pressed={proposals[j] !== undefined}
+                    aria-label={proposals[j] === undefined ? "Suggest a change to these lines" : "Drop the suggestion"}
+                    title={proposals[j] === undefined ? "Suggest a change" : "Drop the suggestion"}
+                    className={cn(
+                      "absolute -top-2 right-7 grid size-7 place-items-center rounded-full border border-line-strong bg-surface shadow-sm hover:text-ink",
+                      proposals[j] !== undefined ? "text-accent" : "text-ink-2",
+                    )}
+                  >
+                    <PencilIcon active={proposals[j] !== undefined} className="size-[15px]" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => onRemoveSource(j)}
@@ -626,4 +685,46 @@ function toLocalInput(ms: number): string {
   const d = new Date(ms);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Moves suggestions to new `part:index` keys; `to` returns null to drop one. */
+function rekey(
+  proposals: Record<string, string>,
+  to: (part: number, index: number) => [number, number] | null,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, text] of Object.entries(proposals)) {
+    const [p, j] = key.split(":").map(Number);
+    const next = to(p!, j!);
+    if (next) out[`${next[0]}:${next[1]}`] = text;
+  }
+  return out;
+}
+
+/** The code a suggestion proposes, edited under the excerpt's diff. */
+function ProposalField({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  const id = useId();
+  return (
+    <div className="mt-2">
+      <label htmlFor={id} className="sr-only">
+        Suggested code
+      </label>
+      <textarea
+        id={id}
+        value={value}
+        ref={(el) => {
+          if (el) autoGrow(el);
+        }}
+        onChange={(e) => {
+          onChange(e.target.value);
+          autoGrow(e.target);
+        }}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        rows={3}
+        className="block w-full resize-none overflow-x-auto rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[13px] leading-[1.6] whitespace-pre focus:border-accent focus:outline-none"
+      />
+    </div>
+  );
 }

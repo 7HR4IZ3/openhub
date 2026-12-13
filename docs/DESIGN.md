@@ -46,6 +46,7 @@ for concentrating, so it is quiet and dense.
 | `clean` | `#0e7c86` | `#4fd1db` | Clean reaction |
 | `wow` | `#7c3aed` | `#b794f6` | Mind-blown reaction |
 | `mark` | `#fff3c9` | `#3a3218` | Selected lines |
+| `added` / `removed` | `#e3f4e8` / `#fbe9e7` | `#15301f` / `#3a1c19` | Diff lines in a suggestion |
 
 The theme follows the system setting (`prefers-color-scheme`).
 
@@ -125,6 +126,15 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   folder or file opens in the reader, keeping the line range; a bare one
   shows as `owner/repo/…/file#L1-L9` in Geist Mono. Other links open in a
   new tab.
+- **Suggested changes** (`components/posts/suggestion-diff.tsx`): a source
+  card with a proposal has a small outlined "Suggested" pill in its header
+  (the one word that says the code is the author's, not the repository's)
+  and shows a plain-text line diff instead of highlighted code: removed
+  lines on `removed` with their original numbers and a red −, added lines
+  on `added` with a green +. In Write, each excerpt has a round pencil
+  beside its ×; it opens a Geist Mono field with the lines, and the card
+  above shows the diff as you type. The reader's selection toolbar has the
+  same pencil, which opens Write with the field open.
 - **Drafts and scheduling:** Write's header has a page icon that opens
   `/compose/drafts`. Its bottom row has a clock (not when replying): it adds
   a bordered row with the native date-and-time field, an hour ahead on a

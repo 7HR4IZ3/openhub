@@ -84,6 +84,14 @@ small, pinned code excerpts that posts quote.
     (`acceptedReplyId`); the reply's author gets one `answer` notification
     per reply. The posts trigger clears `acceptedReplyId` when that reply is
     deleted or removed. `posts.questionsByRepo` reads `by_repo_post_kind`.
+- **Suggested changes:** a post's source can carry `proposed`, the author's
+  replacement for the quoted lines. The original is fetched by the server
+  like any excerpt; `checkProposal` (`convex/quote.ts`) limits the proposal
+  to 200 lines and 12,000 characters and refuses one that changes nothing.
+  It is always shown as a diff labelled as a suggestion (`diffLines` in
+  `lib/source.ts`), and saving the code to a library keeps only the
+  repository's lines. Line comments and reader markers use the original
+  lines.
 - `drafts`: Write's drafts on the server (`by_user ["userId", "updatedAt"]`),
   at most 20 per person; saving a new one past that deletes the oldest.
   Write saves the open draft a second after typing stops (`drafts.save`,

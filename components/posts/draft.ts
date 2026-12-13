@@ -16,6 +16,8 @@ export type Draft = {
   partSources: number[];
   /** The same draft on the server, once saved there. */
   draftId?: string;
+  /** Suggested changes, by `part:index` of the excerpt they replace. Kept in the tab only. */
+  proposals?: Record<string, string>;
 };
 
 const KEY = "openhub:draft";
@@ -28,7 +30,11 @@ function parse(raw: string | null): Draft | null {
     if (typeof d.search !== "string" || typeof d.context !== "string") return null;
     const partSources = Array.isArray(d.partSources) ? d.partSources.map((n) => Number(n) || 0) : [];
     const draftId = typeof d.draftId === "string" ? d.draftId : undefined;
-    return { bodies: d.bodies, search: d.search, context: d.context, partSources, draftId };
+    const proposals =
+      d.proposals && typeof d.proposals === "object"
+        ? Object.fromEntries(Object.entries(d.proposals).filter(([, v]) => typeof v === "string"))
+        : undefined;
+    return { bodies: d.bodies, search: d.search, context: d.context, partSources, draftId, proposals };
   } catch {
     return null;
   }

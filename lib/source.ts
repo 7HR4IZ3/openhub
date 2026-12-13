@@ -639,3 +639,50 @@ export const MAX_SCHEDULED = 10;
 /** How soon and how far ahead a post can be scheduled. */
 export const MIN_SCHEDULE_MS = 5 * 60 * 1000;
 export const MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/*
+ * Suggested changes: the author's proposed replacement for quoted lines.
+ * The original is always fetched by the server; the proposal is the
+ * author's own text and is always shown as a suggestion.
+ */
+export const MAX_SUGGESTION_LINES = 200;
+export const MAX_SUGGESTION_CHARS = 12_000;
+
+export type DiffLine = { kind: "same" | "add" | "del"; text: string };
+
+/** A line diff of `a` into `b` (longest common subsequence), deletions before additions. */
+export function diffLines(a: string, b: string): DiffLine[] {
+  const x = a.split("\n");
+  const y = b.split("\n");
+  const n = x.length;
+  const m = y.length;
+  // lcs[i][j]: the longest common subsequence of x[i..] and y[j..].
+  const lcs: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i]![j] = x[i] === y[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
+    }
+  }
+  const out: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (x[i] === y[j]) {
+      out.push({ kind: "same", text: x[i]! });
+      i++;
+      j++;
+    } else if (lcs[i + 1]![j]! >= lcs[i]![j + 1]!) {
+      out.push({ kind: "del", text: x[i++]! });
+    } else {
+      out.push({ kind: "add", text: y[j++]! });
+    }
+  }
+  while (i < n) out.push({ kind: "del", text: x[i++]! });
+  while (j < m) out.push({ kind: "add", text: y[j++]! });
+  return out;
+}
+
+/** A proposal as stored: Unix line endings, no trailing newline. */
+export function normalizeProposal(code: string): string {
+  return code.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+}

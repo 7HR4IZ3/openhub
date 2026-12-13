@@ -161,6 +161,10 @@ after a deploy that touches it.
       it never appears.
 - [ ] A scheduled post whose code is gone by then shows "Not published"
       with the reason.
+- [ ] Select lines in the reader and tap the pencil: Write opens with the
+      code field; editing it shows the diff above. The published post shows
+      "Suggested" and the diff; saving its code to the library saves the
+      original lines.
 - [ ] A pasted GitHub file link (with `#L10-L20`) opens the reader at
       those lines; a repository link opens its page.
 

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDraft } from "@/components/posts/draft";
 import { api } from "@/convex/_generated/api";
-import { ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
+import { PencilIcon, ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
 import { SaveLines } from "./save-lines";
 import { DiscussionsPanel, discussionsFor } from "./discussions-panel";
 import {
@@ -230,6 +230,11 @@ export function CodeViewer({
                 <Button asChild size="sm">
                   <Link href={composeHref}>
                     <ChatBubbleIcon /> Discuss
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="ghost" title="Suggest a change">
+                  <Link href={`${composeHref}&suggest=1`} aria-label="Suggest a change to these lines">
+                    <PencilIcon className="size-4" />
                   </Link>
                 </Button>
                 {aboutSelection > 0 && (

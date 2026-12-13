@@ -26,10 +26,15 @@ const sourceFields = {
 export const vSource = v.object(sourceFields);
 
 /**
- * One piece of code attached to a post. Only `"lines"` exists today; diffs,
- * suggestions and original snippets join the union in later phases.
+ * One piece of code attached to a post: lines fetched from GitHub at a
+ * commit. `proposed` makes it a suggested change: the author's replacement
+ * for those lines, shown as a diff and labelled as a suggestion.
  */
-export const vPostSource = v.object({ kind: v.literal("lines"), ...sourceFields });
+export const vPostSource = v.object({
+  kind: v.literal("lines"),
+  ...sourceFields,
+  proposed: v.optional(v.string()),
+});
 export type PostSource = Infer<typeof vPostSource>;
 
 /**
@@ -325,6 +330,7 @@ export default defineSchema({
             path: v.string(),
             startLine: v.number(),
             endLine: v.number(),
+            proposed: v.optional(v.string()),
           }),
         ),
       }),

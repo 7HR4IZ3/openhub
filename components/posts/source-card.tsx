@@ -4,12 +4,8 @@ import { ExternalLinkIcon, FileTextIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { CodeSnippet } from "./code-snippet";
-import {
-  formatLineLabel,
-  githubBlobUrl,
-  readerBlobUrl,
-  shortSha,
-} from "@/lib/source";
+import { SuggestionDiff } from "./suggestion-diff";
+import { formatLineLabel, githubBlobUrl, readerBlobUrl, shortSha } from "@/lib/source";
 import { cn } from "@/lib/utils";
 
 export type SourceRef = {
@@ -23,6 +19,8 @@ export type SourceRef = {
   language: string;
   code: string;
   license: string | null;
+  /** A suggested change: the author's replacement for these lines. */
+  proposed?: string;
 };
 
 /** The code a post is about, pinned to its commit, with links back to the source. */
@@ -56,6 +54,14 @@ export function SourceCard({
             <span className="font-medium">{fileName}</span>
           </Link>
         </div>
+        {source.proposed !== undefined && (
+          <span
+            className="shrink-0 rounded-full border border-line-strong px-2 py-px text-[11px] font-medium text-ink-2"
+            title="The author's proposed change to these lines, not the repository's code"
+          >
+            Suggested
+          </span>
+        )}
         <a
           href={githubBlobUrl(source.owner, source.repo, source.commitSha, source.path, range)}
           target="_blank"
@@ -67,13 +73,22 @@ export function SourceCard({
           <ExternalLinkIcon />
         </a>
       </figcaption>
-      <CodeSnippet
-        code={source.code}
-        language={source.language}
-        startLine={source.startLine}
-        collapseAfter={collapseAfter}
-        {...lines}
-      />
+      {source.proposed !== undefined ? (
+        <SuggestionDiff
+          original={source.code}
+          proposed={source.proposed}
+          startLine={source.startLine}
+          collapseAfter={collapseAfter}
+        />
+      ) : (
+        <CodeSnippet
+          code={source.code}
+          language={source.language}
+          startLine={source.startLine}
+          collapseAfter={collapseAfter}
+          {...lines}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-1.5 font-mono text-[11px] text-ink-3">
         <span>{formatLineLabel(range)}</span>
         <span title={source.commitSha}>
@@ -96,7 +111,11 @@ export function SourceTabs({ sources, className }: { sources: SourceRef[]; class
   const current = sources[active] ?? sources[0]!;
   return (
     <div className={className}>
-      <div role="tablist" aria-label="Code in this post" className="no-scrollbar -mx-1 mb-1.5 flex gap-1 overflow-x-auto px-1">
+      <div
+        role="tablist"
+        aria-label="Code in this post"
+        className="no-scrollbar -mx-1 mb-1.5 flex gap-1 overflow-x-auto px-1"
+      >
         {sources.map((s, i) => {
           const selected = i === active;
           return (
@@ -117,7 +136,9 @@ export function SourceTabs({ sources, className }: { sources: SourceRef[]; class
               )}
             >
               {s.path.split("/").pop()}
-              <span className="text-ink-3">:{s.startLine === s.endLine ? s.startLine : `${s.startLine}–${s.endLine}`}</span>
+              <span className="text-ink-3">
+                :{s.startLine === s.endLine ? s.startLine : `${s.startLine}–${s.endLine}`}
+              </span>
             </button>
           );
         })}
