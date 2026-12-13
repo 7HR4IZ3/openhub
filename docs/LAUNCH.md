@@ -208,5 +208,7 @@ after a deploy that touches it.
 
 - Pages were checked with mock data in development. The flows above are the
   first run against a real backend.
-- `convex/_generated/api.d.ts` was edited by hand during Phase 2 and 3;
+- `convex/_generated/api.d.ts` was edited by hand during Phases 2–4;
   `npx convex dev` or a deploy regenerates it.
+- Comparing across forks (`base...owner:repo:head`) was built from GitHub's
+  documentation; the build sandbox couldn't reach GitHub's API to try it.
