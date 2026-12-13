@@ -32,13 +32,19 @@ export const vSource = v.object(sourceFields);
 export const vPostSource = v.object({ kind: v.literal("lines"), ...sourceFields });
 export type PostSource = Infer<typeof vPostSource>;
 
-/** A forked snippet's origin: one source of a post, credited to its author. */
-export const vForkOf = v.object({
-  kind: v.literal("post"),
-  id: v.id("posts"),
-  sourceIndex: v.number(),
-  authorId: v.id("users"),
-});
+/**
+ * A forked snippet's origin, credited to its author: one source of a post,
+ * or a snippet in someone's public collection.
+ */
+export const vForkOf = v.union(
+  v.object({ kind: v.literal("post"), id: v.id("posts"), sourceIndex: v.number(), authorId: v.id("users") }),
+  v.object({
+    kind: v.literal("snippet"),
+    id: v.id("snippets"),
+    collectionId: v.id("collections"),
+    authorId: v.id("users"),
+  }),
+);
 export type ForkOf = Infer<typeof vForkOf>;
 
 export const REACTION_KINDS = ["like", "til", "bug", "clean", "wow"] as const;
@@ -78,6 +84,7 @@ export type NotificationKind = Infer<typeof vNotificationKind>;
 export const vModTarget = v.union(
   v.object({ kind: v.literal("post"), id: v.id("posts") }),
   v.object({ kind: v.literal("user"), id: v.id("users") }),
+  v.object({ kind: v.literal("collection"), id: v.id("collections") }),
 );
 export type ModTarget = Infer<typeof vModTarget>;
 
@@ -357,6 +364,44 @@ export default defineSchema({
     .index("by_owner", ["ownerId"])
     .index("by_owner_repo", ["ownerId", "repoKey"])
     .index("by_owner_lines", ["ownerId", "source.commitSha", "source.path", "source.startLine", "source.endLine"]),
+
+  /**
+   * An ordered list of snippets and posts. Its title, description and item
+   * notes are public text once it is public. `listed` is public, not removed
+   * by moderators and not held, kept on every write so public lists read one
+   * index.
+   */
+  collections: defineTable({
+    ownerId: v.id("users"),
+    title: v.string(),
+    /** From the title at creation, unique per owner; it doesn't change. */
+    slug: v.string(),
+    description: v.union(v.string(), v.null()),
+    visibility: v.union(v.literal("private"), v.literal("public")),
+    itemCount: v.number(),
+    removedAt: v.union(v.number(), v.null()),
+    /** A new account's link-heavy collection waits for a moderator. */
+    heldAt: v.union(v.number(), v.null()),
+    listed: v.boolean(),
+  })
+    .index("by_owner", ["ownerId"])
+    .index("by_owner_slug", ["ownerId", "slug"])
+    .index("by_owner_listed", ["ownerId", "listed"]),
+
+  /** One entry of a collection, ordered by `position` (midpoints on a move). */
+  collectionItems: defineTable({
+    collectionId: v.id("collections"),
+    item: v.union(
+      v.object({ kind: v.literal("snippet"), id: v.id("snippets") }),
+      v.object({ kind: v.literal("post"), id: v.id("posts") }),
+    ),
+    /** Public, unlike a snippet's own note. */
+    note: v.union(v.string(), v.null()),
+    position: v.number(),
+  })
+    .index("by_collection_position", ["collectionId", "position"])
+    .index("by_collection_item", ["collectionId", "item.id"])
+    .index("by_item", ["item.id"]),
 
   /** A person's bookmark folders. `count` is kept by the bookmarks trigger. */
   bookmarkFolders: defineTable({

@@ -322,6 +322,27 @@ export const MAX_FOLDER_NAME = 40;
 /** How long a snippet's private note can be. */
 export const MAX_SNIPPET_NOTE = 2_000;
 
+/** Collection limits. */
+export const MAX_COLLECTIONS = 100;
+export const MAX_COLLECTION_ITEMS = 500;
+export const MAX_COLLECTION_TITLE = 80;
+export const MAX_COLLECTION_DESCRIPTION = 500;
+export const MAX_ITEM_NOTE = 500;
+const MAX_SLUG = 60;
+
+/** A URL-safe slug from a title: lowercase letters, digits and single hyphens. */
+export function slugify(title: string): string {
+  const slug = title
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, MAX_SLUG)
+    .replace(/-+$/, "");
+  return slug || "collection";
+}
+
 export function partParam(index: number): string {
   return index === 0 ? "s" : `s${index}`;
 }

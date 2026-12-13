@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as bookmarks from "../bookmarks.js";
+import type * as collections from "../collections.js";
 import type * as crons from "../crons.js";
 import type * as fanout from "../fanout.js";
 import type * as feedWrite from "../feedWrite.js";
@@ -45,6 +46,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   bookmarks: typeof bookmarks;
+  collections: typeof collections;
   crons: typeof crons;
   fanout: typeof fanout;
   feedWrite: typeof feedWrite;

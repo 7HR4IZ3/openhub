@@ -247,3 +247,24 @@ async function quotedView(ctx: QueryCtx, rules: ViewerRules, quoteOfId: Id<"post
     isReply: post.isReply ?? false,
   };
 }
+
+/** Whether a collection is shown to everyone: public, not removed and not held. */
+export function isListed(c: Pick<Doc<"collections">, "visibility" | "removedAt" | "heldAt">): boolean {
+  return c.visibility === "public" && !c.removedAt && !c.heldAt;
+}
+
+/**
+ * Whether `viewerId` may see a collection. Its owner always can. Anyone
+ * else needs it listed, its owner not suspended, and no block either way.
+ */
+export async function canSeeCollection(
+  ctx: QueryCtx,
+  viewerId: Id<"users"> | null,
+  collection: Doc<"collections">,
+): Promise<boolean> {
+  if (viewerId === collection.ownerId) return true;
+  if (!collection.listed) return false;
+  const owner = await ctx.db.get(collection.ownerId);
+  if (owner === null || owner.suspendedAt) return false;
+  return viewerId === null || !(await blockedPair(ctx, viewerId, collection.ownerId));
+}

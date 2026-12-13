@@ -133,7 +133,7 @@ export function ProfileView({ login }: { login: string }) {
                 <CalendarIcon /> Joined {joined.format(user.joinedAt)}
               </p>
               {profile && (
-                <p className="mt-2.5 flex gap-5 text-[14px] text-ink-3">
+                <p className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-ink-3">
                   <Link href={`/u/${user.login}/following`} className="hover:underline">
                     <span className="font-semibold text-ink tabular-nums">{formatCount(profile.followingCount)}</span> Following
                   </Link>
@@ -141,6 +141,12 @@ export function ProfileView({ login }: { login: string }) {
                     <span className="font-semibold text-ink tabular-nums">{formatCount(profile.followerCount)}</span>{" "}
                     {profile.followerCount === 1 ? "Follower" : "Followers"}
                   </Link>
+                  {profile.collectionCount > 0 && (
+                    <Link href={`/u/${user.login}/collections`} className="hover:underline">
+                      <span className="font-semibold text-ink tabular-nums">{formatCount(profile.collectionCount)}</span>{" "}
+                      {profile.collectionCount === 1 ? "Collection" : "Collections"}
+                    </Link>
+                  )}
                 </p>
               )}
             </div>

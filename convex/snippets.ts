@@ -9,17 +9,20 @@ import { enforceLimit } from "./limits";
 import { vSourceRef } from "./model";
 import { fetchSources } from "./quote";
 import { vPostSource, type ForkOf, type PostSource } from "./schema";
-import { canSee } from "./visibility";
-import { MAX_SNIPPET_NOTE, repoKey } from "../lib/source";
+import { canSee, canSeeCollection } from "./visibility";
+import { MAX_COLLECTIONS, MAX_SNIPPET_NOTE, repoKey } from "../lib/source";
 
 /** Repositories listed in the library's filter. */
 const MAX_FILTER_REPOS = 30;
 
 /** Where a forked snippet came from, as its owner sees it. */
-const vCredit = v.union(
+export const vCredit = v.union(
   v.object({ kind: v.literal("post"), postId: v.id("posts"), login: v.string() }),
-  v.object({ kind: v.literal("gone") }),
+  v.object({ kind: v.literal("collection"), login: v.string(), slug: v.string(), title: v.string() }),
+  /** The original is deleted, removed or no longer visible to the viewer. */
+  v.object({ kind: v.literal("gone"), from: v.union(v.literal("post"), v.literal("collection")) }),
 );
+export type Credit = Infer<typeof vCredit>;
 
 export const vSnippetView = v.object({
   _id: v.id("snippets"),
@@ -30,13 +33,25 @@ export const vSnippetView = v.object({
 });
 export type SnippetView = Infer<typeof vSnippetView>;
 
-async function creditOf(ctx: QueryCtx, viewerId: Id<"users">, forkOf: ForkOf | null) {
+export async function creditOf(
+  ctx: QueryCtx,
+  viewerId: Id<"users"> | null,
+  forkOf: ForkOf | null,
+): Promise<Credit | null> {
   if (forkOf === null) return null;
-  const post = await ctx.db.get(forkOf.id);
-  if (post === null || post.removedAt || !(await canSee(ctx, viewerId, post))) return { kind: "gone" as const };
   const author = await ctx.db.get(forkOf.authorId);
-  if (author === null) return { kind: "gone" as const };
-  return { kind: "post" as const, postId: post._id, login: author.login };
+  if (forkOf.kind === "post") {
+    const post = await ctx.db.get(forkOf.id);
+    if (post === null || post.removedAt || author === null || !(await canSee(ctx, viewerId, post))) {
+      return { kind: "gone", from: "post" };
+    }
+    return { kind: "post", postId: post._id, login: author.login };
+  }
+  const collection = await ctx.db.get(forkOf.collectionId);
+  if (collection === null || author === null || !(await canSeeCollection(ctx, viewerId, collection))) {
+    return { kind: "gone", from: "collection" };
+  }
+  return { kind: "collection", login: author.login, slug: collection.slug, title: collection.title };
 }
 
 async function toView(ctx: QueryCtx, viewerId: Id<"users">, s: Doc<"snippets">): Promise<SnippetView> {
@@ -154,6 +169,28 @@ export const fork = mutation({
   },
 });
 
+/** Takes a snippet from a collection the viewer can see into their library, credited. */
+export const forkItem = mutation({
+  args: { itemId: v.id("collectionItems") },
+  returns: v.id("snippets"),
+  handler: async (ctx, { itemId }) => {
+    const user = await requireWriter(ctx, "save code");
+    const item = await ctx.db.get(itemId);
+    const collection = item ? await ctx.db.get(item.collectionId) : null;
+    if (item === null || collection === null || !(await canSeeCollection(ctx, user._id, collection))) {
+      throw new ConvexError("That collection isn't available.");
+    }
+    if (item.item.kind !== "snippet") throw new ConvexError("Save a post's code from the post's menu.");
+    const original = await ctx.db.get(item.item.id);
+    if (original === null) throw new ConvexError("That snippet is gone.");
+    const forkOf =
+      collection.ownerId === user._id
+        ? null
+        : { kind: "snippet" as const, id: original._id, collectionId: collection._id, authorId: collection.ownerId };
+    return await insertSnippet(ctx, user, original.source, forkOf);
+  },
+});
+
 // ---------------------------------------------------------------- editing
 
 export const setNote = mutation({
@@ -214,6 +251,12 @@ export const remove = mutation({
     const user = await requireUser(ctx, "delete snippets");
     await ownSnippet(ctx, user._id, snippetId);
     await ctx.db.delete(snippetId);
+    // It leaves every collection it was in: at most one item per collection.
+    const items = await ctx.db
+      .query("collectionItems")
+      .withIndex("by_item", (q) => q.eq("item.id", snippetId))
+      .take(MAX_COLLECTIONS);
+    for (const item of items) await ctx.db.delete(item._id);
     return null;
   },
 });

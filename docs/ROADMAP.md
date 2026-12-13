@@ -60,9 +60,9 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 - [x] **F22 Line comments on posts.** Reply about specific lines of a post's snippet.
 - [x] **F24 "Answered" for questions.** Mark a question post and accept the reply that answered it.
 - [x] **F26 Save snippets.** Save a selection from the reader to your library without posting.
-- [ ] **F27 Snippet collections.** Public or private collections with their own pages.
+- [x] **F27 Snippet collections.** Public or private collections with their own pages.
 - [x] **F28 Notes on snippets.** A private Markdown note on each saved snippet.
-- [ ] **F33 Fork a snippet.** Start a new snippet from someone else's, credited to the original.
+- [x] **F33 Fork a snippet.** Start a new snippet from someone else's, credited to the original.
 
 ### Phase 3: discovery
 

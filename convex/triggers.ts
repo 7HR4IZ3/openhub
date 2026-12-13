@@ -184,6 +184,15 @@ triggers.register("reposts", async (ctx, change) => {
   }
 });
 
+triggers.register("collectionItems", async (ctx, change) => {
+  const by = change.operation === "insert" ? 1 : change.operation === "delete" ? -1 : 0;
+  if (by === 0) return;
+  const collectionId = (change.newDoc ?? change.oldDoc)!.collectionId;
+  const collection = await ctx.db.get(collectionId);
+  // Items of a deleted collection are removed after it is gone.
+  if (collection) await ctx.innerDb.patch(collectionId, { itemCount: Math.max(0, collection.itemCount + by) });
+});
+
 async function countFolder(ctx: TriggerCtx, folderId: Id<"bookmarkFolders"> | null | undefined, by: 1 | -1) {
   if (!folderId) return;
   const folder = await ctx.db.get(folderId);

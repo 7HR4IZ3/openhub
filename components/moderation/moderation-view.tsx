@@ -113,10 +113,11 @@ function Flag({ children, tone = "plain" }: { children: React.ReactNode; tone?: 
 function QueueCard({ item }: { item: QueueItem }) {
   const { run, error, pending } = useAct();
   const [note, setNote] = useState("");
-  const { post, user, target } = item;
-  const author = post?.author ?? null;
+  const { post, user, collection, target } = item;
+  const author = post?.author ?? collection?.owner ?? null;
   const say = (action: ModAction, confirm?: string) => void run(target, action, note.trim() || null, confirm);
-  const gone = target.kind === "post" ? post === null : user === null;
+  const gone =
+    target.kind === "post" ? post === null : target.kind === "collection" ? collection === null : user === null;
 
   return (
     <article className="border-b border-line px-4 py-4">
@@ -135,7 +136,45 @@ function QueueCard({ item }: { item: QueueItem }) {
         <span>since {timeAgo(item.firstAt)}</span>
       </header>
 
-      {target.kind === "post" ? (
+      {target.kind === "collection" ? (
+        collection === null ? (
+          <p className="mt-3 text-sm text-ink-2">This collection was deleted by its owner.</p>
+        ) : (
+          <div className="mt-3 rounded-xl border border-line p-3">
+            <div className="flex flex-wrap items-center gap-1.5 text-[14px]">
+              <Flag>Collection</Flag>
+              {collection.owner ? (
+                <Link
+                  href={`/u/${collection.owner.login}`}
+                  className="flex items-center gap-1.5 font-semibold hover:underline"
+                >
+                  <Avatar src={collection.owner.avatarUrl} name={collection.owner.login} size={20} />@
+                  {collection.owner.login}
+                </Link>
+              ) : (
+                <span className="text-ink-3">Deleted account</span>
+              )}
+              <span className="text-ink-3">
+                · {collection.itemCount} {collection.itemCount === 1 ? "item" : "items"}
+              </span>
+              {collection.visibility === "private" && <Flag>Private</Flag>}
+              {collection.held && <Flag>Held</Flag>}
+              {collection.removed && <Flag tone="danger">Removed</Flag>}
+              {collection.ownerSuspended && <Flag tone="danger">Owner suspended</Flag>}
+              {collection.owner && (
+                <Link
+                  href={`/u/${collection.owner.login}/c/${collection.slug}`}
+                  className="ml-auto text-[13px] text-accent hover:underline"
+                >
+                  Open
+                </Link>
+              )}
+            </div>
+            <p className="mt-1.5 font-serif text-[18px] font-semibold">{collection.title}</p>
+            {collection.description && <PostBody text={collection.description} className="mt-1 text-[16px]" />}
+          </div>
+        )
+      ) : target.kind === "post" ? (
         post === null ? (
           <p className="mt-3 text-sm text-ink-2">This post was deleted by its author.</p>
         ) : (
@@ -206,6 +245,22 @@ function QueueCard({ item }: { item: QueueItem }) {
         <Button size="sm" variant="outline" disabled={pending} onClick={() => say("dismiss")}>
           Dismiss
         </Button>
+        {collection?.held && !collection.removed && (
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => say("approve")}>
+            Approve
+          </Button>
+        )}
+        {collection && !collection.removed && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-danger"
+            disabled={pending}
+            onClick={() => say("remove", "Remove this collection? Its owner will see it was removed by moderators.")}
+          >
+            Remove collection
+          </Button>
+        )}
         {post?.held && !post.removed && (
           <Button size="sm" variant="outline" disabled={pending} onClick={() => say("approve")}>
             Approve
@@ -222,17 +277,22 @@ function QueueCard({ item }: { item: QueueItem }) {
             Remove post
           </Button>
         )}
-        {!gone && (target.kind === "user" ? !user?.suspended && user?.role === "user" : !post?.authorSuspended && author) && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="text-danger"
-            disabled={pending}
-            onClick={() => say("suspend", "Suspend this account? They will be able to read but not post, react or follow.")}
-          >
-            Suspend {target.kind === "user" ? `@${user?.user.login}` : `@${author?.login}`}
-          </Button>
-        )}
+        {!gone &&
+          (target.kind === "user"
+            ? !user?.suspended && user?.role === "user"
+            : !(post?.authorSuspended || collection?.ownerSuspended) && author) && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-danger"
+              disabled={pending}
+              onClick={() =>
+                say("suspend", "Suspend this account? They will be able to read but not post, react or follow.")
+              }
+            >
+              Suspend {target.kind === "user" ? `@${user?.user.login}` : `@${author?.login}`}
+            </Button>
+          )}
       </div>
       {error && (
         <p role="alert" className="mt-2 text-[13px] text-danger">
@@ -270,7 +330,15 @@ function Log() {
             <div className="min-w-0 flex-1 text-[14px]">
               <p>
                 <span className="font-semibold">{e.moderator ? `@${e.moderator}` : "A moderator"}</span> {DID[e.action]}{" "}
-                {e.target.kind === "post" ? (
+                {e.target.kind === "collection" ? (
+                  e.href ? (
+                    <Link href={e.href} className="text-ink-2 hover:underline">
+                      “{e.label}”
+                    </Link>
+                  ) : (
+                    <span className="text-ink-2">{e.label}</span>
+                  )
+                ) : e.target.kind === "post" ? (
                   <Link href={`/posts/${e.target.id}`} className="text-ink-2 hover:underline">
                     “{e.label || "a post"}”
                   </Link>

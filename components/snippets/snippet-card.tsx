@@ -4,12 +4,13 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { DotsHorizontalIcon, Pencil1Icon, TrashIcon } from "@radix-ui/react-icons";
 import { useAction, useMutation } from "convex/react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
-import type { SnippetView } from "@/convex/snippets";
+import type { Credit, SnippetView } from "@/convex/snippets";
 import { autoGrow, errorMessage, Remaining } from "@/components/posts/composer";
 import { PostBody } from "@/components/posts/post-body";
 import { SourceCard } from "@/components/posts/source-card";
+import { useAddToCollection } from "@/components/collections/add-to-collection";
 import { ForkIcon, ShareIcon } from "@/components/ui/action-icons";
 import { Button } from "@/components/ui/button";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
@@ -17,7 +18,7 @@ import { composeSearch, MAX_SNIPPET_NOTE } from "@/lib/source";
 import { cn, timeAgo } from "@/lib/utils";
 
 /** One saved snippet: its credit, the code, and the private note. */
-export function SnippetCard({ snippet, menuExtra }: { snippet: SnippetView; menuExtra?: React.ReactNode }) {
+export function SnippetCard({ snippet }: { snippet: SnippetView }) {
   const [editing, setEditing] = useState<"note" | "lines" | null>(null);
   const s = snippet.source;
   return (
@@ -25,21 +26,14 @@ export function SnippetCard({ snippet, menuExtra }: { snippet: SnippetView; menu
       <div className="mb-2 flex min-h-8 items-center gap-1.5 text-[13px] text-ink-3">
         {snippet.credit && (
           <>
-            <ForkIcon className="size-[15px] shrink-0" />
-            {snippet.credit.kind === "post" ? (
-              <Link href={`/posts/${snippet.credit.postId}`} className="truncate hover:text-ink hover:underline">
-                from @{snippet.credit.login}
-              </Link>
-            ) : (
-              <span className="truncate">from a deleted post</span>
-            )}
+            <CreditLine credit={snippet.credit} />
             <span aria-hidden>·</span>
           </>
         )}
         <time dateTime={new Date(snippet._creationTime).toISOString()} className="shrink-0">
           {timeAgo(snippet._creationTime)}
         </time>
-        <SnippetMenu snippet={snippet} onEdit={setEditing} extra={menuExtra} />
+        <SnippetMenu snippet={snippet} onEdit={setEditing} />
       </div>
       {editing === "lines" ? (
         <LinesEditor snippet={snippet} onDone={() => setEditing(null)} />
@@ -70,56 +64,106 @@ export function SnippetCard({ snippet, menuExtra }: { snippet: SnippetView; menu
   );
 }
 
-function SnippetMenu({
-  snippet,
-  onEdit,
-  extra,
-}: {
-  snippet: SnippetView;
-  onEdit: (what: "note" | "lines") => void;
-  extra?: React.ReactNode;
-}) {
+/** Where a forked snippet came from: "from @x", linking to the post or collection. */
+export function CreditLine({ credit }: { credit: Credit }) {
+  const text =
+    credit.kind === "post" || credit.kind === "collection"
+      ? `from @${credit.login}`
+      : credit.from === "post"
+        ? "from a deleted post"
+        : "from a collection that's gone";
+  const href =
+    credit.kind === "post"
+      ? `/posts/${credit.postId}`
+      : credit.kind === "collection"
+        ? `/u/${credit.login}/c/${credit.slug}`
+        : null;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <ForkIcon className="size-[15px] shrink-0" />
+      {href ? (
+        <Link
+          href={href}
+          title={credit.kind === "collection" ? credit.title : undefined}
+          className="truncate hover:text-ink hover:underline"
+        >
+          {text}
+        </Link>
+      ) : (
+        <span className="truncate">{text}</span>
+      )}
+    </span>
+  );
+}
+
+function SnippetMenu({ snippet, onEdit }: { snippet: SnippetView; onEdit: (what: "note" | "lines") => void }) {
   const remove = useMutation(api.snippets.remove);
+  // Keeps the menu from taking focus back from the dialog as it closes.
+  const toDialog = useRef(false);
+  const collections = useAddToCollection({ kind: "snippet", id: snippet._id }, () => {
+    toDialog.current = true;
+  });
   const s = snippet.source;
   const share = `/compose?${composeSearch({
     parts: [
-      [{ owner: s.owner, repo: s.repo, sha: s.commitSha, ref: s.ref, path: s.path, start: s.startLine, end: s.endLine }],
+      [
+        {
+          owner: s.owner,
+          repo: s.repo,
+          sha: s.commitSha,
+          ref: s.ref,
+          path: s.path,
+          start: s.startLine,
+          end: s.endLine,
+        },
+      ],
     ],
   })}`;
   return (
-    <Menu.Root>
-      <Menu.Trigger
-        aria-label="Snippet options"
-        className="ml-auto shrink-0 rounded-full p-1.5 text-ink-3 hover:bg-sunken hover:text-ink"
-      >
-        <DotsHorizontalIcon />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Content align="end" sideOffset={4} className={MENU_CONTENT}>
-          <Menu.Item asChild className={MENU_ITEM}>
-            <Link href={share}>
-              <ShareIcon className="size-[15px]" /> Share in a post
-            </Link>
-          </Menu.Item>
-          <Menu.Item onSelect={() => onEdit("lines")} className={MENU_ITEM}>
-            <Pencil1Icon /> Edit lines
-          </Menu.Item>
-          <Menu.Item onSelect={() => onEdit("note")} className={MENU_ITEM}>
-            <Pencil1Icon /> Edit note
-          </Menu.Item>
-          {extra}
-          <Menu.Item
-            onSelect={async () => {
-              if (!window.confirm("Delete this snippet? It also leaves any collection it's in.")) return;
-              await remove({ snippetId: snippet._id });
+    <>
+      <Menu.Root>
+        <Menu.Trigger
+          aria-label="Snippet options"
+          className="ml-auto shrink-0 rounded-full p-1.5 text-ink-3 hover:bg-sunken hover:text-ink"
+        >
+          <DotsHorizontalIcon />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Content
+            align="end"
+            sideOffset={4}
+            className={MENU_CONTENT}
+            onCloseAutoFocus={(e) => {
+              if (toDialog.current) e.preventDefault();
+              toDialog.current = false;
             }}
-            className={cn(MENU_ITEM, "text-danger")}
           >
-            <TrashIcon /> Delete snippet
-          </Menu.Item>
-        </Menu.Content>
-      </Menu.Portal>
-    </Menu.Root>
+            <Menu.Item asChild className={MENU_ITEM}>
+              <Link href={share}>
+                <ShareIcon className="size-[15px]" /> Share in a post
+              </Link>
+            </Menu.Item>
+            <Menu.Item onSelect={() => onEdit("lines")} className={MENU_ITEM}>
+              <Pencil1Icon /> Edit lines
+            </Menu.Item>
+            <Menu.Item onSelect={() => onEdit("note")} className={MENU_ITEM}>
+              <Pencil1Icon /> Edit note
+            </Menu.Item>
+            {collections.submenu}
+            <Menu.Item
+              onSelect={async () => {
+                if (!window.confirm("Delete this snippet? It also leaves any collection it's in.")) return;
+                await remove({ snippetId: snippet._id });
+              }}
+              className={cn(MENU_ITEM, "text-danger")}
+            >
+              <TrashIcon /> Delete snippet
+            </Menu.Item>
+          </Menu.Content>
+        </Menu.Portal>
+      </Menu.Root>
+      {collections.dialog}
+    </>
   );
 }
 

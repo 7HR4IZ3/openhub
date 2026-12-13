@@ -6,6 +6,7 @@ import { mutation } from "./functions";
 import { hasRole, requireRole, roleOf } from "./guards";
 import { postSources, toPublicUser, vPublicUser } from "./model";
 import { MAX_REPORT_NOTE_CHARS } from "./reports";
+import { isListed } from "./visibility";
 import {
   vModAction,
   vModTarget,
@@ -40,6 +41,18 @@ const vQueueUser = v.object({
   suspended: v.boolean(),
 });
 
+const vQueueCollection = v.object({
+  title: v.string(),
+  slug: v.string(),
+  description: v.union(v.string(), v.null()),
+  visibility: v.union(v.literal("private"), v.literal("public")),
+  itemCount: v.number(),
+  owner: v.union(vPublicUser, v.null()),
+  ownerSuspended: v.boolean(),
+  removed: v.boolean(),
+  held: v.boolean(),
+});
+
 const vQueueItem = v.object({
   /** The lead report: the group's key. */
   _id: v.id("reports"),
@@ -47,6 +60,7 @@ const vQueueItem = v.object({
   /** Null when the post or account no longer exists. */
   post: v.union(vQueuePost, v.null()),
   user: v.union(vQueueUser, v.null()),
+  collection: v.union(vQueueCollection, v.null()),
   firstAt: v.number(),
   count: v.number(),
   reasons: v.array(v.object({ reason: vReportReason, count: v.number() })),
@@ -65,7 +79,9 @@ export type QueueItem = Infer<typeof vQueueItem>;
 /** Open reports of one target, at most this many read for a group. */
 const GROUP_LIMIT = 100;
 
-async function openReports(ctx: QueryCtx, targetId: Id<"posts"> | Id<"users">) {
+type TargetId = ModTarget["id"];
+
+async function openReports(ctx: QueryCtx, targetId: TargetId) {
   return await ctx.db
     .query("reports")
     .withIndex("by_target", (q) => q.eq("target.id", targetId).eq("status", "open"))
@@ -85,6 +101,26 @@ async function queuePost(ctx: QueryCtx, id: Id<"posts">): Promise<Infer<typeof v
     removed: post.removedAt ? (post.removedReason ?? "author") : null,
     held: !!post.heldAt,
     isReply: post.isReply ?? false,
+  };
+}
+
+async function queueCollection(
+  ctx: QueryCtx,
+  id: Id<"collections">,
+): Promise<Infer<typeof vQueueCollection> | null> {
+  const c = await ctx.db.get(id);
+  if (c === null) return null;
+  const owner = await ctx.db.get(c.ownerId);
+  return {
+    title: c.title,
+    slug: c.slug,
+    description: c.description,
+    visibility: c.visibility,
+    itemCount: c.itemCount,
+    owner: owner ? toPublicUser(owner) : null,
+    ownerSuspended: !!owner?.suspendedAt,
+    removed: !!c.removedAt,
+    held: !!c.heldAt,
   };
 }
 
@@ -121,6 +157,7 @@ export const queue = query({
         target: lead.target,
         post: lead.target.kind === "post" ? await queuePost(ctx, lead.target.id) : null,
         user: lead.target.kind === "user" ? await queueUser(ctx, lead.target.id) : null,
+        collection: lead.target.kind === "collection" ? await queueCollection(ctx, lead.target.id) : null,
         firstAt: lead._creationTime,
         count: reports.length,
         reasons: [...tally].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
@@ -138,8 +175,10 @@ const vLogEntry = v.object({
   note: v.union(v.string(), v.null()),
   moderator: v.union(v.string(), v.null()),
   target: vModTarget,
-  /** A post's first words, or an account's login. */
+  /** A post's first words, an account's login, or a collection's title. */
   label: v.string(),
+  /** Where a collection lives, to link to it. */
+  href: v.union(v.string(), v.null()),
   /** What would reverse this action now, if it is still in effect. */
   undo: v.union(v.literal("restore"), v.literal("unsuspend"), v.null()),
 });
@@ -162,11 +201,18 @@ export const log = query({
       const moderator = await ctx.db.get(a.moderatorId);
       let label = "";
       let undo: "restore" | "unsuspend" | null = null;
+      let href: string | null = null;
       if (a.target.kind === "post") {
         const post = await ctx.db.get(a.target.id);
         const text = post?.body.replace(/\s+/g, " ").trim() ?? "";
         label = post === null ? "Deleted post" : text.length > LABEL_CHARS ? `${text.slice(0, LABEL_CHARS - 1)}…` : text;
         if (a.action === "remove" && post?.removedReason === "moderator") undo = "restore";
+      } else if (a.target.kind === "collection") {
+        const c = await ctx.db.get(a.target.id);
+        const owner = c ? await ctx.db.get(c.ownerId) : null;
+        label = c ? c.title : "Deleted collection";
+        if (c && owner) href = `/u/${owner.login}/c/${c.slug}`;
+        if (a.action === "remove" && c?.removedAt) undo = "restore";
       } else {
         const user = await ctx.db.get(a.target.id);
         label = user ? `@${user.login}` : "Deleted account";
@@ -180,6 +226,7 @@ export const log = query({
         moderator: moderator?.login ?? null,
         target: a.target,
         label,
+        href,
         undo,
       });
     }
@@ -190,7 +237,7 @@ export const log = query({
 /** Closes every open report on a target. */
 async function resolveReports(
   ctx: MutationCtx,
-  targetId: Id<"posts"> | Id<"users">,
+  targetId: TargetId,
   resolution: Doc<"reports">["resolution"],
   moderatorId: Id<"users">,
 ) {
@@ -215,6 +262,13 @@ async function suspendable(ctx: MutationCtx, moderator: Doc<"users">, userId: Id
   if (user._id === moderator._id) throw new ConvexError("You can't suspend yourself.");
   if (hasRole(user, roleOf(moderator))) throw new ConvexError("Only an admin can suspend a moderator, and nobody can suspend an admin.");
   return user;
+}
+
+async function loadCollection(ctx: MutationCtx, target: ModTarget) {
+  if (target.kind !== "collection") return null;
+  const c = await ctx.db.get(target.id);
+  if (c === null) throw new ConvexError("That collection no longer exists.");
+  return c;
 }
 
 async function loadPost(ctx: MutationCtx, target: ModTarget) {
@@ -251,6 +305,13 @@ export const act = mutation({
         await resolveReports(ctx, target.id, "dismissed", moderator._id);
         break;
       case "remove": {
+        const c = await loadCollection(ctx, target);
+        if (c) {
+          if (c.removedAt) throw new ConvexError("That collection is already removed.");
+          await ctx.db.patch(c._id, { removedAt: Date.now(), listed: false });
+          await resolveReports(ctx, c._id, "removed", moderator._id);
+          break;
+        }
         const post = await loadPost(ctx, target);
         if (post.removedAt) throw new ConvexError("That post is already removed.");
         await ctx.db.patch(post._id, { removedAt: Date.now(), removedReason: "moderator" });
@@ -258,12 +319,25 @@ export const act = mutation({
         break;
       }
       case "restore": {
+        const c = await loadCollection(ctx, target);
+        if (c) {
+          if (!c.removedAt) throw new ConvexError("That collection isn't removed.");
+          await ctx.db.patch(c._id, { removedAt: null, listed: isListed({ ...c, removedAt: null }) });
+          break;
+        }
         const post = await loadPost(ctx, target);
         if (post.removedReason !== "moderator") throw new ConvexError("Only posts removed by moderators can be restored.");
         await ctx.db.patch(post._id, { removedAt: null, removedReason: null });
         break;
       }
       case "approve": {
+        const c = await loadCollection(ctx, target);
+        if (c) {
+          if (!c.heldAt) throw new ConvexError("That collection isn't held.");
+          await ctx.db.patch(c._id, { heldAt: null, listed: isListed({ ...c, heldAt: null }) });
+          await resolveReports(ctx, c._id, "approved", moderator._id);
+          break;
+        }
         const post = await loadPost(ctx, target);
         if (!post.heldAt) throw new ConvexError("That post isn't held.");
         await ctx.db.patch(post._id, { heldAt: null });
@@ -271,11 +345,16 @@ export const act = mutation({
         break;
       }
       case "suspend": {
-        const userId = target.kind === "user" ? target.id : (await loadPost(ctx, target)).authorId;
+        const userId =
+          target.kind === "user"
+            ? target.id
+            : target.kind === "collection"
+              ? (await loadCollection(ctx, target))!.ownerId
+              : (await loadPost(ctx, target)).authorId;
         const user = await suspendable(ctx, moderator, userId);
         if (!user.suspendedAt) await ctx.db.patch(user._id, { suspendedAt: Date.now() });
         await resolveReports(ctx, target.id, "suspended", moderator._id);
-        if (target.kind === "post") await resolveReports(ctx, user._id, "suspended", moderator._id);
+        if (target.kind !== "user") await resolveReports(ctx, user._id, "suspended", moderator._id);
         logged = { kind: "user", id: user._id };
         break;
       }

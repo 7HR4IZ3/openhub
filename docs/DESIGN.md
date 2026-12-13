@@ -204,6 +204,28 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   reader's selection toolbar has an outline Save icon after Discuss that
   turns accent with the heavier stroke once saved. A post's "…" menu has
   Save to library (a submenu of files when it quotes several).
+- **Collections** (`components/collections/`): `/u/<login>/c/<slug>` has a
+  plain header ("Collection", the owner's @login, a "…" menu: Edit
+  collection and Delete collection for the owner, Report collection for
+  others), then the title in Newsreader at 28px, the owner with a small
+  avatar, the item count and a lock with "Private" when private, and the
+  description. The owner sees a sunken note when it is held, or a red one
+  when removed. Items are numbered in mono `ink-3`, with a fork credit on
+  forked snippets. The owner gets a drag handle (768px and up) and a "…"
+  per item (Move up, Move down, Edit note, Remove from collection); others
+  get an outline Save icon on snippets, accent once saved. An item's
+  public note is in Newsreader above its code or post; a post the viewer
+  can't see is a sunken "This post is unavailable." Lists of collections
+  are rows with the title in Newsreader, a lock when private, the count
+  on the right, a Held or Removed chip and two lines of description. The
+  library has Snippets and Collections tabs, the latter with an outline
+  "+ New collection". A profile with public collections shows "N
+  Collections" beside Followers, linking to a Collections tab after
+  Repositories. "Add to collection" in snippet and post menus is a submenu
+  of your collections (those already holding it accent with a check) and
+  New collection. The New and Edit collection dialog has a title, a
+  description with a counter near the limit, and a Public checkbox that
+  says what becomes visible.
 - **Bookmark folders** (`components/bookmarks/`): `/bookmarks` opens with a
   row of chips that scrolls sideways: All, each folder with its count in
   `ink-3`, and a dashed + for a new folder. The open chip is accent on
@@ -219,7 +241,7 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   shows "You blocked @x", a line on what that means and an Unblock button
   instead of posts and Follow; one that blocks you shows "@x blocked you."
 - **Report** ("Report post" in the post menu, "Report @x" in the profile
-  menu, both in danger red): a native modal dialog with five reasons as
+  menu, "Report collection" in a collection's menu, all in danger red): a native modal dialog with five reasons as
   radio rows (Spam, Harassment or abuse, Private or leaked code,
   Impersonation, Something else), an optional note, and Cancel / Report.
   Sending shows "Thanks for telling us" with Done.
@@ -229,9 +251,12 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   `/admin/reports`, moderators only, from the account menu or a lock pill on
   your own profile on phones): tabs Reports and Log. Each report group
   shows the count, reason chips and the age, the post (in a bordered card
-  with Held / Removed / Author suspended chips) or the account, reporters'
-  notes, a note field for the log, and text buttons: Dismiss, Approve (held
-  posts), Remove post and Suspend in danger red, the last two after a
+  with Held / Removed / Author suspended chips), the collection (a
+  Collection chip, the owner, items, Private / Held / Removed / Owner
+  suspended chips, the title in Newsreader and the description) or the
+  account, reporters' notes, a note field for the log, and text buttons:
+  Dismiss, Approve (held posts and collections), Remove post or Remove
+  collection and Suspend in danger red, the last two after a
   confirm. The log reads "@mod removed “…” · 2h" with Restore or Unsuspend
   while the action is in effect.
 - **Privacy settings** (`components/settings/privacy-view.tsx`,

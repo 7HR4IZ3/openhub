@@ -130,7 +130,7 @@ describe("forks", () => {
     await drain(t);
     [s] = await library(t, ben);
     expect(s?.source.code).toBe("line 5\nline 6");
-    expect(s?.credit).toEqual({ kind: "gone" });
+    expect(s?.credit).toEqual({ kind: "gone", from: "post" });
     // Saving from your own post carries no credit.
     const own = await codePost(t, ana, "src/a.ts");
     await asUser(t, ana).mutation(api.snippets.fork, { postId: own, sourceIndex: 0 });

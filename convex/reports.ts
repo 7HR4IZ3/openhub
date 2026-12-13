@@ -5,7 +5,7 @@ import { mutation } from "./functions";
 import { requireWriter } from "./guards";
 import { enforceLimit } from "./limits";
 import { vModTarget, vReportReason, type ModTarget, type ReportReason } from "./schema";
-import { canSee } from "./visibility";
+import { canSee, canSeeCollection } from "./visibility";
 
 export const MAX_REPORT_NOTE_CHARS = 500;
 
@@ -32,7 +32,7 @@ export async function insertReport(
 }
 
 /**
- * Reports a post or a person to the moderators, with a reason and an
+ * Reports a post, a person or a collection to the moderators, with a reason and an
  * optional note. One open report per reporter and target: reporting again
  * before it is resolved changes nothing.
  */
@@ -47,6 +47,12 @@ export const create = mutation({
         throw new ConvexError("This post isn't available.");
       }
       if (post.authorId === me._id) throw new ConvexError("You can't report your own post.");
+    } else if (target.kind === "collection") {
+      const collection = await ctx.db.get(target.id);
+      if (collection === null || !(await canSeeCollection(ctx, me._id, collection))) {
+        throw new ConvexError("That collection isn't available.");
+      }
+      if (collection.ownerId === me._id) throw new ConvexError("You can't report your own collection.");
     } else {
       if (target.id === me._id) throw new ConvexError("You can't report yourself.");
       if ((await ctx.db.get(target.id)) === null) throw new ConvexError("That account doesn't exist.");

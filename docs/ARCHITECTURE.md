@@ -41,7 +41,7 @@ small, pinned code excerpts that posts quote.
 | `lib/source.ts` | Pure helpers shared by Next.js and Convex: line ranges, path safety, URL building, language detection |
 | `components/settings` | `/settings/privacy`: blocked accounts and mutes |
 | `components/moderation` | The report dialog and `/admin/reports` (queue and log) |
-| `convex/` | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `quote.ts` (every code fetch), `bookmarks.ts` (folders), `snippets.ts` (the library), `pools.ts` (workpools), `migrations.ts` |
+| `convex/` | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `quote.ts` (every code fetch), `bookmarks.ts` (folders), `snippets.ts` (the library), `collections.ts`, `pools.ts` (workpools), `migrations.ts` |
 | `proxy.ts` | Refreshes the session before each request; keeps signed-out users off `/compose`, `/bookmarks`, `/snippets` and the other private pages |
 
 ## Data model (Convex)
@@ -123,8 +123,26 @@ small, pinned code excerpts that posts quote.
   `reslice` are actions that fetch through `fetchSources` and spend the
   `snippet` limit (300 a day) on insert; `fork` copies one source of a post
   the owner can see, with `forkOf` naming the post, the source and its
-  author for the credit. `note` is private Markdown of at most 2,000
-  characters. Only the owner can read or change a snippet.
+  author for the credit; `forkItem` does the same for a snippet in a
+  collection the viewer can see. `note` is private Markdown of at most 2,000
+  characters. Only the owner can read or change a snippet, and others only
+  ever see its code through a collection, never its note. Deleting a
+  snippet deletes its collection items.
+- `collections` (`by_owner`, `by_owner_slug`, `by_owner_listed`) and
+  `collectionItems` (`by_collection_position`, `by_collection_item`,
+  `by_item`): ordered lists of the owner's snippets and posts they can see,
+  each item with a public note of up to 500 characters. At most 100
+  collections a person and 500 items each; titles up to 80 characters and
+  descriptions up to 500. The slug comes from the first title and is
+  unique per owner. `listed` (public, not removed, not held) is kept on
+  every write. `canSeeCollection` in `visibility.ts` lets the owner see
+  their own and anyone else only a listed one whose owner isn't suspended,
+  with no block either way; post items still go through `toVisibleViews`
+  and show as unavailable otherwise. Items are ordered by a number:
+  appending adds 1,024, a move takes the midpoint of its new neighbours, and
+  a gap under 10⁻⁶ renumbers the collection inside the move. A trigger keeps
+  `itemCount`; deleting a collection removes its items 200 at a time in a
+  `fanoutPool` job.
 - `likes` and `comments`: the v2 tables, emptied by the v3 migrations and
   then dropped. Until then, v3 fields on `posts` are optional and reads
   accept both shapes.
@@ -270,15 +288,16 @@ only skips blocked pairs, to keep feeds dense.
   `/admin/reports` page only hides itself from others, the server refuses
   them. A moderator can't suspend another moderator or an admin; an admin
   can suspend moderators; nobody can suspend an admin or themselves.
-- **Reports and moderation.** Anyone active can report a post or an
-  account (`reports.create`): a reason, an optional note of up to 500
+- **Reports and moderation.** Anyone active can report a post, an
+  account or a collection they can see (`reports.create`): a reason, an optional note of up to 500
   characters, one open report per reporter and target, 20 a day. Each
   target's first open report is its `lead`; the queue pages through leads
   (`by_status`) and gathers the rest by target (`by_target`). An action
   (`moderation.act`) closes all of a target's open reports at once and
-  writes `modActions`: dismiss, remove a post (kept, so it can be
-  restored; its author sees "Removed by moderators"), approve a held post,
-  suspend an account (or a post's author), restore, unsuspend. The log
+  writes `modActions`: dismiss, remove a post or collection (kept, so it
+  can be restored; its author sees "Removed by moderators"), approve a held
+  post or collection, suspend an account (or a post's author or a
+  collection's owner), restore, unsuspend. The log
   offers Restore or Unsuspend while an action is still in effect.
 - **Held posts.** A post or reply from an account under 7 days old with
   more than 3 links (`countLinks` in `lib/source.ts`) is stored with
@@ -286,6 +305,10 @@ only skips blocked pairs, to keep feeds dense.
   "Held for review". The posts trigger treats it as unpublished: no counts,
   notifications or fan-out until a moderator approves it, when the update
   from held to released runs them as if it had just been posted.
+- **Held collections.** A public collection from an account under 7 days
+  old whose description has more than 3 links gets `heldAt` and an
+  automatic spam report, and stays unlisted until approved. The hold is
+  recomputed on each edit.
 - **Abuse.** Posts and replies are limited to 4,000 characters. Code excerpts are
   limited to 120 lines and 12,000 characters. Posting is limited to 30 an
   hour (10 for accounts under a week old); reactions, bookmarks and reposts

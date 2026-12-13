@@ -34,6 +34,7 @@ import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import { NameDialog } from "@/components/ui/name-dialog";
 import { FolderChoices } from "@/components/bookmarks/folder-choices";
 import { SaveToLibrary } from "@/components/snippets/save-to-library";
+import { useAddToCollection } from "@/components/collections/add-to-collection";
 import { MAX_FOLDER_NAME, readerTreeUrl } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
@@ -473,9 +474,13 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
   const moveBookmark = useMutation(api.bookmarks.move);
   // Keeps the menu from taking focus back from the report dialog as it closes.
   const toDialog = useRef(false);
+  const collections = useAddToCollection({ kind: "post", id: post._id }, () => {
+    toDialog.current = true;
+  });
+  const collectable = !post.removed && !post.held;
   const author = post.author;
   const source = post.sources[0];
-  if (!post.viewerIsAuthor && !author && !post.viewerBookmarked && post.sources.length === 0) return null;
+  if (!collectable && !post.viewerIsAuthor && !author && !post.viewerBookmarked && post.sources.length === 0) return null;
   return (
     <>
       <Menu.Root>
@@ -506,6 +511,7 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
               </Menu.Item>
             )}
             <SaveToLibrary post={post} />
+            {collectable && collections.submenu}
             {post.viewerBookmarked && (
               <Menu.Sub>
                 <Menu.SubTrigger className={MENU_ITEM}>
@@ -577,6 +583,7 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
+      {collections.dialog}
       {newFolder && (
         <NameDialog
           title="New folder"

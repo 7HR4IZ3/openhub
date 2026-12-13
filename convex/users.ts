@@ -7,6 +7,7 @@ import { parseLogins, roleOf } from "./guards";
 import { vPublicUser, toPublicUser } from "./model";
 import { vRole } from "./schema";
 import { hasMute } from "./visibility";
+import { listedCount } from "./collections";
 
 const vMethod = v.object({ name: v.literal("github"), profile: vGithubProfile });
 
@@ -80,6 +81,8 @@ export const profile = query({
       user: vPublicUser,
       followerCount: v.number(),
       followingCount: v.number(),
+      /** Public collections (up to 100); 0 when blocked or suspended. */
+      collectionCount: v.number(),
       viewerFollows: v.boolean(),
       followsViewer: v.boolean(),
       isViewer: v.boolean(),
@@ -115,15 +118,19 @@ export const profile = query({
         .query("blocks")
         .withIndex("by_pair", (q) => q.eq("blockerId", blockerId).eq("blockedId", blockedId))
         .unique()) !== null;
+    const viewerBlocks = other !== null && (await blockRow(other, user._id));
+    const blocksViewer = other !== null && (await blockRow(user._id, other));
+    const hideCollections = !isViewer && (viewerBlocks || blocksViewer || !!user.suspendedAt);
     return {
       user: toPublicUser(user),
       followerCount: user.followerCount ?? 0,
       followingCount: user.followingCount ?? 0,
+      collectionCount: hideCollections ? 0 : await listedCount(ctx, user._id),
       viewerFollows: viewerId !== null && !isViewer && (await pair(viewerId, user._id)),
       followsViewer: viewerId !== null && !isViewer && (await pair(user._id, viewerId)),
       isViewer,
-      viewerBlocks: other !== null && (await blockRow(other, user._id)),
-      blocksViewer: other !== null && (await blockRow(user._id, other)),
+      viewerBlocks,
+      blocksViewer,
       viewerMutes: other !== null && (await hasMute(ctx, other, "user", user._id)),
     };
   },

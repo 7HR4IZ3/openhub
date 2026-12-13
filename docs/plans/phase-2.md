@@ -307,7 +307,7 @@ walks `by_owner_repo` one `first()` per repository (at most 30). Notes and
 lines are edited inline on the card; the reader's Save is an icon button
 that turns accent once saved.
 
-### 2.7 Fork a snippet (F33) — S (post forks done; snippet forks ship with 2.8)
+### 2.7 Fork a snippet (F33) — S (done)
 
 - **Fork:** take someone else's code into your library, credited, then change
   its range or note.
@@ -337,7 +337,7 @@ the owner shows "from a deleted post". Held posts can't be forked. Save to
 library stays open after a click and turns into "Saved to library" with a
 check. Forking a snippet from a collection arrives with collections.
 
-### 2.8 Collections (F27) — M
+### 2.8 Collections (F27) — M (done)
 
 - **Tables:**
   - `collections { ownerId, title, slug, description, visibility: "private" | "public", itemCount, removedAt }`
@@ -392,6 +392,27 @@ check. Forking a snippet from a collection arrives with collections.
 - deleting a snippet removes its items;
 - moderator removal and restore work.
 
+*As built:*
+- Collections also store `heldAt` and `listed` (public, not removed, not
+  held), kept on every write; public lists and the profile count read
+  `by_owner_listed`. Items have a third index, `by_collection_item`, so
+  adding something twice returns the existing item and "Add to collection"
+  can check the collections that already hold it.
+- The slug is made once, from the first title, so renaming never breaks a
+  link.
+- Renumbering happens inside the move, not in a job: a collection has at
+  most 500 items, so one mutation can rewrite them all.
+- The hold is recomputed on every edit: a held collection is released once
+  its description is back to three links, and an edit that adds links
+  after an approval holds it again.
+- `snippets.forkItem({ itemId })` forks a snippet from a collection the
+  viewer can see. `forkOf` gains `{ kind: "snippet", id, collectionId,
+  authorId }`, and the credit names the owner and links to the collection,
+  or says "from a collection that's gone".
+- A person's collections live at `/u/<login>/collections`, a fourth tab
+  beside Followers, Following and Repositories, linked from the profile's
+  count. The library's Collections tab is `/snippets?tab=collections`.
+
 ---
 
 ## Data model added in phase 2
@@ -406,10 +427,10 @@ bookmarks:       + folderId?                    + by_user_folder   (2.5)
 bookmarkFolders  { userId, name, nameLower, count }  by_user, by_user_name  (2.5)
 snippets         { ownerId, source, repoKey, note, forkOf }
                                                   by_owner, by_owner_repo  (2.6, 2.7)
-collections      { ownerId, title, slug, description, visibility, itemCount, removedAt }
-                                                  by_owner, by_owner_slug  (2.8)
+collections      { ownerId, title, slug, description, visibility, itemCount, removedAt, heldAt, listed }
+                                                  by_owner, by_owner_slug, by_owner_listed  (2.8)
 collectionItems  { collectionId, item, note, position }
-                                                  by_collection_position, by_item  (2.8)
+                                                  by_collection_position, by_collection_item, by_item  (2.8)
 
 vNotificationKind: + "answer"                                     (2.4)
 vModTarget:        + { kind: "collection", id }                   (2.8)
