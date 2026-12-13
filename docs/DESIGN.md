@@ -140,7 +140,7 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   is `findHashtags` in `lib/source.ts`). A link to a GitHub repository,
   folder or file opens in the reader, keeping the line range; a bare one
   shows as `owner/repo/…/file#L1-L9` in Geist Mono. Other links open in a
-  new tab.
+  new tab. Tables and task-list boxes show as the text that was typed.
 - **Images** (`components/posts/post-images.tsx`): one image is shown
   whole (up to 520px tall); two sit side by side, three as one tall and two
   stacked, four in a 2×2 grid, all in one rounded frame with hairline gaps.

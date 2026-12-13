@@ -361,6 +361,10 @@ after a deploy that touches it.
       out, and as someone you blocked: the page source holds none of the
       liked posts. Someone who blocked you: their profile's page source
       holds none of their posts. Signed in as yourself, your likes show.
+- [ ] Write a post using bold, italics, `~~strike~~`, inline code, a fenced
+      code block, a list, a quote, a link, a bare GitHub link, `@someone`
+      and `#topic`. Preview and the posted card look the same as before:
+      the GitHub link opens in the reader with a short label.
 
 ## Known gaps
 

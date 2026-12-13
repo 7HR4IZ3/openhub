@@ -634,7 +634,10 @@ listing it has loaded for as long as the repository stays open.
 - Relative times ("12m") can differ by a minute between the server and the
   browser; their elements carry `suppressHydrationWarning` and refresh with
   the next live update.
-- Post text is a safe Markdown subset (no images or headings). READMEs allow
+- Post text is a safe Markdown subset (no images or headings), parsed by
+  `lib/post-text.ts` without a Markdown library so cards stay cheap to
+  render; links with unsafe schemes are dropped and raw HTML shows as text.
+  Embeds still use remark on the server (`lib/embed.ts`). READMEs allow
   sanitized HTML, and their relative links and images are rewritten to the
   reader and to GitHub at the same commit.
 
@@ -644,25 +647,29 @@ Measured with a production build (`next build && next start`) against a
 local Convex backend seeded with about 750 posts and a GitHub stand-in that
 answers in 120ms. Each page loads in a fresh browser at 390×844 with the CPU
 slowed 4× and a 40ms, 9 Mbps network. "Ready" is when the first post, code
-line or `[data-ready]` element appears; TBT is the main thread's blocking
-time (long tasks beyond 50ms); JS is the gzip size of the page's scripts.
-Numbers are medians of warm loads.
+line or `[data-ready]` element is in the page; LCP is when the largest
+element paints; TBT is the main thread's blocking time (long tasks beyond
+50ms); JS is the gzip size of the page's scripts. Numbers are medians of
+warm loads.
 
-| Page               | Ready, before | TBT, before | JS, before  | Now (ready / TBT / JS) |
-| ------------------ | ------------- | ----------- | ----------- | ---------------------- |
-| Page               | Ready, before | LCP, before | TBT, before | JS, before             | Now (ready / LCP / TBT / JS) |
-| ------------------ | ------------- | ----------- | ----------- | ----------             | ---------------------------- |
-| Home               | 1246ms        | 1020ms      | 352ms       | 578K                   | 198 / 468 / 581 / 334K       |
-| Explore            | 1269ms        | 364ms       | 953ms       | 577K                   | 197 / 416 / 150 / 336K       |
-| Repository         | 192ms         | 432ms       | 520ms       | 564K                   | 189 / 424 / 379 / 335K       |
-| File in the reader | 198ms         | 452ms       | 260ms       | 343K                   | 192 / 432 / 195 / 335K       |
-| Profile            | 1276ms        | 1372ms      | 903ms       | 580K                   | 193 / 412 / 374 / 335K       |
-| Post               | 1126ms        | 1176ms      | 377ms       | 575K                   | 199 / 376 / 273 / 333K       |
+| Page               | Before: ready / LCP / TBT / JS | Now: ready / LCP / TBT / JS |
+| ------------------ | ------------------------------ | --------------------------- |
+| Home               | 1246 / 1020 / 352ms / 578K     | 203 / 456 / 360ms / 292K    |
+| Explore            | 1269 / 364 / 953ms / 577K      | 201 / 400 / 150ms / 294K    |
+| Repository         | 192 / 432 / 520ms / 564K       | 194 / 424 / 277ms / 294K    |
+| File in the reader | 198 / 452 / 260ms / 343K       | 192 / 432 / 195ms / 335K    |
+| Profile            | 1276 / 1372 / 903ms / 580K     | 202 / 444 / 327ms / 294K    |
+| Post               | 1126 / 1176 / 377ms / 575K     | 199 / 388 / 206ms / 292K    |
 
 1. Code colour for excerpts moved to the server (see Rendering): Shiki and its
    WebAssembly regex engine no longer load in the browser. Blocking time on
    Explore fell from 953ms to 149ms.
 2. First pages render on the server (see Rendering), and who is signed in is
    known there too. Posts appear about 1 second sooner. Hydrating
-   server-rendered cards now happens in one task, so blocking time on pages
-   full of cards went up; the next steps make cards cheaper.
+   server-rendered cards happens in one task, so blocking time on pages full
+   of cards rose until step 3.
+3. Post text is parsed by `lib/post-text.ts` instead of react-markdown,
+   remark and micromark, which stay on the server for READMEs and embeds.
+   It follows the same rules for what posts use; `tests/post-text.test.ts`
+   checks it against the old renderer's output for each case. Tables and
+   task-list boxes now stay as typed text. 42K less script on every page.
