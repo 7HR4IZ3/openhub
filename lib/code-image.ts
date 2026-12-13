@@ -61,6 +61,32 @@ export function codeImageRows(lines: CodeSpan[][]): { rows: CodeSpan[][]; more: 
   return { rows, more: Math.max(0, lines.length - CODE_IMAGE_MAX_LINES) };
 }
 
+/**
+ * Line numbers for an excerpt's rows: one per line of each range, with a
+ * gap row (null) between ranges so a multi-range excerpt reads as cut.
+ * `lines` holds the ranges' lines one after another.
+ */
+export function withGaps<T>(
+  lines: readonly T[],
+  ranges: readonly { start: number; end: number }[],
+  gap: T,
+): { lines: T[]; numbers: (number | null)[] } {
+  const out: T[] = [];
+  const numbers: (number | null)[] = [];
+  let at = 0;
+  for (const [i, r] of ranges.entries()) {
+    if (i > 0) {
+      out.push(gap);
+      numbers.push(null);
+    }
+    for (let n = r.start; n <= r.end && at < lines.length; n++) {
+      out.push(lines[at++]!);
+      numbers.push(n);
+    }
+  }
+  return { lines: out, numbers };
+}
+
 /** A file name safe to save the image as: `lib.rs-L10-20.png`. */
 export function codeImageFilename(path: string, start: number, end: number): string {
   const name = (path.split("/").pop() || "code").replace(/[^\w.-]+/g, "_");

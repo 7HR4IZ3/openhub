@@ -10,7 +10,7 @@ import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import { codeImageFilename } from "@/lib/code-image";
 import { copyImage } from "@/lib/copy-image";
 import { embedCode } from "@/lib/embed-code";
-import { formatLineLabel } from "@/lib/source";
+import { formatRangesLabel, rangesOf } from "@/lib/source";
 import { cn } from "@/lib/utils";
 
 type State = "idle" | "working" | "copied" | "downloaded" | "failed";
@@ -46,7 +46,7 @@ export function CopyAsImage({ post }: { post: PostView }) {
               icon={false}
             >
               <span className="max-w-44 truncate font-mono text-[12px]">{s.path.split("/").pop()}</span>
-              <span className="text-[12px] text-ink-3">{formatLineLabel({ start: s.startLine, end: s.endLine })}</span>
+              <span className="text-[12px] text-ink-3">{formatRangesLabel(rangesOf(s))}</span>
             </CopyItem>
           ))}
         </Menu.SubContent>

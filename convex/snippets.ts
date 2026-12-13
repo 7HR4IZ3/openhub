@@ -244,7 +244,7 @@ export const reslice = action({
     const userId = await ctx.runQuery(internal.users.currentUserId, {});
     if (userId === null) throw new ConvexError("Sign in to edit snippets.");
     const old = await ctx.runQuery(internal.snippets.ownSource, { userId, snippetId });
-    if (old.startLine === startLine && old.endLine === endLine) return null;
+    if (old.startLine === startLine && old.endLine === endLine && !old.ranges) return null;
     const [source] = await fetchSources(ctx, userId, [
       { owner: old.owner, repo: old.repo, commitSha: old.commitSha, ref: old.ref, path: old.path, startLine, endLine },
     ]);

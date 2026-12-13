@@ -115,6 +115,7 @@ function SnippetMenu({ snippet, onEdit }: { snippet: SnippetView; onEdit: (what:
           path: s.path,
           start: s.startLine,
           end: s.endLine,
+          ranges: s.ranges,
         },
       ],
     ],

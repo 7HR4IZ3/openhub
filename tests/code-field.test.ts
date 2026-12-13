@@ -30,22 +30,22 @@ describe("parseCodeInput", () => {
       repo: "next.js",
       ref: null,
       path: null,
-      lines: null,
+      lines: [],
     });
     expect(parseCodeInput("vercel/next.js/packages/next/src/server/base-server.ts:10-24")).toEqual({
       owner: "vercel",
       repo: "next.js",
       ref: null,
       path: "packages/next/src/server/base-server.ts",
-      lines: { start: 10, end: 24 },
+      lines: [{ start: 10, end: 24 }],
     });
     expect(parseCodeInput("a/b@canary/src/x.ts#L5-L9")).toMatchObject({
       ref: "canary",
       path: "src/x.ts",
-      lines: { start: 5, end: 9 },
+      lines: [{ start: 5, end: 9 }],
     });
-    expect(parseCodeInput("a/b/src/x.ts:7")).toMatchObject({ lines: { start: 7, end: 7 } });
-    expect(parseCodeInput("a/b/src/x.ts:24-10")).toMatchObject({ lines: { start: 10, end: 24 } });
+    expect(parseCodeInput("a/b/src/x.ts:7")).toMatchObject({ lines: [{ start: 7, end: 7 }] });
+    expect(parseCodeInput("a/b/src/x.ts:24-10")).toMatchObject({ lines: [{ start: 10, end: 24 }] });
     expect(parseCodeInput("a/b/")).toMatchObject({ path: "" });
   });
 
@@ -55,7 +55,7 @@ describe("parseCodeInput", () => {
       repo: "b",
       ref: SHA,
       path: "src/x.ts",
-      lines: { start: 3, end: 4 },
+      lines: [{ start: 3, end: 4 }],
     });
     expect(parseCodeInput("https://github.com/a/b")).toMatchObject({ owner: "a", repo: "b", path: null });
   });
@@ -65,11 +65,34 @@ describe("parseCodeInput", () => {
     expect(parseCodeInput("just words")).toBeNull();
     expect(parseCodeInput("a")).toBeNull();
     expect(parseCodeInput("https://example.com/a/b")).toBeNull();
-    expect(parseCodeInput("a/b/x.ts:0")).toMatchObject({ lines: null });
+    expect(parseCodeInput("a/b/x.ts:0")).toMatchObject({ lines: [] });
+  });
+
+  test("reads several ranges, in order and merged", () => {
+    expect(parseCodeInput("a/b/src/x.ts:15-19,4-7")).toMatchObject({
+      lines: [
+        { start: 4, end: 7 },
+        { start: 15, end: 19 },
+      ],
+    });
+    expect(parseCodeInput("a/b/src/x.ts:4-7,8-9")).toMatchObject({ lines: [{ start: 4, end: 9 }] });
+    expect(parseCodeInput(`https://github.com/a/b/blob/${SHA}/x.ts#L1-L2,L9`)).toMatchObject({
+      lines: [
+        { start: 1, end: 2 },
+        { start: 9, end: 9 },
+      ],
+    });
   });
 
   test("formats back to the same text", () => {
-    for (const text of ["a/b", "a/b/", "a/b@dev/src/x.ts", "a/b/src/x.ts:7", "a/b/src/x.ts:10-24"]) {
+    for (const text of [
+      "a/b",
+      "a/b/",
+      "a/b@dev/src/x.ts",
+      "a/b/src/x.ts:7",
+      "a/b/src/x.ts:10-24",
+      "a/b/src/x.ts:4-7,15-19",
+    ]) {
       expect(formatCodeInput(parseCodeInput(text)!)).toBe(text);
     }
   });

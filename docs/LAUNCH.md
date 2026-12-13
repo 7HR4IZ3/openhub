@@ -403,6 +403,12 @@ after a deploy that touches it.
       change". A selection with only unchanged lines can't be posted.
 - [ ] A file whose whole diff is over 300 lines can't be posted whole, but
       a section of it can.
+- [ ] Several ranges: in the reader select 4–7, "Add another range", then
+      15–19, and Discuss. Write shows one card with both ranges and a "Show
+      N more lines" row between them; publish. The post shows the same, the
+      row reveals 20 lines at a time, and the reader marks both ranges. A
+      line comment on line 16 works; Copy as image draws both ranges with a
+      gap row. In Write's code field, type `owner/repo/path:4-7,15-19`.
 
 ## Known gaps
 

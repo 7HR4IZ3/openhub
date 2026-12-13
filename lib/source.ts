@@ -44,6 +44,119 @@ export function formatLineHash(range: LineRange): string {
   return range.start === range.end ? `L${range.start}` : `L${range.start}-L${range.end}`;
 }
 
+/** The most separate ranges one excerpt can show (lines 4–7, 15–19, …). */
+export const MAX_RANGES = 6;
+
+/** Sorted, with overlapping or touching ranges merged into one. */
+export function normalizeRanges(ranges: readonly LineRange[]): LineRange[] {
+  const sorted = [...ranges].sort((a, b) => a.start - b.start || a.end - b.end);
+  const out: LineRange[] = [];
+  for (const r of sorted) {
+    const last = out[out.length - 1];
+    if (last && r.start <= last.end + 1) last.end = Math.max(last.end, r.end);
+    else out.push({ start: r.start, end: r.end });
+  }
+  return out;
+}
+
+/** `#L4-L7,L15-L19`: several ranges in the reader's address. Null unless every part reads. */
+export function parseLineHashes(hash: string): LineRange[] | null {
+  const parts = hash.trim().replace(/^#/, "").split(",");
+  const ranges = parts.map((p) => parseLineHash(p));
+  if (ranges.length === 0 || ranges.some((r) => r === null)) return null;
+  return normalizeRanges(ranges as LineRange[]);
+}
+
+export function formatLineHashes(ranges: readonly LineRange[]): string {
+  return ranges.map(formatLineHash).join(",");
+}
+
+/** Lines in all of an excerpt's ranges: what limits count. */
+export function rangeLines(ranges: readonly LineRange[]): number {
+  return ranges.reduce((n, r) => n + r.end - r.start + 1, 0);
+}
+
+/** `lines 4–7, 15–19`, or `line 4`, for a card's details. */
+export function formatRangesLabel(ranges: readonly LineRange[]): string {
+  if (ranges.length === 1) return formatLineLabel(ranges[0]!);
+  return `lines ${ranges.map((r) => (r.start === r.end ? `${r.start}` : `${r.start}–${r.end}`)).join(", ")}`;
+}
+
+/** An excerpt's ranges: its `ranges` when it has several, else its one span. */
+export function rangesOf(s: { startLine: number; endLine: number; ranges?: readonly LineRange[] | null }): LineRange[] {
+  return s.ranges && s.ranges.length > 1 ? s.ranges.map((r) => ({ ...r })) : [{ start: s.startLine, end: s.endLine }];
+}
+
+/**
+ * An excerpt split back into its ranges, each with its own lines. `code`
+ * holds the ranges' lines one after another.
+ */
+export function segmentsOf(s: {
+  startLine: number;
+  endLine: number;
+  code: string;
+  ranges?: readonly LineRange[] | null;
+}): { start: number; end: number; code: string }[] {
+  const ranges = rangesOf(s);
+  if (ranges.length === 1) return [{ ...ranges[0]!, code: s.code }];
+  const lines = s.code.split("\n");
+  let at = 0;
+  return ranges.map((r) => {
+    const n = r.end - r.start + 1;
+    const code = lines.slice(at, at + n).join("\n");
+    at += n;
+    return { ...r, code };
+  });
+}
+
+/**
+ * The code field's ranges after a tap on line `n`. The first tap of a
+ * range marks one line (and becomes the anchor); the next tap ends that
+ * range. A tap inside a finished range removes it; a tap elsewhere starts
+ * another range. Shift extends the last range instead.
+ */
+export function tapRanges(
+  ranges: readonly LineRange[],
+  anchor: number | null,
+  n: number,
+  shift = false,
+): { ranges: LineRange[]; anchor: number | null } {
+  if (anchor !== null) {
+    const rest = ranges.filter((r) => !(r.start === anchor && r.end === anchor));
+    return {
+      ranges: normalizeRanges([...rest, { start: Math.min(anchor, n), end: Math.max(anchor, n) }]),
+      anchor: null,
+    };
+  }
+  const last = ranges[ranges.length - 1];
+  if (shift && last) {
+    const span = { start: Math.min(last.start, n), end: Math.max(last.end, n) };
+    return { ranges: normalizeRanges([...ranges.slice(0, -1), span]), anchor: null };
+  }
+  const inside = ranges.findIndex((r) => n >= r.start && n <= r.end);
+  if (inside !== -1) return { ranges: ranges.filter((_, i) => i !== inside), anchor: null };
+  return { ranges: normalizeRanges([...ranges, { start: n, end: n }]), anchor: n };
+}
+
+/**
+ * Checks several ranges for one excerpt: 2 to `MAX_RANGES`, sorted, apart
+ * (a gap of at least a line), and `MAX_SNIPPET_LINES` lines in all.
+ * Returns a message for the person, or null when they're fine.
+ */
+export function rangesProblem(ranges: readonly LineRange[]): string | null {
+  if (ranges.length < 2) return "Several ranges need at least two.";
+  if (ranges.length > MAX_RANGES) return `Choose at most ${MAX_RANGES} ranges of one file.`;
+  for (const [i, r] of ranges.entries()) {
+    if (!Number.isInteger(r.start) || !Number.isInteger(r.end) || r.start < 1 || r.end < r.start) {
+      return "Invalid line range.";
+    }
+    const prev = ranges[i - 1];
+    if (prev && r.start <= prev.end + 1) return "Ranges must be in order, with lines between them.";
+  }
+  if (rangeLines(ranges) > MAX_SNIPPET_LINES) return `Select at most ${MAX_SNIPPET_LINES} lines.`;
+  return null;
+}
+
 /**
  * The selection after a tap or click on line `n`, in the reader and the
  * compare view. Shift extends from the anchor. On touch screens, where
@@ -398,6 +511,8 @@ export type SourceParam = {
   path: string;
   start: number;
   end: number;
+  /** Several ranges of the file (lines 4–7 and 15–19); `start`–`end` is then their span. */
+  ranges?: LineRange[];
 };
 
 /** Code chosen in the code field, as Write's address holds it: pinned to the commit it was read at. */
@@ -409,6 +524,7 @@ export function sourceParamFrom(s: {
   path: string;
   startLine: number;
   endLine: number;
+  ranges?: LineRange[];
 }): SourceParam {
   return {
     owner: s.owner,
@@ -418,31 +534,51 @@ export function sourceParamFrom(s: {
     path: s.path,
     start: s.startLine,
     end: s.endLine,
+    ...(s.ranges && s.ranges.length > 1 ? { ranges: s.ranges.map((r) => ({ ...r })) } : {}),
   };
 }
 
 /** `owner|repo|sha|ref|path|start|end`; an unknown sha or ref is empty. */
 export function formatSourceParam(p: SourceParam): string {
-  return [p.owner, p.repo, p.sha ?? "", p.ref ?? "", p.path, p.start, p.end].join("|");
+  // Several ranges go where the start would: `4-7,15-19`, still followed by the span's end.
+  const start =
+    p.ranges && p.ranges.length > 1
+      ? p.ranges.map((r) => (r.start === r.end ? r.start : `${r.start}-${r.end}`)).join(",")
+      : p.start;
+  return [p.owner, p.repo, p.sha ?? "", p.ref ?? "", p.path, start, p.end].join("|");
 }
 
 export function parseSourceParam(value: string): SourceParam | null {
   const parts = value.split("|");
   if (parts.length < 7) return null;
   const end = Number(parts.pop());
-  const start = Number(parts.pop());
+  const startField = parts.pop()!;
   const [owner, repo, sha, ref, ...rest] = parts as [string, string, string, string, ...string[]];
   const path = rest.join("|");
   if (!isValidRepoPart(owner) || !isValidRepoPart(repo) || !isSafeRepoPath(path)) return null;
   if (sha !== "" && !isFullSha(sha)) return null;
+  const base = { owner, repo, sha: sha || null, ref: ref || null, path };
+  if (startField.includes(",")) {
+    const ranges = startField.split(",").map((part) => {
+      const m = /^(\d{1,6})(?:-(\d{1,6}))?$/.exec(part);
+      return m ? { start: Number(m[1]), end: Number(m[2] ?? m[1]) } : null;
+    });
+    if (ranges.some((r) => r === null)) return null;
+    const list = ranges as LineRange[];
+    if (rangesProblem(list) !== null || list[list.length - 1]!.end !== end) return null;
+    return { ...base, start: list[0]!.start, end, ranges: list };
+  }
+  const start = Number(startField);
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) return null;
   if (end - start + 1 > MAX_SNIPPET_LINES) return null;
-  return { owner, repo, sha: sha || null, ref: ref || null, path, start, end };
+  return { ...base, start, end };
 }
 
 /** Total lines across ranges, for the per-post limit. */
-export function totalLines(ranges: { startLine: number; endLine: number }[]): number {
-  return ranges.reduce((n, r) => n + r.endLine - r.startLine + 1, 0);
+export function totalLines(
+  sources: { startLine: number; endLine: number; ranges?: readonly LineRange[] | null }[],
+): number {
+  return sources.reduce((n, s) => n + rangeLines(rangesOf(s)), 0);
 }
 
 /** Write keeps each thread part's code in its own parameter: `s`, `s1`, `s2`… */
@@ -1468,26 +1604,34 @@ export type CodeInput = {
   repo: string;
   ref: string | null;
   path: string | null;
-  lines: LineRange | null;
+  /** The chosen lines: none yet, one range, or several (`:4-7,15-19`), sorted and merged. */
+  lines: LineRange[];
 };
 
 export function parseCodeInput(input: string): CodeInput | null {
   const text = input.trim();
   if (/^https?:\/\//i.test(text)) {
     const blob = parseGitHubBlobUrl(text);
-    if (blob) return { owner: blob.owner, repo: blob.repo, ref: blob.ref, path: blob.path, lines: blob.range };
+    if (blob) {
+      const hash = text.includes("#") ? parseLineHashes(text.slice(text.indexOf("#"))) : null;
+      return {
+        owner: blob.owner,
+        repo: blob.repo,
+        ref: blob.ref,
+        path: blob.path,
+        lines: hash ?? (blob.range ? [blob.range] : []),
+      };
+    }
     const repo = parseGitHubRepoInput(text);
-    return repo ? { ...repo, ref: null, path: null, lines: null } : null;
+    return repo ? { ...repo, ref: null, path: null, lines: [] } : null;
   }
   const m =
-    /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)(?:@([^/\s:#]+))?(?:\/([^:#\s]*))?(?:(?::|#L?)(\d+)(?:-L?(\d+))?)?$/.exec(
+    /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)(?:@([^/\s:#]+))?(?:\/([^:#\s]*))?(?:(?::|#)(L?\d+(?:-L?\d+)?(?:,L?\d+(?:-L?\d+)?)*),?)?$/.exec(
       text,
     );
   if (!m || !isValidRepoPart(m[1]!) || !isValidRepoPart(m[2]!)) return null;
-  const start = m[5] === undefined ? null : Number(m[5]);
-  const end = m[6] === undefined ? start : Number(m[6]);
-  const lines =
-    start !== null && end !== null && start >= 1 ? { start: Math.min(start, end), end: Math.max(start, end) } : null;
+  // Each part may or may not start with L; parseLineHashes wants it.
+  const lines = m[5] === undefined ? [] : (parseLineHashes(m[5].replace(/(^|,)(?!L)/g, "$1L")) ?? []);
   return { owner: m[1]!, repo: m[2]!, ref: m[3] ?? null, path: m[4] ?? null, lines };
 }
 
@@ -1496,6 +1640,8 @@ export function formatCodeInput(c: CodeInput): string {
   let s = `${c.owner}/${c.repo}`;
   if (c.ref) s += `@${c.ref}`;
   if (c.path !== null) s += `/${c.path}`;
-  if (c.lines) s += c.lines.start === c.lines.end ? `:${c.lines.start}` : `:${c.lines.start}-${c.lines.end}`;
+  if (c.lines.length > 0) {
+    s += `:${c.lines.map((r) => (r.start === r.end ? `${r.start}` : `${r.start}-${r.end}`)).join(",")}`;
+  }
   return s;
 }

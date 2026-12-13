@@ -36,6 +36,7 @@ export function CodeSnippet({
   selected = null,
   marked = [],
   onLineClick,
+  lastLine,
 }: {
   code: string;
   language: string;
@@ -43,12 +44,14 @@ export function CodeSnippet({
   /** Show this many lines with a "Show all" control when the excerpt is longer. */
   collapseAfter?: number;
   className?: string;
-  /** Lines to highlight, by their real numbers. */
-  selected?: LineRange | null;
+  /** Lines to highlight, by their real numbers: one range or several. */
+  selected?: LineRange | readonly LineRange[] | null;
   /** Lines that have line comments. */
   marked?: LineRange[];
   /** Makes the number gutter clickable, like the reader's. */
   onLineClick?: (line: number, extend: boolean) => void;
+  /** The highest line number shown beside this one, so stacked pieces share a gutter. */
+  lastLine?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const lineCount = useMemo(() => code.split("\n").length, [code]);
@@ -89,10 +92,14 @@ export function CodeSnippet({
     };
   }, [code, language]);
 
-  const gutter = String(startLine + lineCount - 1).length;
+  const gutter = String(Math.max(lastLine ?? 0, startLine + lineCount - 1)).length;
   // A selection or a comment below the fold opens the excerpt.
-  const reaches = (r: LineRange | null) => !!r && r.end - startLine + 1 > (collapseAfter ?? Infinity);
-  const collapsed = collapsible && !expanded && !reaches(selected);
+  const picked: readonly LineRange[] = useMemo(
+    () => (!selected ? [] : Array.isArray(selected) ? selected : [selected as LineRange]),
+    [selected],
+  );
+  const reaches = picked.some((r) => r.end - startLine + 1 > (collapseAfter ?? Infinity));
+  const collapsed = collapsible && !expanded && !reaches;
 
   // Paint selected and commented lines; lines are numbered from `startLine` in order.
   useEffect(() => {
@@ -101,10 +108,10 @@ export function CodeSnippet({
     lines.forEach((el, i) => {
       const n = startLine + i;
       const inside = (r: LineRange) => n >= r.start && n <= r.end;
-      el.toggleAttribute("data-selected", !!selected && inside(selected));
+      el.toggleAttribute("data-selected", picked.some(inside));
       el.toggleAttribute("data-commented", marked.some(inside));
     });
-  }, [html, selected, marked, startLine]);
+  }, [html, picked, marked, startLine]);
 
   return (
     <div className={cn("relative", className)}>

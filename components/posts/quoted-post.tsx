@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { QuotedPost as QuotedPostView } from "@/convex/model";
 import type { PostSource } from "@/convex/schema";
 import { Avatar } from "@/components/ui/avatar";
+import { segmentsOf } from "@/lib/source";
 import { cn, timeAgo } from "@/lib/utils";
 import { CodeSnippet } from "./code-snippet";
 import { PostBody } from "./post-body";
@@ -70,7 +71,9 @@ export function QuotedPost({ quoted, className }: { quoted: QuotedPostView; clas
 }
 
 function QuotedCode({ source, more }: { source: PostSource; more: number }) {
-  const lines = source.code.split("\n");
+  // Several ranges: the first; the post itself shows them all.
+  const first = segmentsOf(source)[0]!;
+  const lines = first.code.split("\n");
   const cut = lines.length > QUOTED_CODE_LINES;
   const fileName = source.path.split("/").pop();
   return (
@@ -91,9 +94,9 @@ function QuotedCode({ source, more }: { source: PostSource; more: number }) {
       </p>
       <div className="relative">
         <CodeSnippet
-          code={cut ? lines.slice(0, QUOTED_CODE_LINES).join("\n") : source.code}
+          code={cut ? lines.slice(0, QUOTED_CODE_LINES).join("\n") : first.code}
           language={source.language}
-          startLine={source.startLine}
+          startLine={first.start}
         />
         {cut && (
           <div

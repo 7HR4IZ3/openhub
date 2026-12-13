@@ -7,48 +7,20 @@ import { CodeIcon, RepoIcon } from "@/components/ui/action-icons";
 import { SuggestInput, type Suggestion } from "@/components/ui/suggest-input";
 import {
   formatCodeInput,
-  MAX_POST_LINES,
+  formatRangesLabel,
+  MAX_RANGES,
+  MAX_SNIPPET_LINES,
+  rangeLines,
+  tapRanges,
   parseCodeInput,
   rankPaths,
-  type CodeInput,
-  type LineRange,
 } from "@/lib/source";
 import { cn } from "@/lib/utils";
 import { CodeSnippet } from "./code-snippet";
+import { loadFile, type FileText } from "./file-text";
 import { listFiles } from "./file-picker";
 import { useDebounced, useRepoSuggestions } from "./github-suggest";
 import type { SourceRef } from "./source-card";
-
-type FileText = {
-  owner: string;
-  repo: string;
-  commitSha: string;
-  ref: string | null;
-  path: string;
-  language: string;
-  license: string | null;
-  lineCount: number;
-  text: string;
-};
-
-// Files already loaded in this tab, by `owner/repo@ref/path`.
-const files = new Map<string, Promise<FileText>>();
-
-function loadFile(c: CodeInput & { path: string }): Promise<FileText> {
-  const key = `${c.owner}/${c.repo}@${c.ref ?? ""}/${c.path}`.toLowerCase();
-  let p = files.get(key);
-  if (!p) {
-    const q = new URLSearchParams({ path: c.path, ...(c.ref ? { ref: c.ref } : {}) });
-    p = fetch(`/api/repos/${c.owner}/${c.repo}/file?${q}`).then(async (res) => {
-      const body = (await res.json()) as FileText & { error?: string };
-      if (!res.ok) throw new Error(body.error ?? "Couldn't load that file.");
-      return body;
-    });
-    p.catch(() => files.delete(key));
-    files.set(key, p);
-  }
-  return p;
-}
 
 /**
  * Adds code to a post from one field: type a repository, then a file, then
@@ -122,7 +94,7 @@ export function CodeField({
   const box = useRef<HTMLDivElement>(null);
   const openedAt = shown ? fileKey : null;
   useEffect(() => {
-    const start = parseCodeInput(value)?.lines?.start;
+    const start = parseCodeInput(value)?.lines[0]?.start;
     const el = box.current;
     if (!openedAt || !el || !start) return;
     // Wait a frame for the lines to render.
@@ -138,7 +110,7 @@ export function CodeField({
       return repoHits.suggestions.map((s) => ({ ...s, value: `${s.value}/` }));
     }
     if (!paths || exactFile) return [];
-    const base = formatCodeInput({ ...parsed, path: null, lines: null });
+    const base = formatCodeInput({ ...parsed, path: null, lines: [] });
     return rankPaths(paths, parsed.path, 8).map((p) => ({
       value: `${base}/${p}`,
       label: (
@@ -150,40 +122,40 @@ export function CodeField({
     }));
   }, [parsed, paths, exactFile, repoHits.suggestions]);
 
-  const lines = parsed?.lines ?? null;
-  const tooLong = !!lines && lines.end - lines.start + 1 > MAX_POST_LINES;
-  const outside = !!lines && !!shown && lines.end > shown.lineCount;
-  const ready = !!shown && !!lines && !tooLong && !outside;
+  const ranges = parsed?.lines ?? [];
+  const first = ranges[0] ?? null;
+  const last = ranges[ranges.length - 1] ?? null;
+  const tooLong = rangeLines(ranges) > MAX_SNIPPET_LINES;
+  const tooMany = ranges.length > MAX_RANGES;
+  const outside = !!last && !!shown && last.end > shown.lineCount;
+  const ready = !!shown && ranges.length > 0 && !tooLong && !tooMany && !outside;
 
-  const setLines = (range: LineRange | null) => parsed && setValue(formatCodeInput({ ...parsed, lines: range }));
-  const [extending, setExtending] = useState(false);
-  function tapLine(line: number, extend: boolean) {
-    if (lines && (extending || extend)) {
-      setLines({ start: Math.min(lines.start, line), end: Math.max(lines.start, line) });
-      setExtending(false);
-    } else {
-      setLines({ start: line, end: line });
-      setExtending(true);
-    }
+  // The first line of a range being chosen, until its last line is tapped.
+  const [anchor, setAnchor] = useState<number | null>(null);
+  function tapLine(line: number, shift: boolean) {
+    if (!parsed) return;
+    const next = tapRanges(ranges, anchor, line, shift);
+    setAnchor(next.anchor);
+    setValue(formatCodeInput({ ...parsed, lines: next.ranges }));
   }
 
   function add() {
-    if (!ready || !shown || !lines) return;
-    const code = shown.text
-      .split("\n")
-      .slice(lines.start - 1, lines.end)
-      .join("\n");
+    if (!ready || !shown || !first || !last) return;
+    const all = shown.text.split("\n");
+    // Several ranges keep only their own lines, as the server will.
+    const code = ranges.map((r) => all.slice(r.start - 1, r.end).join("\n")).join("\n");
     onAdd({
       owner: shown.owner,
       repo: shown.repo,
       commitSha: shown.commitSha,
       ref: shown.ref,
       path: shown.path,
-      startLine: lines.start,
-      endLine: lines.end,
+      startLine: first.start,
+      endLine: last.end,
       language: shown.language,
       code,
       license: shown.license,
+      ...(ranges.length > 1 ? { ranges } : {}),
     });
   }
 
@@ -195,15 +167,17 @@ export function CodeField({
         ? paths
           ? "Choose a file."
           : "Loading files…"
-        : !lines
-          ? "Tap a line to start, tap another to end, or type :10-24."
-          : tooLong
-            ? `Up to ${MAX_POST_LINES} lines.`
-            : outside
-              ? `The file has ${shown?.lineCount} lines.`
-              : extending
-                ? "Tap the last line, or Add."
-                : `Lines ${lines.start}–${lines.end}.`;
+        : ranges.length === 0
+          ? "Tap a line to start, another to end, or type :10-24. Add more ranges the same way."
+          : tooMany
+            ? `Up to ${MAX_RANGES} ranges.`
+            : tooLong
+              ? `Up to ${MAX_SNIPPET_LINES} lines.`
+              : outside
+                ? `The file has ${shown?.lineCount} lines.`
+                : anchor !== null
+                  ? "Tap the last line, or Add."
+                  : `${capitalize(formatRangesLabel(ranges))}. Tap for another range, or inside one to drop it.`;
   const label = action === "Add" ? "Code to add" : "Code to edit";
 
   return (
@@ -261,7 +235,7 @@ export function CodeField({
             if (index >= 0) tapLine(index + 1, e.shiftKey);
           }}
         >
-          <CodeSnippet code={shown.text} language={shown.language} selected={lines} />
+          <CodeSnippet code={shown.text} language={shown.language} selected={ranges} />
         </div>
       )}
       <div
@@ -280,3 +254,5 @@ export function CodeField({
     </div>
   );
 }
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

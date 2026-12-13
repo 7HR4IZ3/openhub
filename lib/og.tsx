@@ -9,7 +9,7 @@ import {
   codeImageRows,
   type CodeSpan,
 } from "@/lib/code-image";
-import { parsePatch, shortSha } from "@/lib/source";
+import { parsePatch, segmentsOf, shortSha } from "@/lib/source";
 
 /*
  * Share cards (Open Graph images) in the house style: warm paper, the
@@ -213,10 +213,12 @@ export function PostCardImage({ post }: { post: PostView }) {
   const body = cardText(post.body, hasCode ? 160 : 300);
   let code: React.ReactNode = null;
   if (source) {
-    const lines = source.code.split("\n").slice(0, MAX_CODE_LINES);
+    // Several ranges: the first, which is what the card's eye lands on.
+    const first = segmentsOf(source)[0]!;
+    const lines = first.code.split("\n").slice(0, MAX_CODE_LINES);
     code = (
       <Code
-        title={`${source.owner}/${source.repo} · ${source.path.split("/").pop()}:${source.startLine}-${source.endLine}`}
+        title={`${source.owner}/${source.repo} · ${source.path.split("/").pop()}:${first.start}-${first.end}`}
         lines={lines.map((text) => ({ text: clip(text) }))}
       />
     );
@@ -346,9 +348,14 @@ export async function renderCodeImage(snippet: {
   startLine: number;
   endLine: number;
   lines: CodeSpan[][];
+  /** Each row's line number, null for the gap between ranges; counts on from startLine when absent. */
+  numbers?: (number | null)[];
+  /** The lines in the footer, for an excerpt of several ranges. */
+  label?: string;
 }): Promise<ImageResponse> {
   const { rows, more } = codeImageRows(snippet.lines);
-  const last = snippet.startLine + rows.length - 1;
+  const numberOf = (i: number) => (snippet.numbers ? snippet.numbers[i] : snippet.startLine + i);
+  const last = snippet.endLine;
   // Satori has no `ch` unit: Geist Mono at 22px is about 13.2px a character.
   const gutter = 28 + Math.ceil(String(last).length * 13.5) + 18;
   const height = codeImageHeight(rows.length, more > 0);
@@ -397,7 +404,7 @@ export async function renderCodeImage(snippet: {
                 flexShrink: 0,
               }}
             >
-              {String(snippet.startLine + i)}
+              {numberOf(i) === null ? "⋯" : String(numberOf(i))}
             </div>
             <span style={{ display: "flex", whiteSpace: "pre" }}>
               {spans.length === 0
@@ -447,7 +454,7 @@ export async function renderCodeImage(snippet: {
           <div style={{ fontFamily: "Newsreader", fontSize: 26 }}>OpenHub</div>
         </div>
         <div style={{ display: "flex", fontFamily: "Geist Mono", fontSize: 18, color: C.ink3 }}>
-          {`L${snippet.startLine}${snippet.endLine !== snippet.startLine ? `–${snippet.endLine}` : ""} @ ${shortSha(snippet.commitSha)}`}
+          {`${snippet.label ?? `L${snippet.startLine}${snippet.endLine !== snippet.startLine ? `–${snippet.endLine}` : ""}`} @ ${shortSha(snippet.commitSha)}`}
         </div>
       </div>
     </div>

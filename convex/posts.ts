@@ -48,6 +48,7 @@ import {
   MAX_POST_SOURCES,
   MAX_SNIPPET_LINES,
   postSearchText,
+  rangesOf,
   repoKey,
   totalLines,
 } from "../lib/source";
@@ -355,7 +356,7 @@ function checkAnchor(parent: Doc<"posts">, anchor: Anchor): void {
   if (!Number.isInteger(startLine) || !Number.isInteger(endLine) || startLine > endLine) {
     throw new ConvexError("Invalid line range.");
   }
-  if (startLine < source.startLine || endLine > source.endLine) {
+  if (!rangesOf(source).some((r) => startLine >= r.start && endLine <= r.end)) {
     throw new ConvexError("Those lines aren't in the post's code.");
   }
   if (endLine - startLine + 1 > MAX_SNIPPET_LINES) throw new ConvexError(`Select at most ${MAX_SNIPPET_LINES} lines.`);

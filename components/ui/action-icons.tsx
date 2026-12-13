@@ -317,6 +317,15 @@ export function ForkIcon(p: IconProps) {
   );
 }
 
+/** Two ranges of lines, the second being added. */
+export function AddRangeIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M4 5h10M4 9h7M4 15h7M4 19h10M18 13v8M14 17h8" />
+    </Svg>
+  );
+}
+
 /** A git branch: two commits on one line and a third branching off. */
 export function BranchIcon(p: IconProps) {
   return (

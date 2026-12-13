@@ -5,7 +5,16 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { CodeSnippet } from "./code-snippet";
 import { SuggestionDiff } from "./suggestion-diff";
-import { formatLineLabel, githubBlobUrl, readerBlobUrl, shortSha } from "@/lib/source";
+import {
+  formatLineHashes,
+  formatRangesLabel,
+  githubBlobUrl,
+  rangesOf,
+  readerBlobUrl,
+  shortSha,
+  type LineRange,
+} from "@/lib/source";
+import { RangeSnippet } from "./range-snippet";
 import { cn } from "@/lib/utils";
 
 export type SourceRef = {
@@ -21,6 +30,8 @@ export type SourceRef = {
   license: string | null;
   /** A suggested change: the author's replacement for these lines. */
   proposed?: string;
+  /** Several ranges of the file; `startLine`–`endLine` is then their span and `code` only their lines. */
+  ranges?: LineRange[];
 };
 
 /** The code a post is about, pinned to its commit, with links back to the source. */
@@ -40,12 +51,17 @@ export function SourceCard({
   lines?: Pick<React.ComponentProps<typeof CodeSnippet>, "selected" | "marked" | "onLineClick">;
 }) {
   const range = { start: source.startLine, end: source.endLine };
-  const reader = readerBlobUrl(source.owner, source.repo, source.commitSha, source.path, range);
+  const ranges = rangesOf(source);
+  const several = ranges.length > 1;
+  // The reader's address takes every range; GitHub's only one, so it gets the span.
+  const reader = several
+    ? `${readerBlobUrl(source.owner, source.repo, source.commitSha, source.path)}#${formatLineHashes(ranges)}`
+    : readerBlobUrl(source.owner, source.repo, source.commitSha, source.path, range);
   const fileName = source.path.split("/").pop();
   const dir = source.path.slice(0, source.path.length - (fileName?.length ?? 0));
   const meta = (
     <>
-      <span>{formatLineLabel(range)}</span>
+      <span>{formatRangesLabel(ranges)}</span>
       <span title={source.commitSha}>
         {source.ref && source.ref !== source.commitSha ? `${source.ref} @ ` : "@ "}
         {shortSha(source.commitSha)}
@@ -92,7 +108,9 @@ export function SourceCard({
         </a>
         <CardActions>{actions}</CardActions>
       </figcaption>
-      {source.proposed !== undefined ? (
+      {several ? (
+        <RangeSnippet source={source} collapseAfter={collapseAfter} />
+      ) : source.proposed !== undefined ? (
         <SuggestionDiff
           original={source.code}
           proposed={source.proposed}
@@ -176,7 +194,10 @@ export function SourceTabs({ sources, className }: { sources: SourceRef[]; class
             >
               {s.path.split("/").pop()}
               <span className="text-ink-3">
-                :{s.startLine === s.endLine ? s.startLine : `${s.startLine}–${s.endLine}`}
+                :
+                {rangesOf(s)
+                  .map((r) => (r.start === r.end ? `${r.start}` : `${r.start}–${r.end}`))
+                  .join(",")}
               </span>
             </button>
           );

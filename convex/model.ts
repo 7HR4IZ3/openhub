@@ -29,6 +29,8 @@ export const vSourceRef = v.object({
   endLine: v.number(),
   /** A suggested change: the author's replacement for these lines. */
   proposed: v.optional(v.string()),
+  /** Several ranges of the file; `startLine`–`endLine` is then their span. */
+  ranges: v.optional(v.array(v.object({ start: v.number(), end: v.number() }))),
 });
 export type SourceRef = Infer<typeof vSourceRef>;
 

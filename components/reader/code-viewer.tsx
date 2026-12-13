@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDraft } from "@/components/posts/draft";
 import { api } from "@/convex/_generated/api";
-import { PencilIcon, ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
+import { AddRangeIcon, PencilIcon, ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
 import { SaveLines } from "./save-lines";
 import { CopyLinesImage } from "@/components/posts/share-items";
 import { DiscussionsPanel, discussionsFor } from "./discussions-panel";
@@ -15,13 +15,16 @@ import {
   composeSearch,
   encodePath,
   formatSourceParam,
-  formatLineHash,
-  formatLineLabel,
+  formatLineHashes,
+  formatRangesLabel,
+  MAX_RANGES,
+  normalizeRanges,
+  parseLineHashes,
+  rangeLines,
   githubBlobUrl,
   MAX_POST_SOURCES,
   MAX_SNIPPET_LINES,
   nextSelection,
-  parseLineHash,
   partParam,
   readerBlobUrl,
   type LineRange,
@@ -57,6 +60,9 @@ export function CodeViewer({
   const container = useRef<HTMLDivElement>(null);
   const anchor = useRef<number | null>(null);
   const [range, setRange] = useState<LineRange | null>(null);
+  // Ranges kept with "Add another range"; the post quotes them with `range`.
+  const [pinned, setPinned] = useState<LineRange[]>([]);
+  const all = normalizeRanges(range ? [...pinned, range] : pinned);
   const [wrap, setWrap] = useState(false);
   const [copied, setCopied] = useState(false);
   // Posts that quote this file; the panel shows all of them or those about a selection.
@@ -73,12 +79,18 @@ export function CodeViewer({
   // Read the selection from the hash on load and on back/forward.
   useEffect(() => {
     const read = (scroll: boolean) => {
-      const r = parseLineHash(window.location.hash);
-      const valid = r && r.start <= lineCount ? { start: r.start, end: Math.min(r.end, lineCount) } : null;
+      const read = (parseLineHashes(window.location.hash) ?? [])
+        .filter((r) => r.start <= lineCount)
+        .map((r) => ({ start: r.start, end: Math.min(r.end, lineCount) }))
+        .slice(0, MAX_RANGES);
+      // The last range stays live; the others are kept.
+      const valid = read[read.length - 1] ?? null;
+      setPinned(read.slice(0, -1));
       setRange(valid);
       anchor.current = valid?.start ?? null;
-      if (valid && scroll) {
-        container.current?.querySelector(`[data-line="${valid.start}"]`)?.scrollIntoView({ block: "center" });
+      const top = read[0];
+      if (top && scroll) {
+        container.current?.querySelector(`[data-line="${top.start}"]`)?.scrollIntoView({ block: "center" });
       }
     };
     read(true);
@@ -92,11 +104,12 @@ export function CodeViewer({
     const root = container.current;
     if (!root) return;
     root.querySelectorAll("[data-selected]").forEach((el) => el.removeAttribute("data-selected"));
-    if (!range) return;
-    for (let n = range.start; n <= range.end; n++) {
-      root.querySelector(`[data-line="${n}"]`)?.setAttribute("data-selected", "");
+    for (const r of [...pinned, ...(range ? [range] : [])]) {
+      for (let n = r.start; n <= r.end; n++) {
+        root.querySelector(`[data-line="${n}"]`)?.setAttribute("data-selected", "");
+      }
     }
-  }, [range, html]);
+  }, [range, pinned, html]);
 
   // Mark the lines posts quote at this commit, like line comments on a post.
   useEffect(() => {
@@ -110,12 +123,28 @@ export function CodeViewer({
     }
   }, [discussions, html, lineCount]);
 
-  const select = useCallback((next: LineRange | null) => {
-    setRange(next);
+  const writeHash = useCallback((ranges: LineRange[]) => {
     const url = new URL(window.location.href);
-    url.hash = next ? formatLineHash(next) : "";
+    url.hash = ranges.length > 0 ? formatLineHashes(normalizeRanges(ranges)) : "";
     window.history.replaceState(window.history.state, "", url);
   }, []);
+  const select = (next: LineRange | null) => {
+    setRange(next);
+    writeHash(next ? [...pinned, next] : pinned);
+  };
+  /** Keeps the current range and starts another. */
+  const pinRange = () => {
+    if (!range) return;
+    setPinned(normalizeRanges([...pinned, range]));
+    setRange(null);
+    anchor.current = null;
+  };
+  const clearAll = () => {
+    setPinned([]);
+    setRange(null);
+    anchor.current = null;
+    writeHash([]);
+  };
 
   // Touch has no Shift: a second tap extends instead (`nextSelection`).
   const pointer = useRef<string>("mouse");
@@ -143,8 +172,23 @@ export function CodeViewer({
   };
 
   const aboutSelection = discussions && range ? discussionsFor(discussions, range).length : 0;
-  const tooMany = range ? range.end - range.start + 1 > MAX_SNIPPET_LINES : false;
-  const selected = range ? { owner, repo, sha, ref: refName, path, start: range.start, end: range.end } : null;
+  const several = all.length > 1;
+  const tooMany = rangeLines(all) > MAX_SNIPPET_LINES;
+  const first = all[0];
+  const lastRange = all[all.length - 1];
+  const selected =
+    first && lastRange
+      ? {
+          owner,
+          repo,
+          sha,
+          ref: refName,
+          path,
+          start: first.start,
+          end: lastRange.end,
+          ...(several ? { ranges: all } : {}),
+        }
+      : null;
   const composeHref = selected ? `/compose?${composeSearch({ parts: [[selected]] })}` : "#";
   const addHref =
     selected && draft
@@ -225,22 +269,26 @@ export function CodeViewer({
           onShowAll={() => setPanel("all")}
         />
       )}
-      {range && (
+      {first && lastRange && (
         <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex flex-col items-center px-3 pb-1 md:bottom-4 md:pb-3">
-          {touch && range.start === range.end && (
+          {(!range || (touch && range.start === range.end)) && (
             <p
               aria-live="polite"
               className="mb-1.5 rounded-full bg-ink/85 px-3 py-1 text-[12px] font-medium text-bg shadow-sm"
             >
-              Tap another line to select a range
+              {!range
+                ? touch
+                  ? "Tap the next range's first line"
+                  : "Click the next range's first line number"
+                : "Tap another line to select a range"}
             </p>
           )}
           <div
             role="toolbar"
             aria-label="Selected lines"
-            className="relative flex max-w-full items-center gap-0.5 sm:gap-1 rounded-2xl border border-line-strong bg-surface/95 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur-xl"
+            className="no-scrollbar relative flex max-w-full items-center gap-0.5 overflow-x-auto rounded-2xl border border-line-strong bg-surface/95 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur-xl sm:gap-1"
           >
-            <span className="px-2 text-[13px] font-medium whitespace-nowrap">{formatLineLabel(range)}</span>
+            <span className="px-2 text-[13px] font-medium whitespace-nowrap">{formatRangesLabel(all)}</span>
             {tooMany ? (
               <span className="px-2 text-[12px] text-ink-3">Select {MAX_SNIPPET_LINES} lines or fewer to discuss</span>
             ) : (
@@ -250,11 +298,24 @@ export function CodeViewer({
                     <ChatBubbleIcon /> <span className="max-sm:sr-only">Discuss</span>
                   </Link>
                 </Button>
-                <Button asChild size="sm" variant="ghost" title="Suggest a change">
-                  <Link href={`${composeHref}&suggest=1`} aria-label="Suggest a change to these lines">
-                    <PencilIcon className="size-4" />
-                  </Link>
-                </Button>
+                {range && all.length < MAX_RANGES && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={pinRange}
+                    title="Keep these lines and select another range of this file"
+                    aria-label="Add another range"
+                  >
+                    <AddRangeIcon className="size-4" />
+                  </Button>
+                )}
+                {!several && range && (
+                  <Button asChild size="sm" variant="ghost" title="Suggest a change">
+                    <Link href={`${composeHref}&suggest=1`} aria-label="Suggest a change to these lines">
+                      <PencilIcon className="size-4" />
+                    </Link>
+                  </Button>
+                )}
                 {aboutSelection > 0 && (
                   <Button
                     size="sm"
@@ -268,25 +329,29 @@ export function CodeViewer({
                     <span className="tabular-nums">{aboutSelection}</span>
                   </Button>
                 )}
-                <SaveLines
-                  key={`${range.start}-${range.end}`}
-                  owner={owner}
-                  repo={repo}
-                  sha={sha}
-                  refName={refName}
-                  path={path}
-                  start={range.start}
-                  end={range.end}
-                />
-                <CopyLinesImage
-                  key={`img-${range.start}-${range.end}`}
-                  owner={owner}
-                  repo={repo}
-                  sha={sha}
-                  path={path}
-                  start={range.start}
-                  end={range.end}
-                />
+                {!several && range && (
+                  <>
+                    <SaveLines
+                      key={`${range.start}-${range.end}`}
+                      owner={owner}
+                      repo={repo}
+                      sha={sha}
+                      refName={refName}
+                      path={path}
+                      start={range.start}
+                      end={range.end}
+                    />
+                    <CopyLinesImage
+                      key={`img-${range.start}-${range.end}`}
+                      owner={owner}
+                      repo={repo}
+                      sha={sha}
+                      path={path}
+                      start={range.start}
+                      end={range.end}
+                    />
+                  </>
+                )}
                 {addHref && (
                   <Button asChild size="sm" variant="outline" title="Add these lines to the post you're writing">
                     <Link href={addHref}>
@@ -301,7 +366,10 @@ export function CodeViewer({
               size="sm"
               variant="ghost"
               onClick={async () => {
-                const url = new URL(readerBlobUrl(owner, repo, sha, path, range), window.location.origin);
+                const url = new URL(
+                  `${readerBlobUrl(owner, repo, sha, path)}#${formatLineHashes(all)}`,
+                  window.location.origin,
+                );
                 await navigator.clipboard.writeText(url.toString());
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1600);
@@ -312,18 +380,18 @@ export function CodeViewer({
               <span className="max-sm:sr-only">{copied ? "Copied" : "Permalink"}</span>
             </Button>
             <Button asChild size="sm" variant="ghost" title="Open on GitHub">
-              <a href={githubBlobUrl(owner, repo, sha, path, range)} target="_blank" rel="noopener noreferrer">
+              {/* GitHub links one range: the whole span when there are several. */}
+              <a
+                href={githubBlobUrl(owner, repo, sha, path, { start: first.start, end: lastRange.end })}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open on GitHub"
+              >
                 <ExternalLinkIcon />
                 <span className="max-sm:sr-only">GitHub</span>
               </a>
             </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-8"
-              aria-label="Clear selection"
-              onClick={() => select(null)}
-            >
+            <Button size="icon" variant="ghost" className="size-8" aria-label="Clear selection" onClick={clearAll}>
               <Cross2Icon />
             </Button>
           </div>

@@ -4,7 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
 import { pollSources, postSources, vPostView } from "./model";
 import { toVisibleViews } from "./visibility";
-import { repoKey } from "../lib/source";
+import { rangesOf, repoKey } from "../lib/source";
 
 /** The newest refs read for one file. */
 const REFS = 200;
@@ -14,14 +14,17 @@ const POSTS = 50;
 /** Records where a post quotes code, its poll options' code included. Called by the posts trigger and the backfill. */
 export async function addCodeRefs(ctx: Pick<MutationCtx, "db">, postId: Id<"posts">, post: Doc<"posts">) {
   for (const s of [...postSources(post), ...pollSources(post)]) {
-    await ctx.db.insert("codeRefs", {
-      repoKey: repoKey(s.owner, s.repo),
-      path: s.path,
-      commitSha: s.commitSha,
-      startLine: s.startLine,
-      endLine: s.endLine,
-      postId,
-    });
+    // One row per range, so the reader marks only the lines quoted.
+    for (const r of rangesOf(s)) {
+      await ctx.db.insert("codeRefs", {
+        repoKey: repoKey(s.owner, s.repo),
+        path: s.path,
+        commitSha: s.commitSha,
+        startLine: r.start,
+        endLine: r.end,
+        postId,
+      });
+    }
   }
 }
 

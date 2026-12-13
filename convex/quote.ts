@@ -22,6 +22,7 @@ import {
   normalizeProposal,
   repoKey,
   repoTagsFrom,
+  rangesProblem,
   sliceLines,
   slicePatch,
 } from "../lib/source";
@@ -54,6 +55,16 @@ export function checkRef(ref: SourceRef): void {
   if (!isSafeRepoPath(path)) throw new ConvexError("Invalid file path.");
   if (!Number.isInteger(startLine) || !Number.isInteger(endLine) || startLine < 1 || endLine < startLine) {
     throw new ConvexError("Invalid line range.");
+  }
+  if (ref.ranges && ref.ranges.length > 0) {
+    // Several ranges: the limit counts their lines, not the gaps between them.
+    const problem = rangesProblem(ref.ranges);
+    if (problem) throw new ConvexError(problem);
+    if (ref.ranges[0]!.start !== startLine || ref.ranges[ref.ranges.length - 1]!.end !== endLine) {
+      throw new ConvexError("Invalid line range.");
+    }
+    if (ref.proposed !== undefined) throw new ConvexError("A suggested change covers one range of lines.");
+    return;
   }
   if (endLine - startLine + 1 > MAX_SNIPPET_LINES) {
     throw new ConvexError(`Select at most ${MAX_SNIPPET_LINES} lines.`);
@@ -125,8 +136,11 @@ export async function fetchSources(ctx: ActionCtx, userId: Id<"users">, refs: So
   const out: PostSource[] = [];
   for (const r of refs) {
     const text = files.get(fileKey(r))!;
-    const code = sliceLines(text, { start: r.startLine, end: r.endLine });
-    if (code === null) throw new ConvexError("Those lines don't exist at this commit.");
+    const ranges = r.ranges && r.ranges.length > 1 ? r.ranges : null;
+    // Several ranges keep only their own lines, one after another (`segmentsOf` splits them again).
+    const pieces = (ranges ?? [{ start: r.startLine, end: r.endLine }]).map((x) => sliceLines(text, x));
+    if (pieces.some((x) => x === null)) throw new ConvexError("Those lines don't exist at this commit.");
+    const code = pieces.join("\n");
     if (code.length > MAX_SNIPPET_CHARS) throw new ConvexError("That selection is too long to quote.");
     const meta = metas.get(repoOf(r)) ?? null;
     if (meta?.private) throw new ConvexError("Only public repositories can be quoted.");
@@ -145,6 +159,7 @@ export async function fetchSources(ctx: ActionCtx, userId: Id<"users">, refs: So
       code,
       license: meta?.license ?? null,
       ...(proposed === undefined ? {} : { proposed }),
+      ...(ranges ? { ranges: ranges.map((x) => ({ start: x.start, end: x.end })) } : {}),
     });
   }
   return out;

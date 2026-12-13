@@ -92,7 +92,19 @@ The theme follows the system setting (`prefers-color-scheme`).
   Selecting lines: with a mouse, click a number and shift-click another; on
   a phone, tap any line, then another, for a range (a dark pill above the
   toolbar says so after the first tap); tapping the one selected line
-  clears it. The file's header says the same in brief.
+  clears it. The file's header says the same in brief. The toolbar's
+  "Add another range" (an outline list-plus icon) keeps the selection and
+  starts a new one; the toolbar then reads `lines 4–7, 15–19`, the address
+  `#L4-L7,L15-L19`, and Suggest, Save and Copy image hide (they take one
+  range).
+- **Excerpts of several ranges** (`components/posts/range-snippet.tsx`):
+  each range shows with its real line numbers in one shared gutter;
+  between two ranges a 32px dashed row on `sunken` reads "Show 20 more
+  lines" (fewer when fewer are hidden) with an unfold icon, and "28 lines
+  hidden" in Geist Mono on the right. Revealed lines join the code at 75%
+  opacity. The card's details read `lines 4–7, 15–19`. In the code field,
+  a tap starts a range, a second tap ends it, a tap inside a range drops
+  it; the field's hint says so.
 - **Compare view** (`/repos/o/r/compare/base...head`,
   `components/reader/compare-view.tsx`): the path bar reads `repo /
 compare`; below it the two ends as suggesting fields (base … head, with

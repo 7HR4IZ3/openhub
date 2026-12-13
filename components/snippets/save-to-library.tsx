@@ -9,7 +9,7 @@ import type { PostView } from "@/convex/model";
 import { errorMessage } from "@/components/posts/composer";
 import { CheckIcon, SaveSnippetIcon } from "@/components/ui/action-icons";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
-import { formatLineLabel } from "@/lib/source";
+import { formatRangesLabel, rangesOf } from "@/lib/source";
 import { cn } from "@/lib/utils";
 
 /**
@@ -37,7 +37,7 @@ export function SaveToLibrary({ post }: { post: PostView }) {
           {post.sources.map((s, i) => (
             <SaveItem key={i} postId={post._id} index={i} icon={false}>
               <span className="max-w-44 truncate font-mono text-[12px]">{s.path.split("/").pop()}</span>
-              <span className="text-[12px] text-ink-3">{formatLineLabel({ start: s.startLine, end: s.endLine })}</span>
+              <span className="text-[12px] text-ink-3">{formatRangesLabel(rangesOf(s))}</span>
             </SaveItem>
           ))}
         </Menu.SubContent>

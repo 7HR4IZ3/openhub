@@ -1077,6 +1077,7 @@ function toRef(p: SourceParam) {
     path: p.path,
     startLine: p.start,
     endLine: p.end,
+    ...(p.ranges ? { ranges: p.ranges } : {}),
   };
 }
 

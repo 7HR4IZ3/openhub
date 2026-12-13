@@ -7,12 +7,16 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import type { PostView } from "@/convex/model";
 import type { PostSource } from "@/convex/schema";
+import { withGaps } from "@/lib/code-image";
 import { POST_ELEMENTS, remarkLinks, shortLabel } from "@/lib/post-markdown";
 import {
   diffLines,
+  formatLineHashes,
   formatLineLabel,
+  formatRangesLabel,
   githubBlobUrl,
   parsePatch,
+  rangesOf,
   readerBlobUrl,
   readerUrlForGitHub,
   shortSha,
@@ -152,7 +156,8 @@ export function embedPostHtml(
   const source = post.sources[0];
   if (source) {
     const range = { start: source.startLine, end: source.endLine };
-    const reader = origin + readerBlobUrl(source.owner, source.repo, source.commitSha, source.path, range);
+    const ranges = rangesOf(source);
+    const reader = `${origin}${readerBlobUrl(source.owner, source.repo, source.commitSha, source.path)}#${formatLineHashes(ranges)}`;
     let inner: string;
     if (source.proposed !== undefined) {
       let n = source.startLine;
@@ -162,6 +167,12 @@ export function embedPostHtml(
           text: l.text,
           n: l.kind === "add" ? "" : String(n++),
         })),
+      )}</div>`;
+    } else if (ranges.length > 1) {
+      // Several ranges: plain rows numbered per range, a gap row between them.
+      const { lines, numbers } = withGaps(source.code.split("\n"), ranges, "⋯");
+      inner = `<div class="rows">${codeRows(
+        lines.map((text, i) => ({ kind: numbers[i] === null ? "hunk" : "same", text, n: String(numbers[i] ?? "") })),
       )}</div>`;
     } else if (codeHtml) {
       inner = `<div class="lines" style="counter-reset:line ${source.startLine - 1}">${codeHtml}</div>`;
@@ -181,7 +192,7 @@ export function embedPostHtml(
         source.path,
         range,
       )}" aria-label="Open on GitHub" title="Open on GitHub">↗</a></figcaption>${inner}<div class="meta">${escapeHtml(
-        formatLineLabel(range),
+        formatRangesLabel(ranges),
       )} · ${escapeHtml(source.ref ?? "")} @ ${shortSha(source.commitSha)}${
         source.license ? ` · ${escapeHtml(source.license)}` : ""
       }${more > 0 ? ` · <a href="${postUrl}">+${more} ${more === 1 ? "file" : "files"}</a>` : ""}</div></figure>`,

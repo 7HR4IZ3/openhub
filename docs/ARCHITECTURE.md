@@ -375,6 +375,21 @@ and `section`; the 300-line limit applies to the section, so a part of a
 longer change can be posted. Selection rules for the reader and the
 compare view are one pure function, `nextSelection`.
 
+An excerpt can hold up to `MAX_RANGES` (6) ranges of one file
+(`ranges` on `vPostSource`, `vSourceRef` and the scheduled ref). Its
+`startLine`–`endLine` is their span, and `code` holds only the ranges'
+lines, one after another; `segmentsOf` splits it back and `rangesOf`
+treats a one-range excerpt the same way. `fetchSources` fetches the file
+at the pinned SHA and cuts each range itself (`rangesProblem` checks them:
+sorted, apart, 150 lines in all), so the browser never supplies the code.
+In Write's address the start field becomes `4-7,15-19` (`formatSourceParam`).
+The reader's marks get one `codeRefs` row per range; a line comment must sit
+inside one range. The lines between ranges are fetched on demand through
+the file route at the excerpt's commit (`loadFile`), so files past its
+3,000-line cap can't reveal them. Copy as image draws every range with a gap
+row (`withGaps`); the share card and quoted posts show the first range; the
+embed shows all of them uncoloured.
+
 Suggestions in Write's Compare form and the file picker
 (`components/posts/github-suggest.ts`) come from two routes:
 `/api/repo-search?q=` (`suggestRepos`: GitHub's repository search on names,

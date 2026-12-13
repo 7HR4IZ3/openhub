@@ -34,6 +34,11 @@ export const vPostSource = v.object({
   kind: v.literal("lines"),
   ...sourceFields,
   proposed: v.optional(v.string()),
+  /**
+   * Several ranges of the file (lines 4–7 and 15–19): `startLine`–`endLine`
+   * is their span and `code` holds only their lines, one range after another.
+   */
+  ranges: v.optional(v.array(v.object({ start: v.number(), end: v.number() }))),
 });
 export type PostSource = Infer<typeof vPostSource>;
 
@@ -52,6 +57,7 @@ const vScheduledRef = v.object({
   startLine: v.number(),
   endLine: v.number(),
   proposed: v.optional(v.string()),
+  ranges: v.optional(v.array(v.object({ start: v.number(), end: v.number() }))),
 });
 
 /** A poll kept until a scheduled post is published (`vPollInput` in `convex/model.ts`): `sources` holds each option's code coordinates, or null. */

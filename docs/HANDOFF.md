@@ -64,9 +64,9 @@ each working session.
   on Write, with a labelled Edit / Discard button on excerpts that opens a real code
   editor (numbers, colour, indentation) (done); the reader: tap-to-range
   on phones, a branch and tag picker, a compare view, and posting a section
-  of a diff (done). Next: several ranges of one file in one excerpt (asked
-  for during the reader work), then an app-like feel; then more performance work, F36
-  and the Phase 5 plan.
+  of a diff (done); several ranges of one file in one excerpt, with the
+  lines between them revealed 20 at a time (done). Next: an app-like feel;
+  then more performance work, F36 and the Phase 5 plan.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

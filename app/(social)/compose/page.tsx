@@ -31,6 +31,7 @@ import {
   parseGitHubBlobUrl,
   changeParam,
   fileParam,
+  rangeLines,
   sectionParam,
   parseSection,
   slicePatch,
@@ -242,8 +243,10 @@ async function loadPreview(args: SourceParam): Promise<{ preview: SourceRef } | 
     const sha = await resolveCommit(args.owner, args.repo, args.sha ?? args.ref ?? meta.defaultBranch);
     const res = await getContents(args.owner, args.repo, sha, args.path);
     if (res.kind !== "file" || res.file.text === null) return { error: "That file can't be quoted." };
-    const code = sliceLines(res.file.text, { start: args.start, end: args.end });
-    if (code === null) return { error: "Those lines don't exist in this file." };
+    // Several ranges keep only their own lines, as the server stores them.
+    const pieces = (args.ranges ?? [{ start: args.start, end: args.end }]).map((r) => sliceLines(res.file.text!, r));
+    if (pieces.some((x) => x === null)) return { error: "Those lines don't exist in this file." };
+    const code = pieces.join("\n");
     return {
       preview: {
         owner: meta.owner,
@@ -256,6 +259,7 @@ async function loadPreview(args: SourceParam): Promise<{ preview: SourceRef } | 
         language: languageFromPath(args.path),
         code,
         license: meta.license,
+        ...(args.ranges ? { ranges: args.ranges } : {}),
       },
     };
   } catch (e) {
@@ -272,6 +276,7 @@ function toParam(p: SourceRef): SourceParam {
     path: p.path,
     start: p.startLine,
     end: p.endLine,
+    ...(p.ranges && p.ranges.length > 1 ? { ranges: p.ranges } : {}),
   };
 }
 
@@ -569,7 +574,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         />
       );
     }
-    if (all.reduce((n, x) => n + x.end - x.start + 1, 0) > MAX_POST_LINES) {
+    if (all.reduce((n, x) => n + rangeLines(x.ranges ?? [x]), 0) > MAX_POST_LINES) {
       return (
         <Problem
           back={dropLast}

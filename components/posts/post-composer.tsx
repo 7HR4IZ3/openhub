@@ -107,7 +107,7 @@ export function PostComposer({
       } else if (sources.length > 0) {
         postId = await publish({
           body,
-          sources: sources.map(({ owner, repo, commitSha, ref, path, startLine, endLine }) => ({
+          sources: sources.map(({ owner, repo, commitSha, ref, path, startLine, endLine, ranges }) => ({
             owner,
             repo,
             commitSha,
@@ -115,6 +115,7 @@ export function PostComposer({
             path,
             startLine,
             endLine,
+            ...(ranges && ranges.length > 1 ? { ranges } : {}),
           })),
           replyToId,
           quoteOfId: null,
@@ -148,6 +149,7 @@ export function PostComposer({
       path: s.path,
       start: s.startLine,
       end: s.endLine,
+      ranges: s.ranges,
     }));
     const search = composeSearch({ parts: [pinned], replyTo: replyToId, quote: null });
     writeDraft({ bodies: [body], search, context: `${replyToId ?? ""}:`, partSources: [pinned.length] });
