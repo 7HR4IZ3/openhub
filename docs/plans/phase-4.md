@@ -9,9 +9,9 @@ rest of it), a Write preview (F18, in part), polls (F16), drafts and
 scheduled posts (F14), suggested changes (F13), diff posts (F12), images
 (F9, images only), and share cards and RSS (F52, in part).
 
-**Later (4b):** "Copy as image" (F31), embeds (F32), the browser extension
-(F52), video (F9), the ⌘K file picker (F18), and a snippet per poll option
-(F16).
+**Later (4b):** "Copy as image" (F31), embeds (F32), video (F9), the ⌘K
+file picker (F18), and a snippet per poll option (F16). The browser
+extension (F52) was dropped.
 
 ## Decisions
 

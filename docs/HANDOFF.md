@@ -57,7 +57,8 @@ each working session.
 ## Next
 
 1. Plan Phase 4b in `docs/plans/phase-4.md` (or a new `phase-4b.md`):
-   "Copy as image" (F31, can reuse `lib/og.tsx`), embeds (F32), the browser
-   extension (F52), video (F9), the ⌘K file picker (F18), a snippet per poll
-   option (F16). Phase 3b is also still to plan.
+   "Copy as image" (F31, can reuse `lib/og.tsx`), embeds (F32), video (F9),
+   the ⌘K file picker (F18), a snippet per poll option (F16). The browser
+   extension (F52) was dropped; don't build it. Phase 3b is also still to
+   plan.
 2. Or start Phase 5 from the outline in `docs/plans/README.md`.
