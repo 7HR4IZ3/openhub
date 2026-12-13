@@ -7,9 +7,9 @@ lives next to this file:
 
 | Phase | Plan | Status |
 | --- | --- | --- |
-| 0. Foundations | [`phase-0-1.md`](phase-0-1.md) | Planned in detail |
-| 1. Social core | [`phase-0-1.md`](phase-0-1.md) | Planned in detail |
-| 2. Conversation and snippets | Outline below | Detail when phase 1 starts |
+| 0. Foundations | [`phase-0-1.md`](phase-0-1.md) | Shipped |
+| 1. Social core | [`phase-0-1.md`](phase-0-1.md) | Shipped |
+| 2. Conversation and snippets | [`phase-2.md`](phase-2.md) | Planned in detail |
 | 3. Discovery | Outline below | |
 | 4. Rich posts and reach | Outline below | |
 | 5. Depth and retention | Outline below | |
@@ -130,7 +130,7 @@ users: + bio, links[], location, pinnedPostId, role, followerCount, followingCou
          postCount, createdAt-derived "isNew", suspendedAt, readingActivityPublic (F48)
 
 posts: + kind: "post" | "question" | "poll"              (F24, F16)
-       + replyToId, rootId, threadAuthorId                 (F21, F11)
+       + replyToId, rootId, threadIndex, threadCount       (F21, F11)
        + quoteOfId                                         (F8)
        + sources: Source[]            // replaces `source` (F10, F12, F13)
        + attachments: Attachment[]                         (F9)
@@ -138,7 +138,7 @@ posts: + kind: "post" | "question" | "poll"              (F24, F16)
        + replyCount, repostCount, quoteCount, bookmarkCount
        + acceptedReplyId                                   (F24)
        + editedAt, removedAt, removedReason                (F15, F51)
-       + anchor: { sourceIndex, startLine, endLine } | null (F22)
+       + anchor: { sourceIndex, startLine, endLine } | null, anchorCounts (F22)
   indexes: by_author, by_repo, by_reply_to, by_root, by_quote_of,
            by_repo_path (F41), search index on body (F35)
 
@@ -153,18 +153,20 @@ repoFollows    { userId, repoKey }                   by_user, by_repo, by_pair
 topicFollows   { userId, topic }                     by_user, by_topic             (F4)
 feedItems      { ownerId, postId, reason, actorId }  by_owner, by_owner_post
 reposts        { userId, postId }                    by_user, by_post, by_pair
-bookmarks      { userId, postId, folderId|null }     by_user, by_user_folder, by_pair
-bookmarkFolders{ userId, name }                      by_user                       (F20)
+bookmarks      { userId, postId, folderId? }         by_user, by_user_folder, by_pair
+bookmarkFolders{ userId, name, count }               by_user                       (F20)
 notifications  { userId, kind, actorId, postId|null, groupKey, readAt|null }
                                                      by_user, by_user_group, by_user_unread
 blocks         { blockerId, blockedId }              by_blocker, by_blocked, by_pair
 mutes          { userId, kind: user|repo|word, value } by_user
 reports        { reporterId, target, reason, status, resolvedBy } by_status, by_target
 modActions     { moderatorId, action, target, note } by_target
-snippets       { ownerId, source: Source, note, visibility, forkOfId }   (F26, F28, F33)
-                                                     by_owner, by_fork_of
-collections    { ownerId, title, slug, description, visibility, isTour } (F27, F38)
+snippets       { ownerId, source: Source, repoKey, note, forkOf }   (F26, F28, F33)
+                                                     by_owner, by_owner_repo  (private; public only in collections)
+collections    { ownerId, title, slug, description, visibility, itemCount, removedAt, isTour } (F27, F38)
+                                                     by_owner, by_owner_slug
 collectionItems{ collectionId, item: snippet|post|file, note, position }
+                                                     by_collection_position, by_item
 repoStats      { repoKey, posts24h, posts7d, score, topics[], language } (F34, F36)
 repoTopics     { repoKey, topic }                    by_topic, by_repo  (join table)
 postTags       { postId, tag }                       by_tag, by_post    (F17)
@@ -192,6 +194,9 @@ safety      replies,    line        trending,   embeds,     reader
 
 ### Phase 2 outline: conversation and snippets
 
+Planned issue by issue in [`phase-2.md`](phase-2.md), which supersedes this
+outline where they differ.
+
 - **Snippets library (F26, F28, F33).** Add **Save** to the reader's selection
   toolbar, next to Discuss. It calls a `snippets.save` action that re-fetches
   the lines the same way `publishWithSource` does, then inserts a snippet.
@@ -205,7 +210,7 @@ safety      replies,    line        trending,   embeds,     reader
   server verifies each source and caps a post at 4 sources and 200 lines in
   total. `PostCard` renders a tabbed or stacked source group.
 - **Threads (F11).** "Add to thread" in the composer. A thread is a chain of
-  your own replies to your own post (`threadAuthorId`). The post page shows
+  your own replies to your own post (`threadIndex`). The post page shows
   the thread first, then other replies.
 - **Line comments (F22).** Select lines in a post's snippet, then Reply. The
   reply stores an `anchor`, and anchored replies show as markers on the

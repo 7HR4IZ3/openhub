@@ -52,6 +52,8 @@ moderator roles. See
 
 ### Phase 2: conversation and snippets
 
+Planned in [`plans/phase-2.md`](plans/phase-2.md).
+
 - [ ] **F10 Several snippets in one post.** Compare implementations side by side.
 - [ ] **F11 Threads.** Chain your own posts into a walkthrough, each with its own snippet.
 - [ ] **F20 Bookmark folders.** Organise bookmarks into named folders.
