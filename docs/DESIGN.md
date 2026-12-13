@@ -323,7 +323,8 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   phones. Then GitHub's "New this week" (a sparkle glyph). An `owner/repo`
   query offers the repository with a repository glyph above the results.
   The right rail's "New this week" has the same glyph and a chevron to
-  Explore.
+  Explore, and is left out when GitHub has nothing new. On Explore the rail
+  drops its search and "New this week", which the page already shows.
 - **Topics and languages** (`components/discovery/tags.tsx`): `/t/<topic>`
   and `/lang/<language>` have a back button, the name after an accent
   outline glyph (a hash for topics, `<>` for languages) and a subtitle

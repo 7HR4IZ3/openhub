@@ -131,7 +131,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <section aria-label={q ? "Search results" : "New repositories this week"}>
           {!q && <SectionTitle icon={<SparkleIcon className="size-[18px]" />}>New this week</SectionTitle>}
           {repos.length === 0 ? (
-            <p className="px-4 py-12 text-center text-sm text-ink-2">No repositories matched “{q}”.</p>
+            <p className="px-4 py-12 text-center text-sm text-ink-2">
+              {q ? `No repositories matched “${q}”.` : "No new repositories this week yet."}
+            </p>
           ) : (
             <div className="divide-y divide-line">
               {repos.map((r) => (

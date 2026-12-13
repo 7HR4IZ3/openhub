@@ -69,10 +69,12 @@ export function RepoHeader({ repo }: { repo: RepoSummary }) {
             <dd>{repo.license}</dd>
           </div>
         )}
-        <div>
-          <dt className="sr-only">Last push</dt>
-          <dd>Updated {timeAgo(new Date(repo.pushedAt).getTime())}</dd>
-        </div>
+        {Number.isFinite(Date.parse(repo.pushedAt)) && (
+          <div>
+            <dt className="sr-only">Last push</dt>
+            <dd>Updated {timeAgo(Date.parse(repo.pushedAt))}</dd>
+          </div>
+        )}
       </dl>
       {topics.length > 0 && (
         <TagChips

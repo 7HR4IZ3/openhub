@@ -16,8 +16,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         Sign in to join the conversation
       </h1>
       <p className="mt-3 mb-8 max-w-[42ch] text-center text-[15px] text-ink-2">
-        OpenHub uses your GitHub identity. It reads your public profile and email address only, and never your
-        repositories.
+        OpenHub uses your GitHub identity. It reads your profile and email address, and only ever reads public code,
+        never your private repositories.
       </p>
       <SignInPanel next={next ?? null} />
       <Link href="/" className="mt-8 text-sm text-ink-3 hover:text-ink">
