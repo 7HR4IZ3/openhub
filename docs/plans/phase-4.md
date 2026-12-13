@@ -1,0 +1,208 @@
+# Phase 4 plan: rich posts and reach
+
+Phase 4 makes posts more expressive and lets them travel beyond OpenHub.
+The roadmap lists eleven items. This plan builds the ones that need no new
+service (4a) and leaves the rest for Phase 4b.
+
+**In (4a):** the edit window (F15), hashtags and GitHub links (F17, the
+rest of it), a Write preview (F18, in part), polls (F16), drafts and
+scheduled posts (F14), suggested changes (F13), diff posts (F12), images
+(F9, images only), and share cards and RSS (F52, in part).
+
+**Later (4b):** "Copy as image" (F31), embeds (F32), the browser extension
+(F52), video (F9), the ⌘K file picker (F18), and a snippet per poll option
+(F16).
+
+## Decisions
+
+1. **No new services.** Images use Convex file storage, which is part of the
+   Convex deployment we already run; this is recorded in `DECISIONS.md`.
+   Share cards are rendered by Next.js (`next/og`). Scheduled posts use the
+   Convex scheduler.
+2. **Code is still quoted, never typed in.** A diff is fetched from GitHub
+   by the server at full SHAs. A suggested change stores the server-fetched
+   original next to the author's proposal, and is always labelled as a
+   suggestion: the proposed code is the author's text, not the repository's.
+3. **Edits change text only.** A post's code, poll and images never change.
+   For 10 minutes after posting, its author can edit its text. Earlier
+   versions are kept and shown.
+4. **One vote, final.** A poll has 2–4 options and runs from 1 hour to 7
+   days. A vote can't be changed. Results show once you've voted, when the
+   poll closes, or to its author.
+5. **Images:** up to 4 per post, PNG, JPEG, WebP or GIF, at most 8 MB each,
+   alt text required. Uploads not attached to a post within a day are
+   deleted.
+6. **Public output only.** Share cards and RSS read posts as a signed-out
+   visitor would, so held, removed and suspended content never leaves.
+
+---
+
+### 4.1 Edit window (F15) — S
+
+- **Schema:** `posts.editedAt` (optional) and `posts.edits` (optional, the
+  previous texts with their times, newest last, at most 5).
+- **Mutation:** `posts.edit({ postId, body })`:
+  - only the author, within 10 minutes of `createdAt`, not removed;
+  - the same length, emptiness and new-account link rules as posting;
+  - updates `searchText`, and notifies only people newly mentioned;
+  - at most 5 edits.
+- **View:** `PostView.editedAt`.
+- **UI:**
+  - "Edit" (pencil) in your own post's "…" menu while the window is open.
+  - It opens an inline editor in the card: a textarea, × and ✓.
+  - An edited post shows a small pencil after its time; on the post's page it
+    opens the earlier versions (`posts.edits`).
+
+**Done when:** tests cover someone else's post, a late edit, a removed post,
+the edit limit, search text, and mentions only for new names.
+
+### 4.2 Hashtags and GitHub links (F17) — S
+
+- **Hashtags:**
+  - `#topic` in a post's prose (not in code) links to `/t/<topic>`.
+  - The tag has the topic rules (lowercase letters, digits, hyphens; at
+    least one letter, so `#123` isn't a tag).
+  - A top-level post's hashtags are written to `postTags` as `t:<topic>`,
+    with `from: "text"`, alongside its repository's tags (10 in all).
+  - An edit rewrites the text tags.
+- **GitHub links:** a link to a GitHub file, folder or repository opens in
+  the reader instead (`parseGitHubBlobUrl`), keeping its line range.
+- **Helpers** in `lib/source.ts`: `extractHashtags`, shared by the server and
+  the Markdown renderer.
+
+**Done when:** tests cover hashtags in code (ignored), numbers (ignored),
+the 10-tag cap with repository tags, and re-tagging on edit.
+
+### 4.3 Write preview (F18, part) — S
+
+- An eye toggle in Write shows each part as it will be published (Markdown,
+  mentions, hashtags and the quoted code), and toggles back to editing.
+
+### 4.4 Polls (F16) — M
+
+- **Schema:**
+  - `posts.poll`: `{ options: { text, votes }[], closesAt, total }`.
+  - `pollVotes { postId, userId, option }`, indexes `by_post_user` and
+    `by_post`.
+  - A trigger on `pollVotes` keeps the counts.
+- **Writing:** Write has a poll toggle. It adds 2–4 option fields (each up
+  to 50 characters) and a duration row (1h, 1d, 3d, 7d). A poll can't be a
+  reply, a question or a thread part. It can carry code.
+- **Mutation:** `polls.vote({ postId, option })`: signed in, not suspended,
+  can see the post, the post isn't held or removed, before `closesAt`, once.
+- **View:** `PostView.poll`: options with counts (null until results show),
+  `total`, `closesAt`, `closed` and `viewerVote`.
+- **UI:**
+  - Before voting: one outline row per option.
+  - After voting: bars with percentages, your choice with a check.
+  - Under the options: the total and the time left, or "Final results".
+
+**Done when:** tests cover one vote, a closed poll, hidden counts, a blocked
+voter, a held post, and option validation.
+
+### 4.5 Drafts and scheduled posts (F14) — M
+
+- **Drafts:**
+  - `drafts { userId, bodies, search, context, updatedAt }`, index
+    `by_user` (newest first, at most 20 per person).
+  - Write saves the open draft to the server a second after you stop typing,
+    and still keeps the tab copy it has today.
+  - A drafts button in Write lists your drafts, to open or delete.
+  - Publishing deletes the draft.
+- **Scheduled posts:**
+  - `scheduledPosts { userId, parts, quoteOfId, question, runAt, jobId,
+    status, error }`, index `by_user`.
+  - Parts hold text and source coordinates only.
+  - At `runAt`, an action publishes them through the same path as Publish:
+    it fetches the code then, checks limits and suspension, and records any
+    failure as `status: "failed"` with the error.
+  - Up to 10 pending per person; they can be cancelled.
+  - Write has a clock button with a native date-time field, from 5 minutes to
+    30 days ahead. They are listed with drafts.
+
+**Done when:** tests cover the draft cap, scheduling, cancelling, publishing
+at the time, and a failure that is recorded rather than lost.
+
+### 4.6 Suggested changes (F13) — M
+
+- **Source kind:** `{ kind: "suggestion", ...lines source, proposed }`.
+  - The original lines are fetched by the server, like any excerpt.
+  - `proposed` is the author's code: up to 200 lines and 12,000 characters.
+- **Writing:** "Suggest a change" in the reader's selection toolbar and on a
+  post's code. Write shows the original, and a code field prefilled with it.
+- **Rendering:** a line diff (`diffLines` in `lib/source.ts`, an LCS on
+  lines) in the post's code card, with a "Suggested" label. The card links
+  the original lines to the reader, like any excerpt.
+
+**Done when:** tests cover the fetched original, the proposal limits, and
+the diff helper.
+
+### 4.7 Diff posts (F12) — L
+
+- **Source kind:** `{ kind: "diff", owner, repo, baseSha, headSha, path,
+  patch, additions, deletions }`.
+  - The server fetches `GET /repos/{o}/{r}/compare/{base}...{head}`, or
+    `GET /repos/{o}/{r}/commits/{sha}` when there is no base.
+  - It keeps one file's `patch`, capped at 300 lines.
+  - Public repositories and full SHAs only.
+- **Writing:**
+  - Paste a GitHub commit or compare link in Write's link field.
+  - The Next.js server lists the changed files (`lib/github.ts`). Pick one.
+- **Rendering:** a unified diff with added and removed lines tinted, and a
+  header with the file, `+n −m` and both commits.
+
+**Done when:** tests cover a commit, a compare, a missing file, a private
+repository, and the size cap.
+
+### 4.8 Images (F9, images only) — M
+
+- **Uploads:**
+  - `media.uploadUrl` is a mutation with a rate limit: 40 a day, 10 for new
+    accounts.
+  - `uploads { userId, storageId, createdAt }` records who uploaded what.
+- **Publishing:**
+  - A post takes `images: { storageId, alt }[]`.
+  - The server checks each one: it is your own upload, the system table
+    shows the right type and size, and its alt text is 1–1,000 characters.
+  - It then marks the upload as used.
+- **Cleanup:** a daily cron deletes unused uploads older than a day. Deleting
+  a post deletes its images.
+- **UI:**
+  - Write has an image button; each image shows a preview, a required alt
+    field and ×.
+  - Posts show a grid of 1–4 images, opening a lightbox dialog.
+  - Alt text is shown on an "ALT" badge.
+
+**Done when:** tests cover someone else's upload, a wrong type or size,
+missing alt text, the daily limit, and cleanup.
+
+### 4.9 Share cards and RSS (F52, part) — M
+
+- **Open Graph images:** `opengraph-image.tsx` for posts, profiles and
+  collections, through `next/og`, in the house style (Newsreader text, the
+  code's first lines in Geist Mono). Pages set `generateMetadata` with a
+  title and description.
+- **RSS:**
+  - `/rss/u/<login>`, `/rss/t/<topic>` and `/rss/r/<owner>/<repo>` are route
+    handlers that read the newest 30 posts as a signed-out visitor.
+  - Each has a `<link rel="alternate">` on its page.
+
+**Done when:** a held or removed post never appears in a card or a feed, and
+the routes answer with the right content types.
+
+---
+
+## Order
+
+```
+4.1 edit ─► 4.2 hashtags ─► 4.3 preview
+4.4 polls
+4.5 drafts and scheduling
+4.6 suggestions ─► 4.7 diffs
+4.8 images
+4.9 share cards and RSS
+```
+
+Each slice ships with its docs updated, all checks run, a commit, and a push
+to the working branch and `main`. `docs/LAUNCH.md` lists the settings,
+crons and hand checks for each.

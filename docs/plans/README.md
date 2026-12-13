@@ -9,9 +9,9 @@ lives next to this file:
 | --- | --- | --- |
 | 0. Foundations | [`phase-0-1.md`](phase-0-1.md) | Shipped |
 | 1. Social core | [`phase-0-1.md`](phase-0-1.md) | Shipped |
-| 2. Conversation and snippets | [`phase-2.md`](phase-2.md) | Planned in detail |
-| 3. Discovery | Outline below | |
-| 4. Rich posts and reach | Outline below | |
+| 2. Conversation and snippets | [`phase-2.md`](phase-2.md) | Shipped |
+| 3. Discovery | [`phase-3.md`](phase-3.md) | Shipped (3a); 3b to plan |
+| 4. Rich posts and reach | [`phase-4.md`](phase-4.md) | Planned (4a) |
 | 5. Depth and retention | Outline below | |
 
 Each phase ends in a working, deployed product. Within a phase, every issue is

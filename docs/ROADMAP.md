@@ -79,6 +79,8 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 
 ### Phase 4: rich posts and reach
 
+Planned in [`plans/phase-4.md`](plans/phase-4.md).
+
 - [ ] **F9 Image and video attachments.** Up to four images or one short clip, alt text required.
 - [ ] **F12 Diff posts.** Quote a commit or a comparison between two refs as a diff.
 - [ ] **F13 Suggested-change posts.** "Here's how I'd write it", side by side with the original lines.
