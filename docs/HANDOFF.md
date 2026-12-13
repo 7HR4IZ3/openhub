@@ -35,6 +35,10 @@ each working session.
   People's own GitHub tokens (public data only) are used for their GitHub
   requests once `GITHUB_TOKEN_KEY` is set; see DECISIONS and LAUNCH, which
   lists the OAuth callback URL change it needs first.
+- The UI audit's six look-and-feel changes are built: full-width
+  attachments on phones, colour initials, code-card details in the header
+  from 640px, poll option code under an accent rule, "Start here" in
+  Explore's rail, and privacy tabs that fit a phone.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).
@@ -72,5 +76,8 @@ each working session.
 
 ## Next
 
-Deploy and run the "Phase 4b: reach" hand checks in `docs/LAUNCH.md`. Then
-plan Phase 3b or Phase 5 from the outline in `docs/plans/README.md`.
+The owner deploys and runs the hand checks in `docs/LAUNCH.md` ("Phase 4b:
+reach" and the newer ones after it). Phase 3b is planned in
+`docs/plans/phase-3b.md`; three decisions there wait on the owner (topics
+in the Following feed, top languages from OpenHub posts, private Likes).
+Build it in the order the plan gives, starting with 3b.6.

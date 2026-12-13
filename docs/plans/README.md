@@ -10,7 +10,7 @@ lives next to this file:
 | 0. Foundations               | [`phase-0-1.md`](phase-0-1.md)                           | Shipped                  |
 | 1. Social core               | [`phase-0-1.md`](phase-0-1.md)                           | Shipped                  |
 | 2. Conversation and snippets | [`phase-2.md`](phase-2.md)                               | Shipped                  |
-| 3. Discovery                 | [`phase-3.md`](phase-3.md)                               | Shipped (3a); 3b to plan |
+| 3. Discovery                 | [`phase-3.md`](phase-3.md), [`phase-3b.md`](phase-3b.md) | 3a shipped; 3b planned   |
 | 4. Rich posts and reach      | [`phase-4.md`](phase-4.md), [`phase-4b.md`](phase-4b.md) | Shipped                  |
 | 5. Depth and retention       | Outline below                                            |                          |
 
