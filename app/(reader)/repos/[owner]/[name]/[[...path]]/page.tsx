@@ -41,7 +41,12 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const { owner, name, path } = await params;
   const loc = parseLocation(path);
   const file = loc?.path ? ` · ${loc.path}` : "";
-  return { title: `${owner}/${name}${file}` };
+  return {
+    title: `${owner}/${name}${file}`,
+    alternates: {
+      types: { "application/rss+xml": [{ url: `/rss/r/${owner}/${name}`, title: `${owner}/${name} on OpenHub` }] },
+    },
+  };
 }
 
 export default async function RepoPage({ params }: { params: Promise<Params> }) {
@@ -126,7 +131,10 @@ function Breadcrumbs({
                   {part}
                 </span>
               ) : (
-                <Link href={readerTreeUrl(owner, repo, refName, sub)} className="text-ink-2 hover:text-ink hover:underline">
+                <Link
+                  href={readerTreeUrl(owner, repo, refName, sub)}
+                  className="text-ink-2 hover:text-ink hover:underline"
+                >
                   {part}
                 </Link>
               )}
@@ -176,7 +184,17 @@ async function TreeView({ repo, sha, refName, dir }: { repo: RepoSummary; sha: s
   );
 }
 
-async function BlobView({ repo, sha, refName, path }: { repo: RepoSummary; sha: string; refName: string; path: string }) {
+async function BlobView({
+  repo,
+  sha,
+  refName,
+  path,
+}: {
+  repo: RepoSummary;
+  sha: string;
+  refName: string;
+  path: string;
+}) {
   let file: FileContent;
   try {
     const res = await getContents(repo.owner, repo.name, sha, path);

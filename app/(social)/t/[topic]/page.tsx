@@ -15,8 +15,13 @@ function decode(segment: string): string {
 type Props = { params: Promise<{ topic: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { topic } = await params;
-  return { title: decode(topic) };
+  const topic = decode((await params).topic);
+  if (!isValidTopic(topic)) return { title: topic };
+  return {
+    title: topic,
+    description: `Posts about ${topic} on OpenHub.`,
+    alternates: { types: { "application/rss+xml": [{ url: `/rss/t/${topic}`, title: `#${topic} on OpenHub` }] } },
+  };
 }
 
 export default async function TopicPage({ params }: Props) {

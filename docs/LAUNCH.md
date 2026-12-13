@@ -195,6 +195,15 @@ after a deploy that touches it.
 - [ ] A pasted GitHub file link (with `#L10-L20`) opens the reader at
       those lines; a repository link opens its page.
 
+- [ ] Paste a post link into a chat app or a card validator: the card shows
+      the author, the text and the code (or diff). A profile and a public
+      collection have cards too. A removed post's link shows the plain
+      OpenHub card.
+- [ ] `/rss/u/<login>`, `/rss/t/<topic>` and `/rss/r/<owner>/<repo>` open in
+      a feed reader (or the W3C feed validator) with the newest posts, and
+      each page's source has a `<link rel="alternate" type="application/rss+xml">`.
+      An unknown login answers 404.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

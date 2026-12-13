@@ -263,6 +263,21 @@ tracked; the upload limit bounds how many there can be.
 **Done when:** a held or removed post never appears in a card or a feed, and
 the routes answer with the right content types.
 
+**As built:** `lib/og.tsx`, `lib/rss.ts`, `tests/rss.test.ts`. Cards are
+1200×630 PNGs in the light palette: the author (an initial in a circle, not
+their avatar, so the renderer never fetches a remote image), the text in
+Newsreader, and the first excerpt's opening lines or the diff's first lines
+with their tints. Profiles show the bio and follower counts; collections
+their title, description and item count. Anything not public (missing,
+removed, held, a private collection) gets the plain card with the tagline.
+The fonts are WOFF files from Fontsource in `assets/fonts` (OFL), read from
+disk, since `next/og` can't use the WOFF2 files `next/font` serves. Card
+and feed routes are `force-dynamic`, so a post removed since is never served
+from a stale build; feeds send `s-maxage=600`. Feeds are RSS 2.0 with the
+first line of each post as its title and the full text as its description,
+and drop characters XML forbids. Profile, topic and repository pages carry
+the `<link rel="alternate">`; collections have a card but no feed.
+
 ---
 
 ## Order

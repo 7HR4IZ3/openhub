@@ -394,3 +394,17 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   post", the time, and two lines of the post. Unread rows have a 3px accent
   bar on the left. The bell carries an accent badge with the unread count,
   in the side navigation and the tab bar.
+
+### Share cards
+
+`lib/og.tsx`, 1200×630, always in the light palette (`paper` ground,
+`surface` cards, `line` borders) with 56px top and 64px side margins. A post
+card has the author (a 64px initial circle, the name in Geist Sans semibold
+and the @login in ink-3), the text in Newsreader (50px alone, 38px above
+code), then a bordered 18px-corner box: its header (repository ·
+path:lines, or path +added −removed) over up to seven lines in Geist Mono
+21px, diff lines tinted `added` / `removed`. The foot has the OpenHub mark
+and wordmark on the left and the repository in ink-3 on the right. Profile
+cards put the bio in the serif and the counts at the bottom; collection
+cards lead with "A collection by @login", the title at 64px and the
+description in Geist Sans. Anything not public shows the tagline alone.

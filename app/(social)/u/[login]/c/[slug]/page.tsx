@@ -1,8 +1,26 @@
 import type { Metadata } from "next";
+import { fetchQuery } from "convex/nextjs";
+import { api } from "@/convex/_generated/api";
 import { CollectionPage } from "@/components/collections/collection-view";
+import { cardText } from "@/lib/og";
 
-export async function generateMetadata({ params }: { params: Promise<{ login: string }> }): Promise<Metadata> {
-  return { title: `A collection by @${decodeURIComponent((await params).login)}` };
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ login: string; slug: string }>;
+}): Promise<Metadata> {
+  const p = await params;
+  const login = decodeURIComponent(p.login);
+  const collection = await fetchQuery(api.collections.get, { login, slug: decodeURIComponent(p.slug) }).catch(
+    () => null,
+  );
+  if (!collection) return { title: `A collection by @${login}` };
+  return {
+    title: `${collection.title} · @${collection.owner.login}`,
+    description: collection.description
+      ? cardText(collection.description, 200)
+      : `A collection by @${collection.owner.login} on OpenHub.`,
+  };
 }
 
 export default async function Page({ params }: { params: Promise<{ login: string; slug: string }> }) {

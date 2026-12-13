@@ -16,6 +16,8 @@ const newsreader = Newsreader({
 export const metadata: Metadata = {
   title: { default: "OpenHub", template: "%s · OpenHub" },
   description: "Read open-source code and talk about it with the people who build it.",
+  // Posts, profiles and collections have share images (opengraph-image.tsx); show them large.
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
@@ -29,10 +31,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${GeistSans.variable} ${GeistMono.variable} ${newsreader.variable}`}
-    >
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${newsreader.variable}`}>
       <body className="min-h-dvh">
         <Suspense>
           <ConvexAuthNextjsServerProvider>{children}</ConvexAuthNextjsServerProvider>

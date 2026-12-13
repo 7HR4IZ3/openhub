@@ -423,6 +423,20 @@ only skips blocked pairs, to keep feeds dense.
   hour (10 for accounts under a week old); reactions, bookmarks and reposts
   share 300 an hour.
 
+### Share cards and feeds
+
+- **Share cards:** `opengraph-image.tsx` beside the post, profile and
+  collection pages renders a PNG with `next/og` from `lib/og.tsx`. Each reads
+  Convex with `fetchQuery` and no token, as a signed-out visitor, and falls
+  back to a plain card for anything not public. Fonts come from
+  `assets/fonts`.
+- **RSS:** `app/rss/u/[login]`, `app/rss/t/[topic]` and
+  `app/rss/r/[owner]/[repo]` are route handlers over the same public queries
+  as their pages (`posts.byAuthor`, `tags.posts`, `posts.byRepo`), newest 30.
+  `lib/rss.ts` drops removed and held posts again before writing the XML.
+- Both are rendered per request (`force-dynamic`); the CDN may keep a feed
+  for 10 minutes.
+
 ## Caching
 
 The reader's GitHub calls use the Next.js fetch cache. Commit-addressed

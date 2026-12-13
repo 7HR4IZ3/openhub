@@ -91,7 +91,7 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 - [ ] **F18 Writing aids.** Markdown preview, and a quick picker to quote another file. (Preview done in Phase 4a; the picker is in 4b.)
 - [ ] **F31 Snippet images.** "Copy as image": a styled PNG of a snippet.
 - [ ] **F32 Embeds.** Embed a pinned snippet or post card in blogs and docs.
-- [ ] **F52 Share cards, RSS and extension.** Open Graph images, RSS feeds, and a browser extension that adds "Discuss on OpenHub" to GitHub.
+- [ ] **F52 Share cards, RSS and extension.** Open Graph images, RSS feeds, and a browser extension that adds "Discuss on OpenHub" to GitHub. (Share cards and RSS done in Phase 4a; the extension is later.)
 
 ### Phase 5: depth and retention
 
