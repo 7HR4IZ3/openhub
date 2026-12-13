@@ -1,0 +1,122 @@
+import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import type { ActionCtx } from "./_generated/server";
+import { fetchRepoMeta } from "./github";
+import { internalMutation } from "./functions";
+import { requireWriterById } from "./guards";
+import { enforceLimit } from "./limits";
+import type { SourceRef } from "./model";
+import type { PostSource } from "./schema";
+import {
+  isFullSha,
+  isSafeRepoPath,
+  isValidRepoPart,
+  languageFromPath,
+  MAX_SNIPPET_CHARS,
+  MAX_SNIPPET_LINES,
+  sliceLines,
+} from "../lib/source";
+
+/**
+ * Every excerpt OpenHub shows is fetched here, by the server, from a public
+ * GitHub repository at a full commit SHA. Callers send coordinates only
+ * (`SourceRef`); the code is never accepted from the client.
+ */
+
+const MAX_FILE_BYTES = 2_000_000;
+
+/** Throws a readable error unless `ref` could name lines of a public file. */
+export function checkRef(ref: SourceRef): void {
+  const { owner, repo, commitSha, path, startLine, endLine } = ref;
+  if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) throw new ConvexError("Invalid repository.");
+  if (!isFullSha(commitSha)) throw new ConvexError("Code must be pinned to a full commit SHA.");
+  if (!isSafeRepoPath(path)) throw new ConvexError("Invalid file path.");
+  if (!Number.isInteger(startLine) || !Number.isInteger(endLine) || startLine < 1 || endLine < startLine) {
+    throw new ConvexError("Invalid line range.");
+  }
+  if (endLine - startLine + 1 > MAX_SNIPPET_LINES) {
+    throw new ConvexError(`Select at most ${MAX_SNIPPET_LINES} lines.`);
+  }
+}
+
+/**
+ * Spends the `fetch` limit, before GitHub is called, so failing requests
+ * can't be used to make the server hammer GitHub. Also refuses suspended
+ * accounts before any work is done.
+ */
+export const spendFetch = internalMutation({
+  args: { userId: v.id("users"), count: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { userId, count }) => {
+    const user = await requireWriterById(ctx, userId);
+    await enforceLimit(ctx, user, "fetch", count);
+    return null;
+  },
+});
+
+async function fetchFile(owner: string, repo: string, sha: string, path: string): Promise<string> {
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  const raw = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${encodedPath}`);
+  if (raw.status === 404) {
+    throw new ConvexError("That file isn't available. Only public repositories can be quoted.");
+  }
+  if (!raw.ok) throw new ConvexError("GitHub didn't return the file. Try again shortly.");
+  const declared = Number(raw.headers.get("content-length") ?? "0");
+  if (declared > MAX_FILE_BYTES) throw new ConvexError("That file is too large to quote.");
+  const text = await raw.text();
+  if (text.length > MAX_FILE_BYTES || text.includes("\u0000")) {
+    throw new ConvexError("That file can't be quoted.");
+  }
+  return text;
+}
+
+/**
+ * Fetches the lines each ref names, in order. Each file is fetched once and
+ * each repository's metadata once, however many refs share them. Throws if
+ * any ref fails, so a post is published with all its code or not at all.
+ */
+export async function fetchSources(ctx: ActionCtx, userId: Id<"users">, refs: SourceRef[]): Promise<PostSource[]> {
+  refs.forEach(checkRef);
+  const fileKey = (r: SourceRef) => `${r.owner}/${r.repo}@${r.commitSha.toLowerCase()}:${r.path}`.toLowerCase();
+  const repoOf = (r: SourceRef) => `${r.owner}/${r.repo}`.toLowerCase();
+  const firstOfFile = new Map<string, SourceRef>();
+  const firstOfRepo = new Map<string, SourceRef>();
+  for (const r of refs) {
+    if (!firstOfFile.has(fileKey(r))) firstOfFile.set(fileKey(r), r);
+    if (!firstOfRepo.has(repoOf(r))) firstOfRepo.set(repoOf(r), r);
+  }
+  if (firstOfFile.size === 0) return [];
+  await ctx.runMutation(internal.quote.spendFetch, { userId, count: firstOfFile.size });
+  const [texts, metaList] = await Promise.all([
+    Promise.all([...firstOfFile.values()].map((r) => fetchFile(r.owner, r.repo, r.commitSha, r.path))),
+    Promise.all([...firstOfRepo.values()].map((r) => fetchRepoMeta(r.owner, r.repo))),
+  ]);
+  const files = new Map([...firstOfFile.keys()].map((k, i) => [k, texts[i]!]));
+  const metas = new Map([...firstOfRepo.keys()].map((k, i) => [k, metaList[i] ?? null]));
+
+  const out: PostSource[] = [];
+  for (const r of refs) {
+    const text = files.get(fileKey(r))!;
+    const code = sliceLines(text, { start: r.startLine, end: r.endLine });
+    if (code === null) throw new ConvexError("Those lines don't exist at this commit.");
+    if (code.length > MAX_SNIPPET_CHARS) throw new ConvexError("That selection is too long to quote.");
+    const meta = metas.get(repoOf(r)) ?? null;
+    if (meta?.private) throw new ConvexError("Only public repositories can be quoted.");
+    out.push({
+      kind: "lines",
+      provider: "github",
+      owner: meta?.owner ?? r.owner,
+      repo: meta?.repo ?? r.repo,
+      commitSha: r.commitSha.toLowerCase(),
+      ref: r.ref && r.ref.length <= 200 ? r.ref : null,
+      path: r.path,
+      startLine: r.startLine,
+      endLine: r.endLine,
+      language: languageFromPath(r.path),
+      code,
+      license: meta?.license ?? null,
+    });
+  }
+  return out;
+}

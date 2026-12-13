@@ -10,6 +10,22 @@ import {
 
 export const MAX_POST_CHARS = 4000;
 
+/**
+ * Where code lives, without the code: what the client sends when it quotes
+ * or saves lines. The server fetches the code itself (`convex/quote.ts`).
+ */
+export const vSourceRef = v.object({
+  owner: v.string(),
+  repo: v.string(),
+  commitSha: v.string(),
+  /** The branch or tag the author was reading, for display only. */
+  ref: v.union(v.string(), v.null()),
+  path: v.string(),
+  startLine: v.number(),
+  endLine: v.number(),
+});
+export type SourceRef = Infer<typeof vSourceRef>;
+
 export const vPublicUser = v.object({
   _id: v.id("users"),
   login: v.string(),

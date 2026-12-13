@@ -41,7 +41,7 @@ small, pinned code excerpts that posts quote.
 | `lib/source.ts` | Pure helpers shared by Next.js and Convex: line ranges, path safety, URL building, language detection |
 | `components/settings` | `/settings/privacy`: blocked accounts and mutes |
 | `components/moderation` | The report dialog and `/admin/reports` (queue and log) |
-| `convex/` | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `pools.ts` (workpools), `migrations.ts` |
+| `convex/` | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `quote.ts` (every code fetch), `pools.ts` (workpools), `migrations.ts` |
 | `proxy.ts` | Refreshes the session before each request; keeps signed-out users off `/compose` |
 
 ## Data model (Convex)
@@ -93,7 +93,11 @@ small, pinned code excerpts that posts quote.
 
 A source is the pinned excerpt: provider, owner, repo, full commit SHA, the ref
 the author was reading, path, start and end line, language, the code text and
-the SPDX license. It is written only by the `publishWithSource` action.
+the SPDX license. Every excerpt is fetched by `fetchSources` in
+`convex/quote.ts`, which the publishing actions call with coordinates only
+(`vSourceRef`). It checks every ref first, spends the `fetch` rate limit
+(one unit per distinct file, before GitHub is called, and refusing suspended
+accounts), then fetches each file and each repository's metadata once.
 
 ### Writes and triggers
 
@@ -138,7 +142,7 @@ the top and stops at the first read one.
 Writes that add content pass `requireWriter` (`convex/guards.ts`), which
 rejects signed-out and suspended users, and spend a named rate limit
 (`convex/limits.ts`, `@convex-dev/rate-limiter`). Accounts younger than seven
-days get stricter post and follow limits.
+days get stricter post, follow and fetch limits.
 
 A daily cron (`convex/crons.ts`) prunes feed items older than 60 days.
 
@@ -190,10 +194,10 @@ only skips blocked pairs, to keep feeds dense.
 
 ## Trust boundaries
 
-- **Code can't be misquoted.** `posts.publishWithSource` takes only
-  coordinates (repo, SHA, path, lines). It fetches the file from
-  `raw.githubusercontent.com` at that SHA, slices the lines itself, and stores
-  the result. The client never supplies code text.
+- **Code can't be misquoted.** The publishing actions take only
+  coordinates (repo, SHA, path, lines). `fetchSources` fetches each file
+  from `raw.githubusercontent.com` at that SHA, slices the lines itself, and
+  the result is stored. The client never supplies code text.
 - **Quotes carry no code from the client.** A quote post stores only the
   quoted post's id. Its card is built at read time from the stored post,
   whose excerpt was itself fetched by the server, and the id is checked for

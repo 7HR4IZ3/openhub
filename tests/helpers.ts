@@ -85,3 +85,43 @@ export async function drain(t: T) {
 }
 
 export const page = { numItems: 50, cursor: null };
+
+export const SHA = "a".repeat(40);
+
+/**
+ * Stubs `fetch` with a fake GitHub: `files` maps `owner/repo/path` (at any
+ * commit) to its text, and `privateRepos` lists `owner/repo`s the API calls
+ * private. Returns the URLs requested, to count fetches.
+ */
+export function stubGitHub(files: Record<string, string>, privateRepos: string[] = []) {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (input: string | URL) => {
+    const url = String(input);
+    calls.push(url);
+    const raw = url.match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/[0-9a-f]{40}\/(.+)$/);
+    if (raw) {
+      const text = files[`${raw[1]}/${raw[2]}/${decodeURIComponent(raw[3]!)}`];
+      return text === undefined ? new Response("", { status: 404 }) : new Response(text);
+    }
+    const api = url.match(/^https:\/\/api\.github\.com\/repos\/([^/]+)\/([^/]+)$/);
+    if (api) {
+      return Response.json({
+        name: api[2],
+        owner: { login: api[1] },
+        private: privateRepos.includes(`${api[1]}/${api[2]}`),
+        license: { spdx_id: "MIT" },
+      });
+    }
+    return new Response("", { status: 404 });
+  });
+  return calls;
+}
+
+/** Coordinates of lines in a stubbed file. */
+export function ref(path: string, startLine: number, endLine: number, owner = "acme", repo = "lib") {
+  return { owner, repo, commitSha: SHA, ref: "main", path, startLine, endLine };
+}
+
+export function lines(n: number, prefix = "line"): string {
+  return Array.from({ length: n }, (_, i) => `${prefix} ${i + 1}`).join("\n");
+}

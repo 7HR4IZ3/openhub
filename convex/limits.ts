@@ -14,14 +14,18 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   follow: { kind: "token bucket", rate: 100, period: HOUR },
   followNew: { kind: "token bucket", rate: 30, period: HOUR },
   report: { kind: "fixed window", rate: 20, period: DAY },
+  /** Files fetched from GitHub to quote or save code, spent before the fetch. */
+  fetch: { kind: "token bucket", rate: 120, period: HOUR },
+  fetchNew: { kind: "token bucket", rate: 40, period: HOUR },
+  snippet: { kind: "fixed window", rate: 300, period: DAY },
   media: { kind: "fixed window", rate: 40, period: DAY },
   mediaNew: { kind: "fixed window", rate: 10, period: DAY },
 });
 
 /** One action may cover several writes: "react" also covers bookmarks and reposts. */
-export type LimitedAction = "post" | "react" | "follow" | "report" | "media";
+export type LimitedAction = "post" | "react" | "follow" | "report" | "media" | "fetch" | "snippet";
 
-const STRICTER = { post: "postNew", follow: "followNew", media: "mediaNew" } as const;
+const STRICTER = { post: "postNew", follow: "followNew", media: "mediaNew", fetch: "fetchNew" } as const;
 
 const MESSAGES: Record<LimitedAction, string> = {
   post: "You're posting quickly.",
@@ -29,6 +33,8 @@ const MESSAGES: Record<LimitedAction, string> = {
   follow: "You're following a lot of people quickly.",
   report: "You've sent a lot of reports today.",
   media: "You've uploaded a lot today.",
+  fetch: "You're quoting a lot of code quickly.",
+  snippet: "You've saved a lot of snippets today.",
 };
 
 export function isNewAccount(user: Doc<"users">, now: number = Date.now()): boolean {
@@ -44,9 +50,14 @@ export function retryPhrase(ms: number): string {
   return hours === 1 ? "in an hour" : `in ${hours} hours`;
 }
 
-/** Spends one unit of `action` for `user`, or throws a readable error. */
-export async function enforceLimit(ctx: MutationCtx, user: Doc<"users">, action: LimitedAction): Promise<void> {
+/** Spends `count` units (default one) of `action` for `user`, or throws a readable error. */
+export async function enforceLimit(
+  ctx: MutationCtx,
+  user: Doc<"users">,
+  action: LimitedAction,
+  count = 1,
+): Promise<void> {
   const name = action in STRICTER && isNewAccount(user) ? STRICTER[action as keyof typeof STRICTER] : action;
-  const { ok, retryAfter } = await rateLimiter.limit(ctx, name, { key: user._id });
+  const { ok, retryAfter } = await rateLimiter.limit(ctx, name, { key: user._id, count });
   if (!ok) throw new ConvexError(`${MESSAGES[action]} Try again ${retryPhrase(retryAfter)}.`);
 }

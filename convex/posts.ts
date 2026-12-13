@@ -4,25 +4,15 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, query, type MutationCtx } from "./_generated/server";
-import { fetchRepoMeta } from "./github";
 import { internalMutation, mutation } from "./functions";
 import { requireUser, requireWriter, requireWriterById } from "./guards";
 import { enforceLimit, isNewAccount } from "./limits";
+import { fetchSources } from "./quote";
 import { insertReport } from "./reports";
 import { cleanText, emptyReactionCounts, MAX_POST_CHARS, vPostView } from "./model";
 import { vPostSource, type PostSource } from "./schema";
 import { canSee, toVisibleViews } from "./visibility";
-import {
-  countLinks,
-  isFullSha,
-  isSafeRepoPath,
-  isValidRepoPart,
-  languageFromPath,
-  MAX_SNIPPET_CHARS,
-  MAX_SNIPPET_LINES,
-  repoKey,
-  sliceLines,
-} from "../lib/source";
+import { countLinks, repoKey } from "../lib/source";
 
 const vPage = paginationResultValidator(vPostView);
 
@@ -249,13 +239,10 @@ export const insertSourcePost = internalMutation({
   },
 });
 
-const MAX_FILE_BYTES = 2_000_000;
-
 /**
  * Publishes a post about a line range of a public GitHub file. The code is
- * fetched here, at the exact commit, so a post can never misquote its source
- * and private code can never be published (raw.githubusercontent.com only
- * serves public repositories without credentials).
+ * fetched by `fetchSources`, at the exact commit, so a post can never
+ * misquote its source and private code can never be published.
  */
 export const publishWithSource = action({
   args: {
@@ -277,58 +264,14 @@ export const publishWithSource = action({
     const userId = await ctx.runQuery(internal.users.currentUserId, {});
     if (userId === null) throw new ConvexError("Sign in to post.");
     cleanText(args.body, MAX_POST_CHARS, "Post");
-
-    const { owner, repo, commitSha, path, startLine, endLine } = args;
-    if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) throw new ConvexError("Invalid repository.");
-    if (!isFullSha(commitSha)) throw new ConvexError("Code must be pinned to a full commit SHA.");
-    if (!isSafeRepoPath(path)) throw new ConvexError("Invalid file path.");
-    if (!Number.isInteger(startLine) || !Number.isInteger(endLine) || startLine < 1 || endLine < startLine) {
-      throw new ConvexError("Invalid line range.");
-    }
-    if (endLine - startLine + 1 > MAX_SNIPPET_LINES) {
-      throw new ConvexError(`Select at most ${MAX_SNIPPET_LINES} lines.`);
-    }
-
-    const encodedPath = path.split("/").map(encodeURIComponent).join("/");
-    const raw = await fetch(
-      `https://raw.githubusercontent.com/${owner}/${repo}/${commitSha}/${encodedPath}`,
-    );
-    if (raw.status === 404) {
-      throw new ConvexError("That file isn't available. Only public repositories can be quoted.");
-    }
-    if (!raw.ok) throw new ConvexError("GitHub didn't return the file. Try again shortly.");
-    const declared = Number(raw.headers.get("content-length") ?? "0");
-    if (declared > MAX_FILE_BYTES) throw new ConvexError("That file is too large to quote.");
-    const text = await raw.text();
-    if (text.length > MAX_FILE_BYTES || text.includes("\u0000")) {
-      throw new ConvexError("That file can't be quoted.");
-    }
-    const code = sliceLines(text, { start: startLine, end: endLine });
-    if (code === null) throw new ConvexError("Those lines don't exist at this commit.");
-    if (code.length > MAX_SNIPPET_CHARS) throw new ConvexError("That selection is too long to quote.");
-
-    const meta = await fetchRepoMeta(owner, repo);
-    if (meta?.private) throw new ConvexError("Only public repositories can be quoted.");
-
+    const { owner, repo, commitSha, ref, path, startLine, endLine } = args;
+    const [source] = await fetchSources(ctx, userId, [{ owner, repo, commitSha, ref, path, startLine, endLine }]);
     return await ctx.runMutation(internal.posts.insertSourcePost, {
       authorId: userId,
       body: args.body,
       replyToId: args.replyToId,
       quoteOfId: args.quoteOfId ?? null,
-      source: {
-        kind: "lines",
-        provider: "github",
-        owner: meta?.owner ?? owner,
-        repo: meta?.repo ?? repo,
-        commitSha: commitSha.toLowerCase(),
-        ref: args.ref && args.ref.length <= 200 ? args.ref : null,
-        path,
-        startLine,
-        endLine,
-        language: languageFromPath(path),
-        code,
-        license: meta?.license ?? null,
-      },
+      source: source!,
     });
   },
 });

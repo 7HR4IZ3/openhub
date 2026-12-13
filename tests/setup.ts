@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
 
 /**
  * In tests the identity's subject is the user id itself, so `asUser` can act
@@ -11,4 +11,8 @@ vi.mock("@convex-dev/auth/server", async (importOriginal) => {
     getAuthUserId: async (ctx: { auth: { getUserIdentity: () => Promise<{ subject: string } | null> } }) =>
       (await ctx.auth.getUserIdentity())?.subject ?? null,
   };
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });

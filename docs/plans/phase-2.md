@@ -23,7 +23,7 @@ new index is on a new field or a new table.
 
 ---
 
-### 2.0 One way to fetch code — S
+### 2.0 One way to fetch code — S (done)
 
 **Why:** saving snippets, posts with several snippets and threads all fetch
 code. Today that logic lives inside `publishWithSource`.
