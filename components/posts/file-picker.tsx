@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { RepoIcon } from "@/components/ui/action-icons";
 import { parseGitHubRepoInput, rankPaths } from "@/lib/source";
 import { cn } from "@/lib/utils";
+import { SuggestInput } from "@/components/ui/suggest-input";
+import { useRepoSuggestions } from "./github-suggest";
 
 /** A repository the picker can list, at the commit Write's code is pinned to (or null: the default branch). */
 export type PickerRepo = { owner: string; repo: string; sha: string | null };
@@ -56,6 +58,17 @@ export function FilePicker({
   const [listing, setListing] = useState<Listing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const repo = repos.length > 0 ? (repos[chosen] ?? repos[0]!) : typedRepo;
+  const repoSuggest = useRepoSuggestions(repos.length === 0 ? typed : "");
+
+  /** Lists a typed or suggested `owner/repo`. */
+  function choose(value: string) {
+    const r = parseGitHubRepoInput(value);
+    if (!r) return setError("Give a repository as owner/repo.");
+    setTypedRepo({ ...r, sha: null });
+    setError(null);
+    // The filter is disabled until a repository is chosen; focus it once enabled.
+    setTimeout(() => queryRef.current?.focus(), 0);
+  }
 
   useEffect(() => {
     const dialog = ref.current;
@@ -94,7 +107,7 @@ export function FilePicker({
         if (e.target === ref.current) onClose();
       }}
       aria-label="Find a file"
-      className="mx-auto mt-[12vh] mb-auto w-[min(94vw,560px)] rounded-xl border border-line bg-surface p-0 text-ink shadow-[0_8px_30px_rgba(0,0,0,0.18)] backdrop:bg-black/40"
+      className="mx-auto mt-[12vh] mb-auto w-[min(94vw,560px)] overflow-visible rounded-xl border border-line bg-surface p-0 text-ink shadow-[0_8px_30px_rgba(0,0,0,0.18)] backdrop:bg-black/40"
     >
       {repos.length > 1 && (
         <div className="flex gap-1.5 overflow-x-auto border-b border-line px-3 py-2">
@@ -122,24 +135,24 @@ export function FilePicker({
           className="flex items-center gap-2 border-b border-line px-3 py-2"
           onSubmit={(e) => {
             e.preventDefault();
-            const r = parseGitHubRepoInput(typed);
-            if (r) {
-              setTypedRepo({ ...r, sha: null });
-              setError(null);
-              // The filter is disabled until a repository is chosen; focus it once enabled.
-              setTimeout(() => queryRef.current?.focus(), 0);
-            }
-            else setError("Give a repository as owner/repo.");
+            choose(typed);
           }}
         >
           <RepoIcon className="size-4 shrink-0 text-ink-3" />
-          <input
+          <SuggestInput
             value={typed}
-            onChange={(e) => setTyped(e.target.value)}
+            onChange={setTyped}
+            onPick={(value) => choose(value)}
+            suggestions={repoSuggest.suggestions}
+            loading={repoSuggest.loading}
+            empty="No public repository matches."
             placeholder="owner/repo"
             aria-label="Repository"
             autoFocus={!typedRepo}
-            className="min-w-0 flex-1 bg-transparent py-1 font-mono text-[13px] outline-none placeholder:text-ink-3"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            className="w-full bg-transparent py-1 font-mono text-[16px] outline-none placeholder:text-ink-3 sm:text-[13px]"
           />
         </form>
       )}

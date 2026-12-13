@@ -219,6 +219,51 @@ export async function searchRepos(query: string): Promise<RepoSummary[]> {
   return data.items.filter((r) => !r.private).map(toSummary);
 }
 
+/** The most branches or tags listed for suggestions: one page of GitHub's API. */
+export const MAX_REFS = 100;
+
+/**
+ * A public repository's branches and tags, for suggestions as they're typed.
+ * One page of each (`MAX_REFS`); `truncated` says there may be more.
+ */
+export async function getRefs(
+  owner: string,
+  repo: string,
+): Promise<{ branches: string[]; tags: string[]; truncated: boolean }> {
+  assertRepo(owner, repo);
+  const list = async (kind: "branches" | "tags") => {
+    const res = await gh(`/repos/${owner}/${repo}/${kind}?per_page=${MAX_REFS}`, { revalidate: 60 });
+    return ((await res.json()) as { name: string }[]).map((r) => r.name);
+  };
+  const [branches, tags] = await Promise.all([list("branches"), list("tags")]);
+  return { branches, tags, truncated: branches.length >= MAX_REFS || tags.length >= MAX_REFS };
+}
+
+/**
+ * Repositories whose names match what was typed, most starred first, for
+ * suggestions: `name` searches every owner, `owner/name` one owner's.
+ */
+export async function suggestRepos(input: string, limit = 8): Promise<RepoSummary[]> {
+  const typed = input
+    .trim()
+    .replace(/^https?:\/\/github\.com\//i, "")
+    .replace(/\.git$/, "");
+  const [first, second] = typed.split("/", 2);
+  let q: string;
+  if (second !== undefined) {
+    if (!isValidRepoPart(first ?? "")) return [];
+    q = second ? `${second} in:name user:${first}` : `user:${first}`;
+  } else {
+    if (!first || first.length < 2) return [];
+    q = `${first} in:name`;
+  }
+  const res = await gh(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=${limit}`, {
+    revalidate: 600,
+  });
+  const data = (await res.json()) as { items: RawRepo[] };
+  return data.items.filter((r) => !r.private).map(toSummary);
+}
+
 /** Repositories created in the last week, ranked by stars. */
 export async function trendingRepos(limit = 10): Promise<RepoSummary[]> {
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);

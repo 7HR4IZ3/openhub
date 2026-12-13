@@ -32,6 +32,8 @@ small, pinned code excerpts that posts quote.
 | `app/(reader)/repos/...`         | The code reader (wide shell, no right rail). The repository layout keeps the header and file tree; the page renders the path bar and content                                                                                                                                                                                                                                                            |
 | `app/api/repos/.../contents`     | Folder listings for the file tree (public repositories only)                                                                                                                                                                                                                                                                                                                                            |
 | `app/api/repos/.../files`        | Every file path at a commit, for Write's file picker (`getFileList`: the git trees API, recursive, at most 20,000)                                                                                                                                                                                                                                                                                      |
+| `app/api/repos/.../refs`         | Branches and tags of a public repository, for Compare suggestions                                                                                                                                                                                                                                                                                                                                       |
+| `app/api/repo-search`            | Public repositories matching a typed name, for Compare and the file picker                                                                                                                                                                                                                                                                                                                              |
 | `app/auth/*`                     | Convex Auth route handlers (sign-in proxy, refresh, sign-out)                                                                                                                                                                                                                                                                                                                                           |
 | `app/signin`                     | GitHub sign-in page                                                                                                                                                                                                                                                                                                                                                                                     |
 | `components/shell`               | Navigation, account menu, page frame                                                                                                                                                                                                                                                                                                                                                                    |
@@ -286,6 +288,16 @@ listing for the tab. `rankPaths` (`lib/source.ts`) filters it. Choosing a
 file sets `picking` on the tab's draft and opens the reader at the same
 commit, whose selection toolbar then offers "Add to post" even before the
 draft has code; Write clears the flag when it saves the draft again.
+
+Suggestions in Write's Compare form and the file picker
+(`components/posts/github-suggest.ts`) come from two routes:
+`/api/repo-search?q=` (`suggestRepos`: GitHub's repository search on names,
+`owner/` narrowing to one owner, most starred first, public only) and
+`/api/repos/<owner>/<repo>/refs` (`getRefs`: one page of branches and of
+tags, after `getRepo` refuses private repositories). Typing is debounced,
+answers are kept for the tab, and `rankRefs` (`lib/source.ts`) orders the
+names. Search has its own, lower GitHub rate limit; when it is reached the
+list is simply empty.
 
 ### Writes and triggers
 

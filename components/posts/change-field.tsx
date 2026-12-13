@@ -1,10 +1,13 @@
 "use client";
 
 import { Cross2Icon } from "@radix-ui/react-icons";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { CheckIcon } from "@/components/ui/action-icons";
 import { Button } from "@/components/ui/button";
+import { SuggestInput } from "@/components/ui/suggest-input";
+import { compareHeadTarget, parseGitHubRepoInput } from "@/lib/source";
 import { cn } from "@/lib/utils";
+import { useRefSuggestions, useRepoSuggestions } from "./github-suggest";
 
 const INPUT =
   "h-9 w-full min-w-0 rounded-md border border-line bg-surface px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]";
@@ -12,17 +15,22 @@ const INPUT =
 /**
  * Write's change panel. Compare: a repository, a base and a head (a branch,
  * tag or commit; `fork-owner:branch` for a fork), whose files are listed
- * next. Edit: a GitHub link to lines, which opens them in an editor; the
- * diff is generated from what you change.
+ * next. Each field suggests as you type: repositories (the post's first),
+ * then the repository's branches and tags, or a fork's after `owner:`.
+ * Edit: a GitHub link to lines, which opens them in an editor; the diff is
+ * generated from what you change.
  */
 export function ChangeField({
   repo: initialRepo,
+  known = [],
   onCompare,
   onEdit,
   onCancel,
 }: {
   /** `owner/repo` to start from, such as the excerpt already added. */
   repo: string;
+  /** Repositories the post already quotes, suggested first. */
+  known?: { owner: string; repo: string }[];
   onCompare: (repo: string, base: string, head: string) => void;
   onEdit: (link: string) => void;
   onCancel: () => void;
@@ -33,6 +41,18 @@ export function ChangeField({
   const [base, setBase] = useState("");
   const [head, setHead] = useState("");
   const [link, setLink] = useState("");
+  const baseRef = useRef<HTMLInputElement>(null);
+  const headRef = useRef<HTMLInputElement>(null);
+  const repoSuggest = useRepoSuggestions(repo, known);
+  const baseSuggest = useRefSuggestions(repo, base);
+  // A head in a fork (`owner:branch`) suggests the fork's branches.
+  const parsedRepo = parseGitHubRepoInput(repo);
+  const headTarget = parsedRepo ? compareHeadTarget(head, parsedRepo) : null;
+  const headSuggest = useRefSuggestions(
+    headTarget ? `${headTarget.owner}/${headTarget.repo}` : "",
+    headTarget?.typed ?? "",
+    headTarget?.prefix ?? "",
+  );
   const ready = mode === "compare" ? !!(repo.trim() && base.trim() && head.trim()) : !!link.trim();
 
   function submit() {
@@ -104,10 +124,14 @@ export function ChangeField({
           <label htmlFor={`${id}-repo`} className="sr-only">
             Repository
           </label>
-          <input
+          <SuggestInput
             id={`${id}-repo`}
             value={repo}
-            onChange={(e) => setRepo(e.target.value)}
+            onChange={setRepo}
+            onPick={() => baseRef.current?.focus()}
+            suggestions={repoSuggest.suggestions}
+            loading={repoSuggest.loading}
+            empty="No public repository matches."
             placeholder="owner/repo"
             autoFocus={!initialRepo}
             autoCapitalize="off"
@@ -115,31 +139,40 @@ export function ChangeField({
             spellCheck={false}
             className={INPUT}
           />
-          <div className="flex items-center gap-2">
+          {/* Base … head side by side; stacked on phones, so neither is cut short. */}
+          <div className="flex gap-2 max-sm:flex-col sm:items-center">
             <label htmlFor={`${id}-base`} className="sr-only">
               Base: a branch, tag or commit
             </label>
-            <input
+            <SuggestInput
+              ref={baseRef}
               id={`${id}-base`}
               value={base}
-              onChange={(e) => setBase(e.target.value)}
-              placeholder="base"
+              onChange={setBase}
+              onPick={() => headRef.current?.focus()}
+              suggestions={baseSuggest.suggestions}
+              loading={baseSuggest.loading}
+              placeholder={baseSuggest.defaultBranch ?? "base"}
               autoFocus={!!initialRepo}
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
               className={INPUT}
             />
-            <span aria-hidden className="shrink-0 font-mono text-[13px] text-ink-3">
+            <span aria-hidden className="shrink-0 font-mono text-[13px] text-ink-3 max-sm:hidden">
               …
             </span>
             <label htmlFor={`${id}-head`} className="sr-only">
               Head: a branch, tag or commit, or fork-owner:branch
             </label>
-            <input
+            <SuggestInput
+              ref={headRef}
               id={`${id}-head`}
               value={head}
-              onChange={(e) => setHead(e.target.value)}
+              onChange={setHead}
+              suggestions={headSuggest.suggestions}
+              loading={headSuggest.loading}
+              align="right"
               placeholder="head or fork:branch"
               autoCapitalize="off"
               autoCorrect="off"

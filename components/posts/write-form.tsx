@@ -449,6 +449,7 @@ export function WriteForm({
                         setAdding(null);
                       },
                       repo: parts[0]?.[0] ? `${parts[0][0].owner}/${parts[0][0].repo}` : "",
+                      known: pickerRepos,
                       compare: (repo, base, head) =>
                         go(pinned, bodies, new URLSearchParams({ compare: repo, base, head }).toString()),
                       edit: (link) =>
@@ -660,6 +661,7 @@ function Part({
     open: boolean;
     toggle: () => void;
     repo: string;
+    known: { owner: string; repo: string }[];
     compare: (repo: string, base: string, head: string) => void;
     edit: (link: string) => void;
   } | null;
@@ -834,7 +836,13 @@ function Part({
           {attachment && <div className="mb-3">{attachment}</div>}
           {adding && <AddCodeField onAdd={onAddLink} onCancel={onToggleAdd} />}
           {change?.open && (
-            <ChangeField repo={change.repo} onCompare={change.compare} onEdit={change.edit} onCancel={change.toggle} />
+            <ChangeField
+              repo={change.repo}
+              known={change.known}
+              onCompare={change.compare}
+              onEdit={change.edit}
+              onCancel={change.toggle}
+            />
           )}
           <div className="flex items-center gap-2">
             {canAddCode && (

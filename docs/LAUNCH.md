@@ -242,6 +242,12 @@ after a deploy that touches it.
       `owner/repo` first, and "Add to post" still shows in the reader. A
       private repository answers "Not found on GitHub".
 
+- [ ] In Write's change panel (Compare), type part of a repository name:
+      public repositories are suggested, most starred first. Choose one
+      with the arrows and Enter: the base field lists its branches (the
+      default first) and tags. Type `someone:` in head: a fork's branches
+      are listed. The ⌘K picker's `owner/repo` field suggests the same way.
+
 - [ ] In Write, add a poll; on option 2 tap the add-code icon and paste a
       GitHub link to lines: Write comes back with the text and options,
       and the excerpt under option 2. Publish: the post shows each option's

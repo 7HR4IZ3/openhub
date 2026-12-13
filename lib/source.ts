@@ -971,3 +971,57 @@ export function rankPaths(paths: readonly string[], query: string, limit = 50): 
     .slice(0, limit)
     .map((s) => s.path);
 }
+
+/*
+ * Suggestions in Write's Compare form: branches and tags as they're typed.
+ */
+
+export type RefName = { name: string; tag: boolean };
+
+/**
+ * Ranks branch and tag names against what was typed: exact, then prefix,
+ * then contains (ignoring case); the default branch first among equals,
+ * then branches before tags, then the order given. With nothing typed, the
+ * default branch leads.
+ */
+export function rankRefs(refs: RefName[], typed: string, defaultBranch: string | null, limit = 8): RefName[] {
+  const q = typed.trim().toLowerCase();
+  const scored: { ref: RefName; score: number; at: number }[] = [];
+  for (const [at, ref] of refs.entries()) {
+    const name = ref.name.toLowerCase();
+    let score: number;
+    if (!q) score = 1;
+    else if (name === q) score = 4;
+    else if (name.startsWith(q)) score = 3;
+    else if (name.includes(q)) score = 2;
+    else continue;
+    if (ref.name === defaultBranch && !ref.tag) score += 0.5;
+    if (!ref.tag) score += 0.25;
+    scored.push({ ref, score, at });
+  }
+  // Among equals, GitHub's own order: branches by name, tags newest first.
+  return scored
+    .sort((a, b) => b.score - a.score || a.at - b.at)
+    .slice(0, limit)
+    .map((s) => s.ref);
+}
+
+/**
+ * Where a Compare head's suggestions come from: the repository itself, or a
+ * fork named before a colon (`fork-owner:branch`, `fork-owner:fork-repo:branch`).
+ * `prefix` goes back in front of a chosen name; `typed` is the part to match.
+ */
+export function compareHeadTarget(
+  head: string,
+  repo: { owner: string; repo: string },
+): { owner: string; repo: string; prefix: string; typed: string } | null {
+  const parts = head.split(":");
+  if (parts.length === 1) return { ...repo, prefix: "", typed: head };
+  const [owner, second, third] = parts as [string, string, string | undefined];
+  if (!isValidRepoPart(owner)) return null;
+  if (parts.length === 2) return { owner, repo: repo.repo, prefix: `${owner}:`, typed: second };
+  if (parts.length === 3 && isValidRepoPart(second)) {
+    return { owner, repo: second, prefix: `${owner}:${second}:`, typed: third ?? "" };
+  }
+  return null;
+}

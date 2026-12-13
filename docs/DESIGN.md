@@ -151,7 +151,15 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   Write the change icon (two branches joined by arrows) opens a panel with
   two tabs, Compare and Edit. Compare takes a repository and a base and a
   head, each a branch, tag or commit, the head optionally in a fork
-  (`fork-owner:branch`); the files that changed are listed next. Edit takes
+  (`fork-owner:branch`); the files that changed are listed next. Each field
+  suggests as you type (`components/ui/suggest-input.tsx`): repositories
+  (those the post quotes first, tagged "in this post"; then GitHub's most
+  starred, with stars and description), then the repository's branches and
+  tags (the default branch first and tagged "default", tags tagged "tag"),
+  or a fork's after `owner:`. The list drops under the field in a bordered
+  surface; arrows move, Enter or a click chooses and moves to the next
+  field, Escape closes it. On phones base and head stack. The file picker's
+  `owner/repo` field suggests repositories the same way. Edit takes
   a GitHub link to lines and opens them in the suggestion editor, so the
   diff is generated from what you type. A diff from a fork shows
   `base…fork-owner:head` in its footer and links the path to the fork. In
