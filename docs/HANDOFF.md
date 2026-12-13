@@ -5,7 +5,7 @@ each working session.
 
 ## Status (December 2026)
 
-- Phases 0–3a and Phase 4a are built, tested and pushed. See
+- Phases 0–3a, 4a and 4b are built, tested and pushed. See
   `docs/plans/README.md` for the phase table and `docs/ROADMAP.md` for every
   feature's state.
 - Phase 4a slices, newest last: edit window (F15), hashtags and GitHub links
@@ -24,9 +24,16 @@ each working session.
     Bookmark and Share on the right.
   - Buttons in Write's excerpt and diff cards sit inside the card header and
     never cover its GitHub link.
+- Phase 4b slices, newest last: the GitHub URL swap (F52), Copy as image
+  (F31), embeds (F32), video (F9), the ⌘K file picker (F18), a snippet per
+  poll option (F16). The "As built" notes in `docs/plans/phase-4b.md`
+  record what differs from the plan.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
-  checks.
+  checks ("Phase 4b: reach" for the newest).
+- Not checked against live GitHub (the sandbox's API calls are refused):
+  the code-image routes, the file picker's listing, and Compose's option
+  links. They were checked against a local fixture (`GITHUB_API_URL`).
 
 ## UI rules from the owner
 
@@ -56,8 +63,5 @@ each working session.
 
 ## Next
 
-Phase 4b is planned in `docs/plans/phase-4b.md` and is being built slice by
-slice: the GitHub URL swap (F52), Copy as image (F31), embeds (F32), video
-(F9), the ⌘K file picker (F18), a snippet per poll option (F16). Each
-slice's "As built" note there says what shipped. After that: Phase 3b (to
-plan) or Phase 5 from the outline in `docs/plans/README.md`.
+Deploy and run the "Phase 4b: reach" hand checks in `docs/LAUNCH.md`. Then
+plan Phase 3b or Phase 5 from the outline in `docs/plans/README.md`.

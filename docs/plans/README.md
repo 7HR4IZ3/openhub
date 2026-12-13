@@ -5,14 +5,14 @@ the architecture every phase shares, the data model, the order of the
 phases and the decisions still open. The plan for each phase, at issue level,
 lives next to this file:
 
-| Phase | Plan | Status |
-| --- | --- | --- |
-| 0. Foundations | [`phase-0-1.md`](phase-0-1.md) | Shipped |
-| 1. Social core | [`phase-0-1.md`](phase-0-1.md) | Shipped |
-| 2. Conversation and snippets | [`phase-2.md`](phase-2.md) | Shipped |
-| 3. Discovery | [`phase-3.md`](phase-3.md) | Shipped (3a); 3b to plan |
-| 4. Rich posts and reach | [`phase-4.md`](phase-4.md), [`phase-4b.md`](phase-4b.md) | Shipped (4a); 4b in progress |
-| 5. Depth and retention | Outline below | |
+| Phase                        | Plan                                                     | Status                   |
+| ---------------------------- | -------------------------------------------------------- | ------------------------ |
+| 0. Foundations               | [`phase-0-1.md`](phase-0-1.md)                           | Shipped                  |
+| 1. Social core               | [`phase-0-1.md`](phase-0-1.md)                           | Shipped                  |
+| 2. Conversation and snippets | [`phase-2.md`](phase-2.md)                               | Shipped                  |
+| 3. Discovery                 | [`phase-3.md`](phase-3.md)                               | Shipped (3a); 3b to plan |
+| 4. Rich posts and reach      | [`phase-4.md`](phase-4.md), [`phase-4b.md`](phase-4b.md) | Shipped                  |
+| 5. Depth and retention       | Outline below                                            |                          |
 
 Each phase ends in a working, deployed product. Within a phase, every issue is
 a vertical slice: schema, Convex functions, UI, tests, docs, with typecheck,
@@ -44,13 +44,13 @@ introduces convex-helpers **Triggers** and a wrapped `mutation` exported from
 from `_generated/server` everywhere else. Triggers run in the same
 transaction as the write.
 
-| Trigger on | Keeps in sync |
-| --- | --- |
-| `reactions` | `posts.reactionCounts` and `reactionTotal`, a notification to the author |
-| `posts` (insert with `replyToId`) | parent `replyCount`, root `threadReplyCount`, a notification |
-| `posts` (insert with `quoteOfId`) / `reposts` | `repostCount` / `quoteCount`, a notification |
-| `follows` | `users.followerCount` / `followingCount`, a notification |
-| `posts` (insert, top level) | feed fan-out job (scheduled, see below) |
+| Trigger on                                    | Keeps in sync                                                            |
+| --------------------------------------------- | ------------------------------------------------------------------------ |
+| `reactions`                                   | `posts.reactionCounts` and `reactionTotal`, a notification to the author |
+| `posts` (insert with `replyToId`)             | parent `replyCount`, root `threadReplyCount`, a notification             |
+| `posts` (insert with `quoteOfId`) / `reposts` | `repostCount` / `quoteCount`, a notification                             |
+| `follows`                                     | `users.followerCount` / `followingCount`, a notification                 |
+| `posts` (insert, top level)                   | feed fan-out job (scheduled, see below)                                  |
 
 Hot counters (views, F25) use `@convex-dev/sharded-counter`. Ranked and range
 counts (trending, F34) use `@convex-dev/aggregate`.
@@ -73,7 +73,7 @@ Duplicates are prevented by a `by_owner_post` index: one row per post per
 reader, keeping the first reason. Fan-out skips readers who block the author.
 Old rows can be pruned by a cron after 60 days.
 
-*For you* (F3) is computed at read time from candidates: recent posts from
+_For you_ (F3) is computed at read time from candidates: recent posts from
 followed topics (F4), trending posts (F34) and engagement from people you
 follow. These are scored by recency, engagement and affinity, then cut to a
 page. Version 1 is a simple, explainable formula in `convex/ranking.ts`.
@@ -96,22 +96,22 @@ Queries over-read slightly (`take(n * 2)`) and filter, using convex-helpers
 `@convex-dev/rate-limiter` replaces the hand-written post limit. Limits are
 named and stricter for accounts younger than 7 days:
 
-| Action | Limit (new account) |
-| --- | --- |
-| post or reply | 30/hour (10/hour) |
-| react, bookmark, repost | 300/hour |
-| follow | 100/hour (30/hour) |
-| report | 20/day |
-| media upload | 40/day (10/day) |
+| Action                  | Limit (new account) |
+| ----------------------- | ------------------- |
+| post or reply           | 30/hour (10/hour)   |
+| react, bookmark, repost | 300/hour            |
+| follow                  | 100/hour (30/hour)  |
+| report                  | 20/day              |
+| media upload            | 40/day (10/day)     |
 
 ### Background work
 
-| Need | Tool |
-| --- | --- |
-| Feed fan-out, notifications for mentions | `@convex-dev/workpool` (bounded parallelism, retries) |
-| Trending scores, snippet change checks, digests | `convex/crons.ts` |
-| Schema changes (`source` → `sources`, comments → replies) | `@convex-dev/migrations` |
-| GitHub calls from Convex | existing actions, wrapped with `@convex-dev/action-cache` where results are reusable |
+| Need                                                      | Tool                                                                                 |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Feed fan-out, notifications for mentions                  | `@convex-dev/workpool` (bounded parallelism, retries)                                |
+| Trending scores, snippet change checks, digests           | `convex/crons.ts`                                                                    |
+| Schema changes (`source` → `sources`, comments → replies) | `@convex-dev/migrations`                                                             |
+| GitHub calls from Convex                                  | existing actions, wrapped with `@convex-dev/action-cache` where results are reusable |
 
 ### Roles
 
@@ -226,11 +226,11 @@ outline where they differ.
   published, `fetchRepoMeta` already reads GitHub. It also stores topics and
   language in `repoStats` and `repoTopics`. `/t/<topic>` lists top posts,
   active repositories and people. A Follow button writes `topicFollows`, which
-  feeds *For you*.
+  feeds _For you_.
 - **Trending (F34).** An hourly cron recomputes `repoStats` from posts in the
   last 24 hours and 7 days, using decay-weighted engagement. Trending posts
-  use an aggregate keyed by `[dayBucket, score]`. Explore gains *Trending on
-  OpenHub* above GitHub's new repositories.
+  use an aggregate keyed by `[dayBucket, score]`. Explore gains _Trending on
+  OpenHub_ above GitHub's new repositories.
 - **Search (F35).** Search indexes on `posts.body`, with `repoKey` and `kind`
   as filter fields, and on `users.login`/`name`. Explore gets tabs for
   Repositories, Posts and People.
