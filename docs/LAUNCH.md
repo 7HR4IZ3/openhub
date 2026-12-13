@@ -1,0 +1,128 @@
+# Launch checklist
+
+What to configure on the live deployment, what to run after each deploy, and
+what to try by hand. `docs/SETUP.md` explains each setting in full; this page
+is the list to work through. Keep it current: every change that needs a
+setting, a manual step or a hand check adds a line here.
+
+## One-time configuration
+
+### Convex production deployment (dashboard → Settings → Environment Variables)
+
+- [ ] `AUTH_GITHUB_CLIENT_ID` and `AUTH_GITHUB_CLIENT_SECRET`, from a GitHub
+      OAuth app whose callback is `<CONVEX_SITE_URL>/oauth/github/callback`.
+- [ ] `SITE_URL`: the production origin, plus preview origins if you sign in
+      on previews (comma-separated).
+- [ ] `GITHUB_API_TOKEN`: a fine-grained token with no repository
+      permissions. Without it, quoting code shares GitHub's 60 requests an
+      hour.
+- [ ] `ADMIN_GITHUB_LOGINS=7HR4IZ3`. The account becomes admin at its next
+      sign-in (sign out and in again if it already exists).
+
+### Vercel project (Settings → Environment Variables)
+
+- [ ] `CONVEX_DEPLOY_KEY` (Production): the production deploy key. With it,
+      every Vercel build deploys the Convex functions first.
+- [ ] `CONVEX_DEPLOY_KEY` (Preview), or `NEXT_PUBLIC_CONVEX_URL` for Preview.
+- [ ] `GITHUB_API_TOKEN`: same kind of token, for the reader.
+
+## After each deploy
+
+- [ ] The Vercel build log shows `npx convex deploy` succeeding. If the
+      project has no deploy key, run `npx convex deploy` yourself first.
+- [ ] Run any pending data migrations:
+      `npx convex run migrations:runAll --prod`. It is safe to run again;
+      finished ones are skipped.
+- [ ] The Convex dashboard's Logs show no errors from the first few
+      requests, and the Crons page lists the scheduled jobs (below).
+
+### Migrations and backfills so far
+
+| Change | What to run | Status |
+| --- | --- | --- |
+| v3 posts, replies, reactions, roles | `migrations:runAll --prod` | run once after the v3 deploy |
+| Phase 2 (threads, line comments, questions, folders, snippets, collections) | nothing: new tables and optional fields only | — |
+| Phase 3 (search, reader markers) | `migrations:runAll --prod` fills `searchText` on older posts and people, and `codeRefs` for older posts | run once after the Phase 3 deploy |
+| Phase 3 (topics) | `npx convex run tags:backfill --prod` tags older posts with their repositories' GitHub topics and language | run once, after the migrations |
+
+### Scheduled jobs (Convex dashboard → Crons)
+
+- `prune old feed items`, daily at 04:17 UTC.
+- `trending`, every 30 minutes (Phase 3).
+
+## Hand checks
+
+Use two accounts (A and B) and, for moderation, the admin account. Check a
+phone width (390px) and dark mode as you go. Tick each line on the live site
+after a deploy that touches it.
+
+### Core loop
+
+- [ ] Sign in with GitHub, sign out, sign in again.
+- [ ] Explore → search a public repository → open a file → select lines
+      (click, shift-click) → Discuss → post.
+- [ ] A private repository's URL is refused in the reader and in Write.
+- [ ] The post shows the code pinned to a commit, with a link back to GitHub.
+
+### Phase 1: social
+
+- [ ] A follows B; B gets a notification; B's posts reach A's Following feed.
+- [ ] Reactions: pick one, change it, remove it; counts stay right.
+- [ ] Reply, quote and repost; undo the repost.
+- [ ] `@login` in a post notifies that person.
+- [ ] Bookmark a post; it appears in Bookmarks.
+- [ ] Follow a repository; new posts about it reach Following.
+- [ ] Mute B: B's posts leave A's feeds but stay on B's profile. Unmute.
+- [ ] Mute a word and a repository from Privacy settings.
+- [ ] A blocks B: neither sees the other's posts, replies or profile actions.
+      Unblock.
+- [ ] B reports one of A's posts; the admin sees it in `/admin/reports`,
+      removes it, then restores it from the Log tab.
+- [ ] Suspend B from the queue: B can read but can't post. Unsuspend.
+- [ ] A brand-new account posting more than three links is held: only it
+      sees the post until the admin approves it.
+
+### Phase 2: conversation and snippets
+
+- [ ] Write a post with code from two files (Add to post from the reader);
+      the tabs switch between them.
+- [ ] Write a three-part thread; it publishes all at once; "Show this
+      thread" appears on the first part in the feed.
+- [ ] On a post's page, select lines in its code → Reply: the reply shows
+      those lines; the line chips under the code open the comments; the
+      `#c-…` link opens them.
+- [ ] Ask a question (the ? toggle in Write); B answers; A accepts it: B is
+      notified, the answer is pinned, and the question shows a check.
+- [ ] Bookmark folders: make one, move a bookmark into it, rename it,
+      delete it (the bookmark stays under All).
+- [ ] Reader → select lines → Save: the snippet is in Library. Edit its note
+      and its lines.
+- [ ] Save to library from B's post: the snippet says "from @B". Delete B's
+      post: it says "from a deleted post".
+- [ ] Make a public collection; add a snippet and a post; reorder them (menu
+      and drag on desktop); add item notes. Open it signed out.
+- [ ] Make it private: signed out and B both see "isn't available".
+- [ ] B saves a snippet from A's public collection: credited "from @A".
+- [ ] B reports the collection; the admin removes and restores it.
+- [ ] A new account's public collection with four links in its description
+      is held until approved.
+
+### Phase 3: discovery
+
+- [ ] Search (Explore): posts, people and repositories; results respect
+      blocks and mutes; removed posts never show.
+- [ ] Profile: edit bio and website; pin a post (it shows first, with a
+      pin); tabs Posts, Replies and Collections.
+- [ ] Reader: lines that posts quote are marked; the panel lists those
+      posts.
+- [ ] Trending on Explore fills in within 30 minutes of activity.
+- [ ] Topic and language pages (`/t/<topic>`, `/lang/<language>`) list
+      posts about matching repositories; topic chips on a repository and on
+      a post link there.
+
+## Known gaps
+
+- Pages were checked with mock data in development. The flows above are the
+  first run against a real backend.
+- `convex/_generated/api.d.ts` was edited by hand during Phase 2 and 3;
+  `npx convex dev` or a deploy regenerates it.
