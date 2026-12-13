@@ -88,7 +88,7 @@ was nothing to check at 390, 768 or 1440px.
 a held or removed post's image is refused.
 
 **As built:** `lib/code-image.ts`, `tests/code-image.test.ts`,
-`components/posts/copy-as-image.tsx`. The post route is
+`components/posts/share-items.tsx`. The post route is
 `/posts/<id>/code/<n>` (no `/image` suffix). Lines are cut at 74 characters,
 the width of the panel; the image's footer gives the full range even when
 rows are cut. The reader route takes up to 120 lines (the selection limit)

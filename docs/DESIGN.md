@@ -352,7 +352,7 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   selection toolbar adds an accent bubble count for posts about those
   lines; it opens the panel filtered, with a mono `lines 14–16 ×` chip that
   clears the filter. Raw and Wrap in the file bar are icon buttons.
-- **Copy as image** (`components/posts/copy-as-image.tsx`): the reader's
+- **Copy as image** (`components/posts/share-items.tsx`): the reader's
   selection toolbar has an outline picture icon after Save, and a post's
   "…" menu has "Copy as image" (a submenu of files when it quotes several).
   Both put a PNG on the clipboard, or download it where the browser can't
