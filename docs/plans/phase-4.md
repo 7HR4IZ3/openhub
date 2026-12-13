@@ -118,6 +118,11 @@ while previewing.
 **Done when:** tests cover one vote, a closed poll, hidden counts, a blocked
 voter, a held post, and option validation.
 
+**As built:** `convex/polls.ts`, `components/posts/poll.tsx`,
+`tests/polls.test.ts`. Authors can't vote in their own polls (they see the
+results from the start). Options must differ, ignoring case. A scheduled
+`polls.close` marks the poll closed so open pages update at once.
+
 ### 4.5 Drafts and scheduled posts (F14) — M
 
 - **Drafts:**

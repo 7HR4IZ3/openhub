@@ -214,6 +214,15 @@ export default defineSchema({
     /** Set when the author edited the text (within `EDIT_WINDOW_MS`); `edits` keeps the earlier texts, oldest first. */
     editedAt: v.optional(v.number()),
     edits: v.optional(v.array(v.object({ body: v.string(), at: v.number() }))),
+    /** A poll: its options' vote counts are kept by the `pollVotes` trigger; `closed` is set at `closesAt`. */
+    poll: v.optional(
+      v.object({
+        options: v.array(v.object({ text: v.string(), votes: v.number() })),
+        total: v.number(),
+        closesAt: v.number(),
+        closed: v.optional(v.boolean()),
+      }),
+    ),
 
     // v2, removed after migration
     source: v.optional(v.union(vSource, v.null())),
@@ -287,6 +296,13 @@ export default defineSchema({
     .index("by_post", ["postId"]),
 
   /** One reaction per person per post. */
+  /** One vote per person per poll, never changed. */
+  pollVotes: defineTable({
+    postId: v.id("posts"),
+    userId: v.id("users"),
+    option: v.number(),
+  }).index("by_post_user", ["postId", "userId"]),
+
   reactions: defineTable({
     postId: v.id("posts"),
     userId: v.id("users"),

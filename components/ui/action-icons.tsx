@@ -133,6 +133,17 @@ export function CheckIcon(p: IconProps) {
   );
 }
 
+/** Three horizontal bars of different lengths: a poll. */
+export function PollIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <rect x="4" y="5" width="12" height="3.5" rx="1.75" />
+      <rect x="4" y="10.25" width="16" height="3.5" rx="1.75" />
+      <rect x="4" y="15.5" width="8" height="3.5" rx="1.75" />
+    </Svg>
+  );
+}
+
 export function EyeIcon(p: IconProps) {
   return (
     <Svg {...p}>

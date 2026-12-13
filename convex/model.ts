@@ -1,5 +1,6 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
+import { MAX_POLL_OPTION_CHARS, MAX_POLL_OPTIONS, MIN_POLL_OPTIONS, POLL_DURATIONS } from "../lib/source";
 import {
   vAnchor,
   vAnchorCount,
@@ -115,6 +116,17 @@ export const vPostView = v.object({
   pinned: v.boolean(),
   /** When the text was last edited, if it was. */
   editedAt: v.union(v.number(), v.null()),
+  /** A poll's options; each count is null until the viewer has voted, the poll has closed, or for its author. */
+  poll: v.union(
+    v.object({
+      options: v.array(v.object({ text: v.string(), votes: v.union(v.number(), v.null()) })),
+      total: v.number(),
+      closesAt: v.number(),
+      closed: v.boolean(),
+      viewerVote: v.union(v.number(), v.null()),
+    }),
+    v.null(),
+  ),
   /** Set when the post is a tombstone: its content is gone, its thread stays. */
   removed: v.union(v.literal("author"), v.literal("moderator"), v.null()),
 });
@@ -146,4 +158,27 @@ export function cleanText(text: string, max: number, label: string): string {
   if (trimmed.length === 0) throw new ConvexError(`${label} can't be empty.`);
   if (trimmed.length > max) throw new ConvexError(`${label} is longer than ${max} characters.`);
   return trimmed;
+}
+
+/** A new poll as Write sends it: option texts and a duration from `POLL_DURATIONS`. */
+export const vPollInput = v.object({ options: v.array(v.string()), duration: v.number() });
+export type PollInput = Infer<typeof vPollInput>;
+
+/** Validates a new poll and returns its stored shape. Throws a readable error. */
+export function cleanPoll(input: PollInput, now: number): NonNullable<Doc<"posts">["poll"]> {
+  const options = input.options.map((o) => o.trim().replace(/\s+/g, " "));
+  if (options.length < MIN_POLL_OPTIONS || options.length > MAX_POLL_OPTIONS) {
+    throw new ConvexError(`A poll has ${MIN_POLL_OPTIONS} to ${MAX_POLL_OPTIONS} options.`);
+  }
+  for (const option of options) {
+    if (option.length === 0) throw new ConvexError("A poll option can't be empty.");
+    if (option.length > MAX_POLL_OPTION_CHARS) {
+      throw new ConvexError(`A poll option is at most ${MAX_POLL_OPTION_CHARS} characters.`);
+    }
+  }
+  if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) {
+    throw new ConvexError("Each poll option must be different.");
+  }
+  if (!POLL_DURATIONS.some((d) => d.ms === input.duration)) throw new ConvexError("Choose how long the poll runs.");
+  return { options: options.map((text) => ({ text, votes: 0 })), total: 0, closesAt: now + input.duration };
 }

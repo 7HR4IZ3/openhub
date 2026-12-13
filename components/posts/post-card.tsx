@@ -43,6 +43,7 @@ import { cn, formatCount, timeAgo } from "@/lib/utils";
 import { ReportDialog } from "@/components/moderation/report-dialog";
 import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
+import { PollCard } from "./poll";
 import { canEdit, EditedMark, EditHistory, PostEditor } from "./edit-post";
 import { ACTION_BUTTON, ACTION_COUNT, ACTION_ICON, REACTIONS, ReactionButtons } from "./reactions";
 import { QuotedPost } from "./quoted-post";
@@ -200,6 +201,8 @@ export function PostCard({
               <SourceCard key={i} source={source} className="mt-3" collapseAfter={detail ? 40 : 14} />
             ))
           )}
+
+          {post.poll && <PollCard post={post} />}
 
           {post.quoted && <QuotedPost quoted={post.quoted} className="mt-3" />}
 

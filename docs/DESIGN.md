@@ -125,6 +125,16 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   folder or file opens in the reader, keeping the line range; a bare one
   shows as `owner/repo/…/file#L1-L9` in Geist Mono. Other links open in a
   new tab.
+- **Polls** (`components/posts/poll.tsx`): Write's single top-level post
+  has a poll toggle (three bars) beside the question toggle; the two turn
+  each other off, and the + for a thread hides while a poll is on. It adds
+  a bordered box of 2–4 option fields (× beside each beyond two, + to add)
+  and a row of length chips (1h 1d 3d 7d, the chosen one accent). In a post,
+  before you vote, each option is a full-width outline pill in accent.
+  After voting, once closed, or on your own poll, each option is a 36px row
+  with a bar behind it (accent for the leader, which is also semibold; the
+  line colour for the rest), your choice checked, and the percentage on the
+  right. Under it: the vote count and the time left, or "Final results".
 - **Editing** (`components/posts/edit-post.tsx`): your own post's "…" menu
   has Edit post for 10 minutes. It swaps the text for a bordered textarea in
   the post's serif, with the characters left, × and a solid ✓ below on the

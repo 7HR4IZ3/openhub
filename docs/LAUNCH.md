@@ -44,6 +44,7 @@ setting, a manual step or a hand check adds a line here.
 | Phase 2 (threads, line comments, questions, folders, snippets, collections) | nothing: new tables and optional fields only | — |
 | Phase 3 (search, reader markers) | `migrations:runAll --prod` fills `searchText` on older posts and people, and `codeRefs` for older posts | run once after the Phase 3 deploy |
 | Phase 3 (topics) | `npx convex run tags:backfill --prod` tags older posts with their repositories' GitHub topics and language | run once, after the migrations |
+| Phase 4 (edits, hashtags, polls) | nothing: optional fields and a new `pollVotes` table. Older text posts' hashtags aren't backfilled. | — |
 
 ### Scheduled jobs (Convex dashboard → Crons)
 
@@ -149,6 +150,10 @@ after a deploy that touches it.
       plain text.
 - [ ] Write: the eye shows each part rendered, with hashtags, mentions and
       code; tapping it again returns to the text, which keeps its height.
+- [ ] Write a post with a poll (and one with a poll and code). Another
+      account votes once: the bars show for them and for you, not for a
+      third account until it votes. After a 1h poll closes, everyone sees
+      "Final results" without reloading.
 - [ ] A pasted GitHub file link (with `#L10-L20`) opens the reader at
       those lines; a repository link opens its page.
 

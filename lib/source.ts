@@ -617,3 +617,17 @@ export function readerUrlForGitHub(href: string): string | null {
   if (kind === "blob" && path) return readerBlobUrl(owner, repo, ref, path, url.hash ? parseLineHash(url.hash) : null);
   return null;
 }
+
+/*
+ * Polls: 2–4 options of up to 50 characters, open for one of four
+ * durations. One vote each, never changed.
+ */
+export const MIN_POLL_OPTIONS = 2;
+export const MAX_POLL_OPTIONS = 4;
+export const MAX_POLL_OPTION_CHARS = 50;
+export const POLL_DURATIONS = [
+  { ms: 60 * 60 * 1000, label: "1h" },
+  { ms: 24 * 60 * 60 * 1000, label: "1d" },
+  { ms: 3 * 24 * 60 * 60 * 1000, label: "3d" },
+  { ms: 7 * 24 * 60 * 60 * 1000, label: "7d" },
+] as const;

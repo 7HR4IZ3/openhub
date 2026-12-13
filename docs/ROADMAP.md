@@ -86,7 +86,7 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 - [ ] **F13 Suggested-change posts.** "Here's how I'd write it", side by side with the original lines.
 - [ ] **F14 Drafts and scheduling.** Autosaved drafts and scheduled publishing.
 - [x] **F15 Edit window.** Edit text for 10 minutes, marked as edited; quoted code never changes.
-- [ ] **F16 Polls.** With an optional snippet per option.
+- [x] **F16 Polls.** With an optional snippet per option. (Polls done in Phase 4a; a snippet per option is in 4b.)
 - [x] **F17 Mentions and hashtags.** `@login` notifies, `#topic` links, `owner/repo` auto-links. (GitHub links open in the reader; bare `owner/repo` text is not linked, since phrases like "and/or" would match.)
 - [ ] **F18 Writing aids.** Markdown preview, and a quick picker to quote another file. (Preview done in Phase 4a; the picker is in 4b.)
 - [ ] **F31 Snippet images.** "Copy as image": a styled PNG of a snippet.

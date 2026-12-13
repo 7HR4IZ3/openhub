@@ -8,13 +8,14 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { QuotedPost as QuotedPostView } from "@/convex/model";
 import { useViewer } from "@/components/shell/account";
-import { AddCodeIcon, EyeIcon, QuestionIcon } from "@/components/ui/action-icons";
+import { AddCodeIcon, EyeIcon, PollIcon, QuestionIcon } from "@/components/ui/action-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { composeSearch, MAX_COMPOSE_PARTS, MAX_POST_SOURCES, type SourceParam } from "@/lib/source";
 import { cn } from "@/lib/utils";
 import { autoGrow, errorMessage, MAX_BODY, Remaining } from "./composer";
 import { clearDraft, readDraft, writeDraft } from "./draft";
+import { newPollDraft, PollFields, PollPreview, pollDraftValid, type PollDraft } from "./poll";
 import { PostBody } from "./post-body";
 import { QuotedPost } from "./quoted-post";
 import { SourceCard, SourceTabs, type SourceRef } from "./source-card";
@@ -51,6 +52,7 @@ export function WriteForm({
   const [adding, setAdding] = useState<number | null>(null);
   const [question, setQuestion] = useState(false);
   const [previewing, setPreviewing] = useState(false);
+  const [poll, setPoll] = useState<PollDraft | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -108,7 +110,12 @@ export function WriteForm({
 
   const thread = bodies.length > 1;
   const canPost =
-    !pending && bodies.every((b) => b.trim().length > 0 && b.length <= MAX_BODY) && bodies.length <= MAX_COMPOSE_PARTS;
+    !pending &&
+    bodies.every((b) => b.trim().length > 0 && b.length <= MAX_BODY) &&
+    bodies.length <= MAX_COMPOSE_PARTS &&
+    (!poll || pollDraftValid(poll));
+  // A poll goes on a single top-level post.
+  const pollInput = poll && !thread && !replyToId ? { options: poll.options, duration: poll.duration } : null;
 
   async function submit() {
     if (!canPost) return;
@@ -140,11 +147,12 @@ export function WriteForm({
           replyToId,
           quoteOfId,
           question: !replyToId && question,
+          poll: pollInput,
         });
       } else if (replyToId) {
         postId = await reply({ postId: replyToId, body: bodies[0]! });
       } else {
-        postId = await createText({ body: bodies[0]!, quoteOfId, question });
+        postId = await createText({ body: bodies[0]!, quoteOfId, question, poll: pollInput });
       }
       clearDraft();
       router.push(`/posts/${postId}`);
@@ -179,7 +187,29 @@ export function WriteForm({
             onAddLink={(link) => go(pinned, bodies, new URLSearchParams({ link, part: String(i) }).toString())}
             onRemoveSource={(j) => removeSource(i, j)}
             onRemove={i > 0 ? () => removePart(i) : undefined}
-            question={i === 0 && !replyToId ? { on: question, toggle: () => setQuestion((q) => !q) } : null}
+            question={
+              i === 0 && !replyToId
+                ? {
+                    on: question,
+                    toggle: () => {
+                      setQuestion((q) => !q);
+                      setPoll(null);
+                    },
+                  }
+                : null
+            }
+            poll={
+              i === 0 && !replyToId && !thread
+                ? {
+                    draft: poll,
+                    toggle: () => {
+                      setPoll((p) => (p ? null : newPollDraft()));
+                      setQuestion(false);
+                    },
+                    change: setPoll,
+                  }
+                : null
+            }
             attachment={i === 0 && quoted ? <QuotedPost quoted={quoted} /> : null}
           />
         ))}
@@ -191,7 +221,7 @@ export function WriteForm({
       )}
       <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-3">
         <div className="-ml-1.5 flex items-center gap-1">
-          {!replyToId && bodies.length < MAX_COMPOSE_PARTS && !previewing && (
+          {!replyToId && bodies.length < MAX_COMPOSE_PARTS && !previewing && !poll && (
             <button
               type="button"
               onClick={() => {
@@ -256,7 +286,10 @@ function Part({
   onRemove,
   attachment,
   question,
+  poll,
 }: {
+  /** The only part of a new post can carry a poll. */
+  poll: { draft: PollDraft | null; toggle: () => void; change: (poll: PollDraft) => void } | null;
   /** The first part of a new post can be asked as a question. */
   question: { on: boolean; toggle: () => void } | null;
   index: number;
@@ -297,6 +330,7 @@ function Part({
           ) : (
             sources.map((source, j) => <SourceCard key={j} source={source} className="mt-3" collapseAfter={14} />)
           )}
+          {poll?.draft && <PollPreview poll={poll.draft} />}
           {attachment && <div className="mt-3">{attachment}</div>}
         </div>
       ) : (
@@ -371,6 +405,7 @@ function Part({
               </button>
             )}
           </div>
+          {poll?.draft && <PollFields poll={poll.draft} onChange={poll.change} />}
           {attachment && <div className="mb-3">{attachment}</div>}
           {adding && <AddCodeField onAdd={onAddLink} onCancel={onToggleAdd} />}
           <div className="flex items-center gap-2">
@@ -403,6 +438,21 @@ function Part({
                 )}
               >
                 <QuestionIcon active={question.on} className="size-[19px]" />
+              </button>
+            )}
+            {poll && (
+              <button
+                type="button"
+                onClick={poll.toggle}
+                aria-pressed={poll.draft !== null}
+                aria-label="Add a poll"
+                title={poll.draft ? "Remove the poll" : "Add a poll"}
+                className={cn(
+                  "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
+                  poll.draft && "text-accent",
+                )}
+              >
+                <PollIcon active={poll.draft !== null} className="size-[19px]" />
               </button>
             )}
             <span className="ml-auto">

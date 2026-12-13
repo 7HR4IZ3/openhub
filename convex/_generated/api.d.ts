@@ -25,6 +25,7 @@ import type * as model from "../model.js";
 import type * as moderation from "../moderation.js";
 import type * as notifications from "../notifications.js";
 import type * as notify from "../notify.js";
+import type * as polls from "../polls.js";
 import type * as pools from "../pools.js";
 import type * as posts from "../posts.js";
 import type * as privacy from "../privacy.js";
@@ -66,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   moderation: typeof moderation;
   notifications: typeof notifications;
   notify: typeof notify;
+  polls: typeof polls;
   pools: typeof pools;
   posts: typeof posts;
   privacy: typeof privacy;

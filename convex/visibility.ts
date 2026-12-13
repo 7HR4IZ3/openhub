@@ -189,6 +189,13 @@ async function buildView(
           .withIndex("by_pair", (q) => q.eq("userId", viewerId).eq("postId", post._id))
           .unique();
   const removed = post.removedAt ? (post.removedReason ?? "author") : null;
+  const vote =
+    viewerId === null || !post.poll || removed
+      ? null
+      : await ctx.db
+          .query("pollVotes")
+          .withIndex("by_post_user", (q) => q.eq("postId", post._id).eq("userId", viewerId))
+          .unique();
   const quoted = post.quoteOfId && !removed ? await quotedView(ctx, rules, post.quoteOfId) : null;
   return {
     _id: post._id,
@@ -216,7 +223,23 @@ async function buildView(
     viewerIsAuthor: viewerId === post.authorId,
     pinned: !removed && author?.pinnedPostId === post._id,
     editedAt: removed ? null : (post.editedAt ?? null),
+    poll: removed ? null : pollView(post, viewerId, vote?.option ?? null),
     removed,
+  };
+}
+
+/** A post's poll as the viewer sees it: counts only once they've voted, it has closed, or to its author. */
+function pollView(post: Doc<"posts">, viewerId: Id<"users"> | null, viewerVote: number | null): PostView["poll"] {
+  const poll = post.poll;
+  if (!poll) return null;
+  const closed = !!poll.closed || Date.now() >= poll.closesAt;
+  const results = closed || viewerVote !== null || viewerId === post.authorId;
+  return {
+    options: poll.options.map((o) => ({ text: o.text, votes: results ? o.votes : null })),
+    total: poll.total,
+    closesAt: poll.closesAt,
+    closed,
+    viewerVote,
   };
 }
 

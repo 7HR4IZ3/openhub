@@ -84,6 +84,16 @@ small, pinned code excerpts that posts quote.
     (`acceptedReplyId`); the reply's author gets one `answer` notification
     per reply. The posts trigger clears `acceptedReplyId` when that reply is
     deleted or removed. `posts.questionsByRepo` reads `by_repo_post_kind`.
+- `pollVotes`: one per person per poll (`by_post_user`), never changed.
+  A post's `poll` holds its options with their counts, `total`, `closesAt`
+  and `closed`; the `pollVotes` trigger keeps the counts, and
+  `polls.close`, scheduled at `closesAt` when the post is made, sets
+  `closed` so open pages show the results. `polls.vote` refuses the author,
+  held, removed and hidden posts, closed polls and second votes. The view
+  (`PostView.poll`) gives each count as null until the viewer has voted,
+  the poll has closed, or the viewer wrote it. Only a single top-level post
+  that isn't a question can carry a poll (2–4 options of up to 50
+  characters; 1 hour, 1, 3 or 7 days: `cleanPoll` in `convex/model.ts`).
 - `reactions`: one per person per post, with a `kind` (`like`, `til`, `bug`,
   `clean`, `wow`).
 - `follows`: `followerId`, `followeeId` (`by_follower`, `by_followee`,

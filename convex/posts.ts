@@ -11,12 +11,15 @@ import { enforceLimit, isNewAccount } from "./limits";
 import { fetchSources } from "./quote";
 import { insertReport } from "./reports";
 import {
+  cleanPoll,
   cleanText,
   emptyReactionCounts,
   MAX_POST_CHARS,
   postSources,
   vPostView,
+  vPollInput,
   vSourceRef,
+  type PollInput,
   type SourceRef,
 } from "./model";
 import { vAnchor, vPostSource, type Anchor, type PostSource } from "./schema";
@@ -216,6 +219,8 @@ type NewPost = {
   question?: boolean;
   /** Set to publish a quote post. */
   quoteOfId: Id<"posts"> | null;
+  /** A top-level post can carry a poll. */
+  poll?: PollInput | null;
 };
 
 /** A thread's top-level post and its continuations, together. */
@@ -275,6 +280,8 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     throw new ConvexError("Only a reply can be about specific lines.");
   }
   if (input.question && input.replyToId) throw new ConvexError("A reply can't be a question.");
+  if (input.poll && (input.replyToId || input.question)) throw new ConvexError("Only a post can have a poll.");
+  const poll = input.poll ? cleanPoll(input.poll, Date.now()) : null;
   if (input.quoteOfId) {
     if (input.replyToId) throw new ConvexError("A reply can't quote another post.");
     const quoted = await ctx.db.get(input.quoteOfId);
@@ -308,7 +315,9 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     ...(threadIndex === null ? {} : { threadIndex }),
     ...(input.anchor ? { anchor: input.anchor } : {}),
     ...(input.question ? { kind: "question" as const } : {}),
+    ...(poll ? { poll } : {}),
   });
+  if (poll) await ctx.scheduler.runAt(poll.closesAt, internal.polls.close, { postId });
   if (held) {
     await insertReport(ctx, {
       reporterId: null,
@@ -323,12 +332,15 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
 /** Optional so pages loaded before questions existed can still post. */
 const vQuestionArg = v.optional(v.boolean());
 
+/** Optional so pages loaded before polls existed can still post. */
+const vPollArg = v.optional(v.union(vPollInput, v.null()));
+
 export const createText = mutation({
-  args: { body: v.string(), quoteOfId: vQuoteOfArg, question: vQuestionArg },
+  args: { body: v.string(), quoteOfId: vQuoteOfArg, question: vQuestionArg, poll: vPollArg },
   returns: v.id("posts"),
-  handler: async (ctx, { body, quoteOfId = null, question = false }) => {
+  handler: async (ctx, { body, quoteOfId = null, question = false, poll = null }) => {
     const author = await requireWriter(ctx, "post");
-    return await insertPost(ctx, author, { body, sources: [], replyToId: null, quoteOfId, question });
+    return await insertPost(ctx, author, { body, sources: [], replyToId: null, quoteOfId, question, poll });
   },
 });
 
@@ -371,11 +383,12 @@ export const insertSourcePost = internalMutation({
     replyToId: v.union(v.id("posts"), v.null()),
     quoteOfId: v.union(v.id("posts"), v.null()),
     question: vQuestionArg,
+    poll: vPollArg,
   },
   returns: v.id("posts"),
-  handler: async (ctx, { authorId, body, sources, replyToId, quoteOfId, question = false }) => {
+  handler: async (ctx, { authorId, body, sources, replyToId, quoteOfId, question = false, poll = null }) => {
     const author = await requireWriterById(ctx, authorId);
-    return await insertPost(ctx, author, { body, sources, replyToId, quoteOfId, question });
+    return await insertPost(ctx, author, { body, sources, replyToId, quoteOfId, question, poll });
   },
 });
 
@@ -410,6 +423,7 @@ export const publish = action({
     replyToId: v.union(v.id("posts"), v.null()),
     quoteOfId: v.union(v.id("posts"), v.null()),
     question: vQuestionArg,
+    poll: vPollArg,
   },
   returns: v.id("posts"),
   handler: async (ctx, args): Promise<Id<"posts">> => {
@@ -425,6 +439,7 @@ export const publish = action({
       replyToId: args.replyToId,
       quoteOfId: args.quoteOfId,
       question: args.question ?? false,
+      poll: args.poll ?? null,
       sources,
     });
   },
@@ -659,7 +674,7 @@ export const edits = query({
 
 const CHILD_BATCH = 200;
 
-/** Removes a deleted post's reactions, bookmarks, reposts and feed items (and any v2 likes or comments) in batches. */
+/** Removes a deleted post's reactions, bookmarks, reposts, poll votes and feed items (and any v2 likes or comments) in batches. */
 export const deleteChildren = internalMutation({
   args: { postId: v.id("posts") },
   returns: v.null(),
@@ -688,7 +703,11 @@ export const deleteChildren = internalMutation({
       .query("feedItems")
       .withIndex("by_post_reason_actor", (q) => q.eq("postId", postId))
       .take(CHILD_BATCH);
-    const groups = [reactions, bookmarks, reposts, feedItems, likes, comments];
+    const votes = await ctx.db
+      .query("pollVotes")
+      .withIndex("by_post_user", (q) => q.eq("postId", postId))
+      .take(CHILD_BATCH);
+    const groups = [reactions, bookmarks, reposts, feedItems, likes, comments, votes];
     for (const row of groups.flat()) await ctx.db.delete(row._id);
     if (groups.some((rows) => rows.length === CHILD_BATCH)) {
       await ctx.scheduler.runAfter(0, internal.posts.deleteChildren, { postId });

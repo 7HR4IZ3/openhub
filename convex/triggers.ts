@@ -187,6 +187,20 @@ triggers.register("reactions", async (ctx, change) => {
   }
 });
 
+triggers.register("pollVotes", async (ctx, change) => {
+  const postId = change.newDoc?.postId ?? change.oldDoc!.postId;
+  const post = await ctx.db.get(postId);
+  if (!post?.poll) return;
+  const delta = (change.newDoc ? 1 : 0) - (change.oldDoc ? 1 : 0);
+  const options = post.poll.options.map((o, i) => {
+    let votes = o.votes;
+    if (change.oldDoc?.option === i) votes -= 1;
+    if (change.newDoc?.option === i) votes += 1;
+    return { ...o, votes: Math.max(0, votes) };
+  });
+  await ctx.innerDb.patch(postId, { poll: { ...post.poll, options, total: Math.max(0, post.poll.total + delta) } });
+});
+
 triggers.register("reposts", async (ctx, change) => {
   if (change.operation === "insert") {
     const { userId, postId, _creationTime: at } = change.newDoc;
