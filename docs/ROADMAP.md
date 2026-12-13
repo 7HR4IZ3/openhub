@@ -68,7 +68,7 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 
 - [ ] **F4 Follow topics and languages.** Mapped from repositories' GitHub topics and language.
 - [ ] **F5 Suggested people.** Maintainers of what you read, and authors you engage with.
-- [ ] **F34 Trending on OpenHub.** Most-discussed repositories and posts over 24 hours and 7 days.
+- [x] **F34 Trending on OpenHub.** Most-discussed repositories and posts over 24 hours and 7 days.
 - [x] **F35 Search posts and people.** Full-text search beside repository search.
 - [ ] **F36 Topic and language pages.** `/t/rust`: top posts, active repositories, people.
 - [ ] **F37 Explore filters.** Language, stars, recently active, has discussion, good first read.

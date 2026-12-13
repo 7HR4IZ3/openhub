@@ -38,3 +38,67 @@ export function score(s: Signals): number {
 export function bucketOf(now: number): number {
   return Math.floor(now / BUCKET_MS) * BUCKET_MS;
 }
+
+/*
+ * Trending, recomputed for everyone every 30 minutes (`convex/trending.ts`).
+ *
+ * Posts: top-level posts from the last 24 hours, by `score` with no viewer
+ * signals. Repositories: over 7 days, by the posts about them plus the
+ * replies those posts have.
+ */
+
+export const TRENDING_POST_HOURS = 24;
+export const TRENDING_REPO_DAYS = 7;
+export const TRENDING_POSTS = 30;
+export const TRENDING_REPOS = 15;
+
+/** What the trending scan keeps of each post. */
+export type TrendingCandidate<Id> = {
+  id: Id;
+  createdAt: number;
+  reactions: number;
+  replies: number;
+  reposts: number;
+  quotes: number;
+  bookmarks: number;
+  repo: { key: string; owner: string; repo: string } | null;
+};
+
+export function trendingPosts<Id>(items: TrendingCandidate<Id>[], now: number) {
+  const since = now - TRENDING_POST_HOURS * 3_600_000;
+  return items
+    .filter((p) => p.createdAt >= since)
+    .map((p) => ({
+      id: p.id,
+      createdAt: p.createdAt,
+      score: score({
+        ...p,
+        ageHours: (now - p.createdAt) / 3_600_000,
+        followsAuthor: false,
+        followsRepo: false,
+        engaged: false,
+      }),
+    }))
+    .sort((a, b) => b.score - a.score || b.createdAt - a.createdAt)
+    .slice(0, TRENDING_POSTS);
+}
+
+export function trendingRepos<Id>(items: TrendingCandidate<Id>[], now: number) {
+  const since = now - TRENDING_REPO_DAYS * 24 * 3_600_000;
+  const repos = new Map<
+    string,
+    { key: string; owner: string; repo: string; posts: number; score: number; last: number }
+  >();
+  for (const p of items) {
+    if (!p.repo || p.createdAt < since) continue;
+    const r = repos.get(p.repo.key) ?? { ...p.repo, posts: 0, score: 0, last: 0 };
+    r.posts += 1;
+    r.score += 1 + p.replies;
+    r.last = Math.max(r.last, p.createdAt);
+    repos.set(p.repo.key, r);
+  }
+  return [...repos.values()]
+    .sort((a, b) => b.score - a.score || b.last - a.last)
+    .slice(0, TRENDING_REPOS)
+    .map((r) => ({ key: r.key, owner: r.owner, repo: r.repo, posts: r.posts, score: r.score }));
+}

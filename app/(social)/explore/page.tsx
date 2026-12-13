@@ -6,6 +6,7 @@ import { SearchBox } from "@/components/discovery/right-rail";
 import { RepoRow } from "@/components/discovery/repo-row";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
 import { PeopleResults, PostResults } from "@/components/discovery/search-results";
+import { Trending } from "@/components/discovery/trending";
 import { Tabs } from "@/components/ui/tabs";
 import { searchRepos, trendingRepos, type RepoSummary } from "@/lib/github";
 import { isValidRepoPart, parseGitHubBlobUrl, readerBlobUrl } from "@/lib/source";
@@ -100,6 +101,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         </Link>
       )}
 
+      {!q && <Trending />}
+
       {!q && (
         <section className="border-b border-line px-4 py-5">
           <h2 className="font-serif text-[22px] font-semibold tracking-tight">Find something to read</h2>
@@ -124,9 +127,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <GitHubErrorNote error={error} />
       ) : (
         <section aria-label={q ? "Search results" : "New repositories this week"}>
-          {!q && (
-            <h2 className="px-4 pt-5 pb-1 font-serif text-[19px] font-semibold tracking-tight">New this week</h2>
-          )}
+          {!q && <h2 className="px-4 pt-5 pb-1 font-serif text-[19px] font-semibold tracking-tight">New this week</h2>}
           {repos.length === 0 ? (
             <p className="px-4 py-12 text-center text-sm text-ink-2">No repositories matched “{q}”.</p>
           ) : (

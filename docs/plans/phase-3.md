@@ -107,7 +107,7 @@ bar's count, the selection toolbar shows a count for the selected lines
 that opens the panel filtered to them. Clicking a marked line number
 selects it as usual, and that count is the way into its posts.
 
-### 3.4 Trending (F34) — S
+### 3.4 Trending (F34) — S (done)
 
 - **Table:** `trending { kind: "post" | "repo", rank, postId?, repoKey?,
   owner?, repo?, score, posts? }` with index `by_kind_rank`.
@@ -126,6 +126,14 @@ selects it as usual, and that count is the way into its posts.
 
 **Done when:** tests cover the ranking order, the exclusions, and the
 viewer's mutes and blocks.
+
+*As built:* the cron runs an action, `trending.refresh`, that reads the
+posts through `trending.scan` 200 at a time, because one transaction can't
+read 3,000 posts that each carry up to 24,000 characters of code. The
+ranking is pure (`trendingPosts`, `trendingRepos` in `convex/ranking.ts`).
+A repository row keeps the owner and name as the newest post spells them.
+`trending.get` also drops repositories the viewer has muted. The headings
+are "Trending" and "Most discussed", and More is a chevron with a count.
 
 ### 3.5 Topic and language pages (F36) — M
 
@@ -182,7 +190,7 @@ Done and pushed to `main`:
 3.3 was finished in the next session: build, visual check at 390, 768
 and 1440px in light and dark (with a temporary `zz-preview` page), and docs.
 
-Next: 3.4 Trending, 3.5 Topics, then the UI pass, as specified above.
+3.4 Trending is done. Next: 3.5 Topics, then the UI pass, as specified above.
 
 The UI pass follows the owner's request: "a sleek feel, using texts only
 when absolutely necessary, else predominantly buttons and icons, or icons

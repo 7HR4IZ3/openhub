@@ -25,6 +25,15 @@ function Svg({ active, className, children }: IconProps & { children: React.Reac
   );
 }
 
+export function TrendingIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M3.5 17l6-6 4 4 7-7.5" />
+      <path d="M15 7.5h5.5V13" />
+    </Svg>
+  );
+}
+
 export function ReplyIcon(p: IconProps) {
   return (
     <Svg {...p}>

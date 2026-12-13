@@ -197,6 +197,14 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   Explore and the right rail. With a query, tabs Posts, People and
   Repositories sit under it; a repository-style query opens on
   Repositories. People rows are the avatar, name and @login.
+- **Trending** (`components/discovery/trending.tsx`): Explore without a
+  query opens with "Trending", a serif heading with an accent outline
+  trend glyph, and five post cards; an accent chevron with the remaining
+  count shows the rest (up to 30). "Most discussed" follows, with a reply
+  glyph: numbered rows with a repository glyph, `owner/` in `ink-2`, the
+  name in semibold, and the week's post count with a reply glyph on the
+  right. Both hide when empty. The starting points and GitHub's "New this
+  week" come after.
 - **Library** (`/snippets`, `components/snippets/`; "Library" with a stack
   glyph in the side nav, and a stack button on your own profile on phones):
   newest first, with repository chips once there are two. Each card is a

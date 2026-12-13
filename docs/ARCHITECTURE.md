@@ -237,6 +237,17 @@ days get stricter post, follow and fetch limits.
 
 A daily cron (`convex/crons.ts`) prunes feed items older than 60 days.
 
+**Trending** (`convex/trending.ts`) is the same for everyone. Every 30
+minutes the `trending` cron runs `trending.refresh`, an action that pages
+through up to 3,000 top-level posts from the last 7 days (`trending.scan`,
+200 at a time, skipping removed and held posts and suspended authors) and
+ranks them with the pure helpers in `convex/ranking.ts`: the top 30 posts
+of the last 24 hours by `score` with no viewer signals, and the top 15
+repositories over 7 days by posts plus their replies. `trending.replace`
+swaps the stored rows of the `trending` table in one transaction.
+`trending.get` reads them back through `toVisibleViews` in feed mode, so
+the viewer's blocks and mutes apply, and drops muted repositories.
+
 ### Feeds
 
 - **Following** (`feeds.following`): the reader's `feedItems`, newest first,

@@ -35,6 +35,7 @@ import type * as repos from "../repos.js";
 import type * as search from "../search.js";
 import type * as snippets from "../snippets.js";
 import type * as social from "../social.js";
+import type * as trending from "../trending.js";
 import type * as triggers from "../triggers.js";
 import type * as users from "../users.js";
 import type * as visibility from "../visibility.js";
@@ -73,6 +74,7 @@ declare const fullApi: ApiFromModules<{
   search: typeof search;
   snippets: typeof snippets;
   social: typeof social;
+  trending: typeof trending;
   triggers: typeof triggers;
   users: typeof users;
   visibility: typeof visibility;

@@ -48,7 +48,8 @@ setting, a manual step or a hand check adds a line here.
 ### Scheduled jobs (Convex dashboard → Crons)
 
 - `prune old feed items`, daily at 04:17 UTC.
-- `trending`, every 30 minutes (Phase 3).
+- `trending`, every 30 minutes (Phase 3). To fill it straight after the
+  deploy instead of waiting: `npx convex run trending:refresh --prod`.
 
 ## Hand checks
 
@@ -115,7 +116,9 @@ after a deploy that touches it.
       pin); tabs Posts, Replies and Collections.
 - [ ] Reader: lines that posts quote are marked; the panel lists those
       posts.
-- [ ] Trending on Explore fills in within 30 minutes of activity.
+- [ ] Trending on Explore fills in within 30 minutes of activity: up to five
+      posts with a chevron for the rest, then Most discussed. A muted
+      repository and a blocked person's posts don't show in it.
 - [ ] Topic and language pages (`/t/<topic>`, `/lang/<language>`) list
       posts about matching repositories; topic chips on a repository and on
       a post link there.

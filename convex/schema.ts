@@ -244,6 +244,23 @@ export default defineSchema({
     .index("by_file", ["repoKey", "path"])
     .index("by_post", ["postId"]),
 
+  /**
+   * What's trending on OpenHub, the same for everyone. `trending.refresh`
+   * replaces every row every 30 minutes; `rank` starts at 0 for each kind.
+   */
+  trending: defineTable({
+    kind: v.union(v.literal("post"), v.literal("repo")),
+    rank: v.number(),
+    score: v.number(),
+    /** On a post row. */
+    postId: v.optional(v.id("posts")),
+    /** On a repository row: its key and names as posts quote them, and how many posts. */
+    repoKey: v.optional(v.string()),
+    owner: v.optional(v.string()),
+    repo: v.optional(v.string()),
+    posts: v.optional(v.number()),
+  }).index("by_kind_rank", ["kind", "rank"]),
+
   /** One reaction per person per post. */
   reactions: defineTable({
     postId: v.id("posts"),
