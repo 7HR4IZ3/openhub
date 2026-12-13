@@ -4,7 +4,7 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { mutation } from "./functions";
-import { requireUser, requireWriter } from "./guards";
+import { assertActive, requireUser, requireWriter } from "./guards";
 import { enforceLimit } from "./limits";
 import { toPublicUser, vPostView, vPublicUser } from "./model";
 import { vReactionKind } from "./schema";
@@ -111,6 +111,40 @@ export const bookmarks = query({
       if (post) posts.push(post);
     }
     return { ...page, page: await toVisibleViews(ctx, user._id, posts, { tombstones: false }) };
+  },
+});
+
+// ---------------------------------------------------------------- reposts
+
+/**
+ * Reposts or un-reposts a post. Replies can be reposted; removed posts
+ * can't. The trigger keeps `repostCount`, notifies the author and puts the
+ * post in the reposter's followers' Following feeds (and takes it out
+ * again on undo).
+ */
+export const setRepost = mutation({
+  args: { postId: v.id("posts"), reposted: v.boolean() },
+  returns: v.boolean(),
+  handler: async (ctx, { postId, reposted }) => {
+    // Suspended people may still undo a repost.
+    const user = await requireUser(ctx, "repost");
+    const existing = await ctx.db
+      .query("reposts")
+      .withIndex("by_pair", (q) => q.eq("userId", user._id).eq("postId", postId))
+      .unique();
+    if (!reposted) {
+      if (existing) await ctx.db.delete(existing._id);
+      return false;
+    }
+    assertActive(user);
+    if (existing) return true;
+    const post = await ctx.db.get(postId);
+    if (post === null || post.removedAt || !(await canSee(ctx, user._id, post))) {
+      throw new ConvexError("This post isn't available.");
+    }
+    await enforceLimit(ctx, user, "react");
+    await ctx.db.insert("reposts", { userId: user._id, postId });
+    return true;
   },
 });
 

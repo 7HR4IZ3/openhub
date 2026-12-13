@@ -183,7 +183,17 @@ export default defineSchema({
     .index("by_owner_post", ["ownerId", "postId"])
     .index("by_owner_actor", ["ownerId", "actorId"])
     .index("by_owner_repo", ["ownerId", "repoKey"])
-    .index("by_post", ["postId"]),
+    /** Deletes by post; with reason and actor, the items one repost added. */
+    .index("by_post_reason_actor", ["postId", "reason", "actorId"]),
+
+  /** One repost per person per post. The trigger keeps `posts.repostCount` and fans it out. */
+  reposts: defineTable({
+    userId: v.id("users"),
+    postId: v.id("posts"),
+  })
+    .index("by_user", ["userId"])
+    .index("by_post", ["postId"])
+    .index("by_pair", ["userId", "postId"]),
 
   /** Private saves. `folderId` arrives with bookmark folders (F20). */
   bookmarks: defineTable({

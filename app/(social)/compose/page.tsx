@@ -6,7 +6,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
 import { Composer } from "@/components/posts/composer";
+import { QuotedPost } from "@/components/posts/quoted-post";
 import { SourceCard, type SourceRef } from "@/components/posts/source-card";
+import type { QuotedPost as QuotedPostView } from "@/convex/model";
 import { getContents, getRepo, GitHubError, resolveCommit } from "@/lib/github";
 import {
   isSafeRepoPath,
@@ -20,7 +22,7 @@ import {
 export const metadata: Metadata = { title: "Write" };
 
 type Search = Partial<
-  Record<"owner" | "repo" | "sha" | "ref" | "path" | "start" | "end" | "link" | "replyTo", string>
+  Record<"owner" | "repo" | "sha" | "ref" | "path" | "start" | "end" | "link" | "replyTo" | "quote", string>
 >;
 
 /** The post a code reply answers, from `?replyTo=`, if it exists and can be replied to. */
@@ -34,18 +36,43 @@ async function loadReplyTarget(id: string | undefined) {
   }
 }
 
+/**
+ * The post being quoted, from `?quote=`, if it exists and can be quoted. Only
+ * its id is sent back when publishing; the server checks it again.
+ */
+async function loadQuoteTarget(id: string | undefined): Promise<Extract<QuotedPostView, { available: true }> | null> {
+  if (!id) return null;
+  try {
+    const post = await fetchQuery(api.posts.get, { postId: id });
+    if (!post || post.removed || !post.author) return null;
+    return {
+      available: true,
+      _id: post._id,
+      createdAt: post.createdAt,
+      body: post.body,
+      sources: post.sources,
+      author: post.author,
+      isReply: post.isReply,
+    };
+  } catch {
+    return null;
+  }
+}
+
+const QUOTE_GONE = "The post you were quoting isn't available any more.";
+
 function Header() {
   return (
     <PageHeader title="Write" back="/" />
   );
 }
 
-function Problem({ message }: { message: string }) {
+function Problem({ message, title = "Can't quote that code" }: { message: string; title?: string }) {
   return (
     <>
       <Header />
       <div className="px-6 py-14 text-center">
-        <p className="font-serif text-xl">Can&apos;t quote that code</p>
+        <p className="font-serif text-xl">{title}</p>
         <p className="mx-auto mt-2 max-w-[44ch] text-sm text-ink-2">{message}</p>
         <Link href="/compose" className="mt-4 inline-block text-sm font-medium text-accent hover:underline">
           Start over
@@ -110,6 +137,18 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   }
 
   if (!sp.owner || !sp.repo || !sp.path) {
+    const quote = await loadQuoteTarget(sp.quote);
+    if (sp.quote && !quote) return <Problem title="Can't quote that post" message={QUOTE_GONE} />;
+    if (quote) {
+      return (
+        <>
+          <Header />
+          <div className="px-4 py-4">
+            <Composer autoFocus quoteOfId={quote._id} attachment={<QuotedPost quoted={quote} />} />
+          </div>
+        </>
+      );
+    }
     return (
       <>
         <Header />
@@ -155,12 +194,14 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     return <Problem message={`Select ${MAX_SNIPPET_LINES} lines or fewer.`} />;
   }
 
-  const [loaded, replyTo] = await Promise.all([
+  const [loaded, replyTo, quote] = await Promise.all([
     loadPreview({ owner, repo, path, start, end, sha: sp.sha, ref: sp.ref }),
     loadReplyTarget(sp.replyTo),
+    sp.replyTo ? null : loadQuoteTarget(sp.quote),
   ]);
   if ("error" in loaded) return <Problem message={loaded.error} />;
   if (sp.replyTo && !replyTo) return <Problem message="The post you were replying to isn't available any more." />;
+  if (sp.quote && !sp.replyTo && !quote) return <Problem title="Can't quote that post" message={QUOTE_GONE} />;
   const preview = loaded.preview;
 
   return (
@@ -183,6 +224,8 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
           <Composer
             autoFocus
             replyToId={replyTo?.id ?? null}
+            quoteOfId={quote?._id ?? null}
+            attachment={quote ? <QuotedPost quoted={quote} /> : undefined}
             source={{
               owner: preview.owner,
               repo: preview.repo,

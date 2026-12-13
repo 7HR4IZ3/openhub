@@ -43,11 +43,11 @@ moderator roles. See
 - [x] **F2 Follow repositories.** Posts about followed repositories reach your feed.
 - [x] **F3 Feed tabs.** *Following* (chronological) and *For you* (ranked by engagement and your reading).
 - [ ] **F6 Mute and block.** Mute users, repositories and words. Blocking hides both ways and stops interaction.
-- [ ] **F8 Reposts and quote posts.** Repost to followers; a quote post embeds the original card with its code.
+- [x] **F8 Reposts and quote posts.** Repost to followers; a quote post embeds the original card with its code.
 - [x] **F19 Bookmarks.** Private saves and a Bookmarks page.
 - [x] **F23 Reactions.** Reactions replace likes: one reaction per person per post, from a small code-flavoured set (like, TIL, bug?, clean, mind-blown). Moved up from phase 5, because it changes the data model.
 - [x] **F21 Threaded replies.** Replies are posts: they can be reacted to and carry their own code (Write with `?replyTo=`).
-- [x] **F49 Notifications.** Reactions, replies, reposts, quotes, follows and mentions, grouped, live, with unread counts. Reposts and quotes notify once F8 lands.
+- [x] **F49 Notifications.** Reactions, replies, reposts, quotes, follows and mentions, grouped, live, with unread counts.
 - [ ] **F51 Reports and moderation.** Report posts and users, a moderation queue, spam limits for new accounts.
 
 ### Phase 2: conversation and snippets

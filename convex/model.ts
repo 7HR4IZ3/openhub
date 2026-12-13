@@ -33,6 +33,25 @@ export function emptyReactionCounts(): ReactionCounts {
   return { like: 0, til: 0, bug: 0, clean: 0, wow: 0 };
 }
 
+/**
+ * The post a quote post quotes, in compact form. `available: false` when it
+ * was deleted or removed, or the viewer can't see it: the card then says
+ * "This post is unavailable" and shows nothing of it.
+ */
+export const vQuotedPost = v.union(
+  v.object({ available: v.literal(false) }),
+  v.object({
+    available: v.literal(true),
+    _id: v.id("posts"),
+    createdAt: v.number(),
+    body: v.string(),
+    sources: v.array(vPostSource),
+    author: vPublicUser,
+    isReply: v.boolean(),
+  }),
+);
+export type QuotedPost = Infer<typeof vQuotedPost>;
+
 export const vPostView = v.object({
   _id: v.id("posts"),
   /** When the post was written (a migrated comment keeps its original time). */
@@ -47,9 +66,14 @@ export const vPostView = v.object({
   reactionCounts: vReactionCounts,
   reactionTotal: v.number(),
   replyCount: v.number(),
+  repostCount: v.number(),
+  quoteCount: v.number(),
+  /** Set on a quote post. */
+  quoted: v.union(vQuotedPost, v.null()),
   author: v.union(vPublicUser, v.null()),
   viewerReaction: v.union(vReactionKind, v.null()),
   viewerBookmarked: v.boolean(),
+  viewerReposted: v.boolean(),
   viewerIsAuthor: v.boolean(),
   /** Set when the post is a tombstone: its content is gone, its thread stays. */
   removed: v.union(v.literal("author"), v.literal("moderator"), v.null()),
@@ -71,6 +95,8 @@ export function postCounts(post: Doc<"posts">) {
     reactionCounts,
     reactionTotal: post.reactionTotal ?? post.likeCount ?? 0,
     replyCount: post.replyCount ?? post.commentCount ?? 0,
+    repostCount: post.repostCount ?? 0,
+    quoteCount: post.quoteCount ?? 0,
   };
 }
 

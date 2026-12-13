@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
 import { internalMutation } from "./functions";
 import { addFeedItem } from "./feedWrite";
 import { fanoutPool } from "./pools";
@@ -9,7 +10,8 @@ import { fanoutPool } from "./pools";
  * Following feeds are written ahead: when a top-level post is created, these
  * jobs (on the `fanout` workpool) add it to the feed of everyone who follows
  * its author, then of everyone who follows its repository, 200 readers per
- * job. A post reaches each feed once.
+ * job. A repost goes to everyone who follows the reposter the same way. A
+ * post reaches each feed once, through whichever came first.
  */
 
 const BATCH = 200;
@@ -63,6 +65,91 @@ export const fanOutPost = internalMutation({
     return null;
   },
 });
+
+async function repostExists(ctx: MutationCtx, userId: Id<"users">, postId: Id<"posts">) {
+  const row = await ctx.db
+    .query("reposts")
+    .withIndex("by_pair", (q) => q.eq("userId", userId).eq("postId", postId))
+    .unique();
+  return row !== null;
+}
+
+/** After a repost: adds the post to the feed of each of the reposter's followers. */
+export const fanOutRepost = internalMutation({
+  args: {
+    postId: v.id("posts"),
+    actorId: v.id("users"),
+    /** When the repost happened: where it sits in each feed. */
+    at: v.number(),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  returns: v.null(),
+  handler: async (ctx, { postId, actorId, at, cursor = null }) => {
+    const post = await ctx.db.get(postId);
+    // Undone (or the post removed) before this batch ran: nothing more to add.
+    if (post === null || post.removedAt || !(await repostExists(ctx, actorId, postId))) return null;
+    const page = await ctx.db
+      .query("follows")
+      .withIndex("by_followee", (q) => q.eq("followeeId", actorId))
+      .paginate({ numItems: BATCH, cursor });
+    for (const f of page.page) {
+      await addFeedItem(ctx, { ownerId: f.followerId, postId, reason: "repost", actorId, repoKey: null, at });
+    }
+    if (!page.isDone) {
+      await fanoutPool.enqueueMutation(ctx, internal.fanout.fanOutRepost, { postId, actorId, at, cursor: page.continueCursor });
+    }
+    return null;
+  },
+});
+
+/**
+ * After an undone repost: takes out the feed items it added, in batches. A
+ * reader who would have the post anyway, because they follow its author or
+ * its repository, keeps it under that reason at the post's own time.
+ */
+export const removeRepost = internalMutation({
+  args: { postId: v.id("posts"), actorId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, { postId, actorId }) => {
+    // Reposted again since: its items are wanted.
+    if (await repostExists(ctx, actorId, postId)) return null;
+    const post = await ctx.db.get(postId);
+    const rows = await ctx.db
+      .query("feedItems")
+      .withIndex("by_post_reason_actor", (q) => q.eq("postId", postId).eq("reason", "repost").eq("actorId", actorId))
+      .take(BATCH);
+    for (const row of rows) {
+      const keep = isTopLevel(post) ? await ownReason(ctx, row.ownerId, post) : null;
+      if (keep) await ctx.db.patch(row._id, keep);
+      else await ctx.db.delete(row._id);
+    }
+    if (rows.length === BATCH) {
+      await fanoutPool.enqueueMutation(ctx, internal.fanout.removeRepost, { postId, actorId });
+    }
+    return null;
+  },
+});
+
+/** Why `ownerId` would have `post` in their feed without any repost, if they would. */
+async function ownReason(ctx: MutationCtx, ownerId: Id<"users">, post: Doc<"posts">) {
+  const at = post._creationTime;
+  const followsAuthor =
+    ownerId === post.authorId ||
+    (await ctx.db
+      .query("follows")
+      .withIndex("by_pair", (q) => q.eq("followerId", ownerId).eq("followeeId", post.authorId))
+      .unique()) !== null;
+  if (followsAuthor) return { reason: "author" as const, actorId: post.authorId, repoKey: null, at };
+  const repoKey = post.repoKey;
+  if (repoKey) {
+    const followsRepo = await ctx.db
+      .query("repoFollows")
+      .withIndex("by_pair", (q) => q.eq("userId", ownerId).eq("repoKey", repoKey))
+      .unique();
+    if (followsRepo) return { reason: "repo" as const, actorId: null, repoKey, at };
+  }
+  return null;
+}
 
 /** After a follow: the followed person's or repository's 20 latest posts. */
 export const backfill = internalMutation({

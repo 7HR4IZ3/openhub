@@ -21,7 +21,7 @@ export type WriteCtx = MutationCtx & {
 export const triggers = new Triggers<DataModel, WriteCtx>();
 
 type TriggerCtx = WriteCtx & { innerDb: MutationCtx["db"] };
-type Counter = "replyCount" | "quoteCount" | "bookmarkCount";
+type Counter = "replyCount" | "repostCount" | "quoteCount" | "bookmarkCount";
 
 async function bump(ctx: TriggerCtx, postId: Id<"posts">, field: Counter, by: 1 | -1): Promise<Doc<"posts"> | null> {
   const post = await ctx.db.get(postId);
@@ -37,10 +37,12 @@ triggers.register("posts", async (ctx, change) => {
   if (change.operation === "insert") {
     const post = change.newDoc;
     const parent = post.replyToId ? await bump(ctx, post.replyToId, "replyCount", 1) : null;
-    if (post.quoteOfId) await bump(ctx, post.quoteOfId, "quoteCount", 1);
+    const quoted = post.quoteOfId ? await bump(ctx, post.quoteOfId, "quoteCount", 1) : null;
     if (!ctx.quiet) {
       if (parent) await notify(ctx, { userId: parent.authorId, actorId: post.authorId, kind: "reply", postId: parent._id });
-      await notifyMentions(ctx, post.authorId, change.id, post.body, parent?.authorId ?? null);
+      if (quoted) await notify(ctx, { userId: quoted.authorId, actorId: post.authorId, kind: "quote", postId: quoted._id });
+      const notified = [parent?.authorId, quoted?.authorId].filter((id) => id !== undefined);
+      await notifyMentions(ctx, post.authorId, change.id, post.body, notified);
     }
     if (post.isReply === false) {
       // Your own post is in your Following feed at once; everyone else's copy comes from the fan-out job.
@@ -66,13 +68,13 @@ triggers.register("posts", async (ctx, change) => {
   }
 });
 
-/** Notifies people mentioned in a new post, except whoever the reply notification already reached. */
+/** Notifies people mentioned in a new post, except whoever the reply or quote notification already reached. */
 async function notifyMentions(
   ctx: TriggerCtx,
   authorId: Id<"users">,
   postId: Id<"posts">,
   body: string,
-  alreadyNotified: Id<"users"> | null,
+  alreadyNotified: Id<"users">[],
 ) {
   for (const login of extractMentions(body)) {
     const target =
@@ -84,7 +86,7 @@ async function notifyMentions(
         .query("users")
         .withIndex("by_login", (q) => q.eq("login", login))
         .first());
-    if (target && target._id !== alreadyNotified) {
+    if (target && !alreadyNotified.includes(target._id)) {
       await notify(ctx, { userId: target._id, actorId: authorId, kind: "mention", postId });
     }
   }
@@ -108,6 +110,25 @@ triggers.register("reactions", async (ctx, change) => {
   // Only a new reaction notifies: changing its kind or removing it doesn't.
   if (change.operation === "insert" && !ctx.quiet) {
     await notify(ctx, { userId: post.authorId, actorId: change.newDoc.userId, kind: "reaction", postId });
+  }
+});
+
+triggers.register("reposts", async (ctx, change) => {
+  if (change.operation === "insert") {
+    const { userId, postId, _creationTime: at } = change.newDoc;
+    const post = await bump(ctx, postId, "repostCount", 1);
+    if (post === null) return;
+    if (!ctx.quiet) await notify(ctx, { userId: post.authorId, actorId: userId, kind: "repost", postId });
+    // Like a post, a repost is in the reposter's own feed at once and reaches their followers through the fan-out job.
+    await addFeedItem(ctx, { ownerId: userId, postId, reason: "repost", actorId: userId, repoKey: null, at });
+    await fanoutPool.enqueueMutation(ctx, internal.fanout.fanOutRepost, { postId, actorId: userId, at });
+  } else if (change.operation === "delete") {
+    const { userId, postId } = change.oldDoc;
+    const post = await bump(ctx, postId, "repostCount", -1);
+    // A deleted post's feed items go with its other children.
+    if (post !== null) {
+      await fanoutPool.enqueueMutation(ctx, internal.fanout.removeRepost, { postId, actorId: userId });
+    }
   }
 });
 

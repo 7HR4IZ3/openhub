@@ -12,6 +12,7 @@ import type { ReactionCounts, ReactionKind } from "@/convex/schema";
 import {
   BookmarkIcon,
   CheckIcon,
+  QuoteIcon,
   RepoIcon,
   ReplyIcon,
   RepostIcon,
@@ -22,7 +23,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
 import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
-import { REACTIONS, ReactionButtons } from "./reactions";
+import { ACTION_BUTTON, ACTION_ICON, REACTIONS, ReactionButtons } from "./reactions";
+import { QuotedPost } from "./quoted-post";
 import { SourceCard } from "./source-card";
 
 /**
@@ -65,7 +67,7 @@ export function PostCard({
         if (detail) return;
         // Navigate when the card itself is clicked, not a link, button or a text selection.
         const target = e.target as HTMLElement;
-        if (target.closest("a,button,[role=menu],figure") || window.getSelection()?.toString()) return;
+        if (target.closest("a,button,[role=menu],figure,[data-quoted]") || window.getSelection()?.toString()) return;
         router.push(href);
       }}
     >
@@ -125,6 +127,8 @@ export function PostCard({
             <SourceCard key={i} source={source} className="mt-3" collapseAfter={detail ? 40 : 14} />
           ))}
 
+          {post.quoted && <QuotedPost quoted={post.quoted} className="mt-3" />}
+
           <PostActions post={post} href={href} detail={detail} />
         </div>
       </div>
@@ -179,8 +183,8 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
     setTimeout(() => setCopied(false), 1600);
   }
 
-  const icon = "size-[18px] transition-transform group-active:scale-90";
-  const btn = "group flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-1.5 transition-colors";
+  const icon = ACTION_ICON;
+  const btn = ACTION_BUTTON;
 
   return (
     <div className="mt-1.5 -ml-1.5">
@@ -194,6 +198,7 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
           <ReplyIcon className={icon} />
           {post.replyCount > 0 && <span className="text-[13px] tabular-nums">{formatCount(post.replyCount)}</span>}
         </Link>
+        <RepostButton post={post} onSignIn={requireSignIn} onError={setError} />
         <ReactionButtons reaction={reaction} counts={counts} onReact={(k) => void choose(k)} />
         <button
           type="button"
@@ -226,17 +231,32 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
           {copied ? <CheckIcon active className={icon} /> : <ShareIcon className={icon} />}
         </button>
       </div>
-      {detail && total > 0 && (
-        <Link
-          href={`${href}/reactions`}
-          className="mt-1 ml-1.5 inline-flex items-center gap-1 rounded text-[13px] text-ink-3 hover:text-ink"
-          aria-label={`See who reacted (${total})`}
-        >
-          {REACTIONS.filter((r) => counts[r.kind] > 0).map((r) => (
-            <r.Icon key={r.kind} className={cn("size-4", r.on)} />
-          ))}
-          <span className="ml-0.5 tabular-nums">{formatCount(total)}</span>
-        </Link>
+      {detail && (total > 0 || post.quoteCount > 0) && (
+        <div className="mt-1 ml-1.5 flex items-center gap-4 text-[13px] text-ink-3">
+          {total > 0 && (
+            <Link
+              href={`${href}/reactions`}
+              className="inline-flex items-center gap-1 rounded hover:text-ink"
+              aria-label={`See who reacted (${total})`}
+            >
+              {REACTIONS.filter((r) => counts[r.kind] > 0).map((r) => (
+                <r.Icon key={r.kind} className={cn("size-4", r.on)} />
+              ))}
+              <span className="ml-0.5 tabular-nums">{formatCount(total)}</span>
+            </Link>
+          )}
+          {post.quoteCount > 0 && (
+            <Link
+              href={`${href}/quotes`}
+              className="inline-flex items-center gap-1 rounded hover:text-ink"
+              aria-label={`See quotes (${post.quoteCount})`}
+              title="Quotes"
+            >
+              <QuoteIcon className="size-4" />
+              <span className="tabular-nums">{formatCount(post.quoteCount)}</span>
+            </Link>
+          )}
+        </div>
       )}
       {error && (
         <p role="alert" className="mt-1 ml-1.5 text-[12px] text-danger">
@@ -244,6 +264,82 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Repost with its count. Signed in, it opens a two-item menu: Repost (or
+ * Undo repost) and Quote, which opens the composer with this post.
+ */
+function RepostButton({
+  post,
+  onSignIn,
+  onError,
+}: {
+  post: PostView;
+  /** Sends signed-out readers to sign in; true if it did. */
+  onSignIn: () => boolean;
+  onError: (message: string | null) => void;
+}) {
+  const { isAuthenticated } = useConvexAuth();
+  const setRepost = useMutation(api.social.setRepost);
+  const [pending, setPending] = useState<boolean | null>(null);
+  const reposted = pending ?? post.viewerReposted;
+  const count = Math.max(0, post.repostCount + (reposted ? 1 : 0) - (post.viewerReposted ? 1 : 0));
+  const label = `${reposted ? "Reposted" : "Repost"}${count > 0 ? `, ${count}` : ""}`;
+  const className = cn(ACTION_BUTTON, "hover:bg-accent-soft hover:text-accent data-[state=open]:text-accent", reposted && "text-accent");
+  const content = (
+    <>
+      <RepostIcon active={reposted} className={ACTION_ICON} />
+      {count > 0 && <span className="text-[13px] tabular-nums">{formatCount(count)}</span>}
+    </>
+  );
+
+  if (!isAuthenticated) {
+    return (
+      <button type="button" onClick={onSignIn} className={className} aria-label={label} title="Repost">
+        {content}
+      </button>
+    );
+  }
+
+  async function toggle() {
+    const next = !reposted;
+    setPending(next);
+    onError(null);
+    try {
+      await setRepost({ postId: post._id, reposted: next });
+    } catch (e) {
+      onError(errorMessage(e));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  const item =
+    "flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium outline-none data-highlighted:bg-sunken";
+  return (
+    <Menu.Root>
+      <Menu.Trigger className={className} aria-label={label} title="Repost">
+        {content}
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content
+          align="start"
+          sideOffset={2}
+          className="z-50 min-w-36 rounded-lg border border-line bg-surface p-1 shadow-[0_8px_30px_rgba(0,0,0,0.08)]"
+        >
+          <Menu.Item onSelect={() => void toggle()} className={item}>
+            <RepostIcon className="size-4" /> {reposted ? "Undo repost" : "Repost"}
+          </Menu.Item>
+          <Menu.Item asChild className={item}>
+            <Link href={`/compose?quote=${post._id}`}>
+              <QuoteIcon className="size-4" /> Quote
+            </Link>
+          </Menu.Item>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 

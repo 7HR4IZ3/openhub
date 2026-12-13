@@ -1,7 +1,7 @@
 "use client";
 
-import { LoopIcon, PersonIcon, QuoteIcon } from "@radix-ui/react-icons";
-import { HeartIcon, ReplyIcon } from "@/components/ui/action-icons";
+import { PersonIcon } from "@radix-ui/react-icons";
+import { HeartIcon, QuoteIcon, ReplyIcon, RepostIcon } from "@/components/ui/action-icons";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -58,7 +58,7 @@ function NotificationList({ mentions }: { mentions: boolean }) {
         <p className="mx-auto mt-2 max-w-[42ch] text-sm text-ink-2">
           {mentions
             ? "When someone writes @your-login in a post, it shows up here."
-            : "Reactions, replies, mentions and new followers show up here."}
+            : "Reactions, replies, reposts, quotes, mentions and new followers show up here."}
         </p>
       </div>
     );
@@ -118,7 +118,7 @@ function KindIcon({ kind }: { kind: Row["kind"] }) {
     case "reply":
       return <ReplyIcon className={`${cls} text-accent`} />;
     case "repost":
-      return <LoopIcon className={`${cls} text-accent`} />;
+      return <RepostIcon className={`${cls} text-accent`} />;
     case "quote":
       return <QuoteIcon className={`${cls} text-accent`} />;
     case "follow":
@@ -130,7 +130,10 @@ function KindIcon({ kind }: { kind: Row["kind"] }) {
 
 function NotificationRow({ n }: { n: Row }) {
   const router = useRouter();
-  const href = n.post ? `/posts/${n.post._id}` : `/u/${n.actors[0]!.login}`;
+  // A quote group is about your post; its quotes are what's new.
+  const href = n.post
+    ? `/posts/${n.post._id}${n.kind === "quote" ? "/quotes" : ""}`
+    : `/u/${n.actors[0]!.login}`;
   return (
     <li
       className="relative flex cursor-pointer gap-3 border-b border-line px-4 py-3.5 transition-colors hover:bg-surface/60"

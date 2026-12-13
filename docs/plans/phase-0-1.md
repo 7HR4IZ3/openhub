@@ -233,22 +233,34 @@ cleanup, and block skipping.
 ### 1.6 Reposts and quote posts (F8) — M
 
 - **Tables:** `reposts { userId, postId }` with indexes `by_user`, `by_post`
-  and `by_pair`.
-- **Repost:** a toggle, rate-limited.
+  and `by_pair`. `feedItems.by_post` became `by_post_reason_actor`, so an
+  undo finds exactly the items one repost added.
+- **Repost:** `social.setRepost({ postId, reposted })`, idempotent and
+  rate-limited with reactions and bookmarks (`react`). Suspended accounts
+  can undo but not repost.
   - Triggers maintain `repostCount` and notify the author.
-  - A repost fans out with reason `"repost"`, and undoing it removes those
-    feed items.
-  - Replies can be reposted. Removed posts can't.
-- **Quote:** the composer accepts `?quote=<postId>`, and creating stores
-  `quoteOfId`.
-  - Triggers maintain `quoteCount` and notify.
-  - `PostCard` renders a `QuotedPost`: a compact card whose code is
-    collapsed to 6 lines, linking to the original.
-  - A quote of a removed or invisible post shows "This post is unavailable".
-- **UI:**
-  - The repost button opens a small menu: Repost / Undo repost, and Quote.
-  - The post page shows "N reposts · N quotes". The quotes count links to
-    `/posts/<id>/quotes`.
+  - A repost goes into the reposter's own feed at once, and
+    `fanout.fanOutRepost` adds it to their followers' feeds with reason
+    `"repost"`, at the time of the repost. `fanout.removeRepost` takes those
+    items out on undo, except that a reader who follows the post's author or
+    repository keeps it under that reason. Both jobs stop if the repost was
+    undone or redone in the meantime.
+  - Replies can be reposted. Removed posts, and posts the reposter can't
+    see, can't. Deleting a post deletes its reposts.
+- **Quote:** the composer accepts `?quote=<postId>`, and `posts.createText`
+  (or `publishWithSource`) stores `quoteOfId` after checking the quoted post
+  exists, isn't removed and passes `canSee`. Replies can't quote.
+  - Triggers maintain `quoteCount` and notify (once, even if the quote also
+    @mentions the author).
+  - `PostCard` renders a `QuotedPost`: a compact card whose code is cut to
+    6 lines, linking to the original.
+  - A quote of a deleted, removed or invisible post shows "This post is
+    unavailable".
+- **UI** (changed at review: icons, no labels):
+  - The repost icon sits second in the action row with its count, and
+    opens a small menu: Repost / Undo repost, and Quote.
+  - The post page shows the repost count on that icon, and a quote icon with
+    the quote count under the row, linking to `/posts/<id>/quotes`.
 
 ### 1.7 Reactions row (F23) — S
 

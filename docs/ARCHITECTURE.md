@@ -34,7 +34,7 @@ small, pinned code excerpts that posts quote.
 | `app/auth/*` | Convex Auth route handlers (sign-in proxy, refresh, sign-out) |
 | `app/signin` | GitHub sign-in page |
 | `components/shell` | Navigation, account menu, page frame |
-| `components/posts` | Post card (feed, detail, ancestor and reply variants), source card, composer, replies, feed list |
+| `components/posts` | Post card (feed, detail, ancestor and reply variants), quoted post card, source card, composer, replies, feed list, quotes list |
 | `components/reader` | Repo header, file tree (sidebar and phone drawer), file list, code viewer, README renderer |
 | `lib/github.ts` | Server-only GitHub REST adapter (`import "server-only"`) |
 | `lib/highlight.ts` | Server-side Shiki highlighting for the reader |
@@ -67,7 +67,10 @@ small, pinned code excerpts that posts quote.
   or repository it came through, and `at` (the post's time). Indexes:
   `by_owner` (`ownerId`, `at`) for reading, `by_owner_post` for
   de-duplication, `by_owner_actor` and `by_owner_repo` for unfollows,
-  `by_post` for deletes.
+  `by_post_reason_actor` for deletes and for undoing a repost.
+- `reposts`: one per person per post (`by_user`, `by_post`, `by_pair`). The
+  trigger keeps `posts.repostCount`. A quote post is an ordinary post with
+  `quoteOfId` set; the trigger keeps the quoted post's `quoteCount`.
 - `bookmarks`: private saves (`by_user`, `by_pair`, `by_post`). The trigger
   keeps `posts.bookmarkCount`, which only feeds ranking.
 - `notifications`: one row per group (`groupKey` is `kind:postId`, or
@@ -92,16 +95,27 @@ triggers in `convex/triggers.ts` run in the same transaction as the write:
 - a reply changes its parent's `replyCount`; a deleted reply that leaves a
   tombstone with no replies deletes the tombstone too;
 - a reaction changes its post's `reactionCounts` and `reactionTotal`;
+- a quote post changes the quoted post's `quoteCount`, and a repost its
+  `repostCount`;
 - a new top-level post goes into its author's own Following feed and is
   enqueued on the `fanout` workpool (`convex/fanout.ts`), which adds it to
   the feed of each follower of the author, then of each follower of its
   repository, 200 readers per job, skipping readers who already have it;
+- a repost goes into the reposter's own Following feed and is enqueued
+  as `fanout.fanOutRepost`, which adds it to each of the reposter's
+  followers' feeds (reason `repost`, at the time of the repost), skipping
+  readers who already have the post. Undoing it enqueues
+  `fanout.removeRepost`, which deletes those items, but turns them back
+  into `author` or `repo` items for readers who follow the post's author or
+  repository. Both jobs stop early if the repost was undone (or redone)
+  since;
 - following a person or a repository backfills their 20 latest posts;
   unfollowing removes what came through them, in batches;
-- a deleted post schedules removal of its reactions, bookmarks and feed
-  items in batches;
+- a deleted post schedules removal of its reactions, bookmarks, reposts and
+  feed items in batches;
 - a follow changes both people's counts;
-- new reactions, replies, follows and @mentions notify (`convex/notify.ts`),
+- new reactions, replies, reposts, quotes, follows and @mentions notify
+  (`convex/notify.ts`), a repost or quote grouped by the original post,
   skipping your own actions and suspended actors. Migrations run through
   `quietInternalMutation`, which keeps counts but sends nothing.
 
@@ -143,7 +157,11 @@ A daily cron (`convex/crons.ts`) prunes feed items older than 60 days.
 Every query that returns posts goes through `toVisibleViews` in
 `convex/visibility.ts`. Lists drop removed posts; threads show them as
 tombstones. A suspended author's posts are hidden from everyone but the
-author. Blocks and mutes join these rules in phase 1.
+author. A quote post carries a compact view of the post it quotes, built by
+the same rules: a quoted post that is deleted, removed or hidden from the
+viewer comes back as `{ available: false }` and shows as "This post is
+unavailable". Each view also says whether the viewer reposted it. Blocks
+and mutes join these rules in phase 1.
 
 ## Trust boundaries
 
@@ -151,6 +169,10 @@ author. Blocks and mutes join these rules in phase 1.
   coordinates (repo, SHA, path, lines). It fetches the file from
   `raw.githubusercontent.com` at that SHA, slices the lines itself, and stores
   the result. The client never supplies code text.
+- **Quotes carry no code from the client.** A quote post stores only the
+  quoted post's id. Its card is built at read time from the stored post,
+  whose excerpt was itself fetched by the server, and the id is checked for
+  visibility when the quote is written.
 - **Private code can't be posted.** That raw URL serves only public
   repositories without credentials. The action also checks the repo's
   `private` flag when GitHub metadata is available.
@@ -165,9 +187,10 @@ author. Blocks and mutes join these rules in phase 1.
 - **Roles.** `ADMIN_GITHUB_LOGINS` (Convex environment variable) promotes
   listed logins to admin at sign-in; it never demotes. `requireRole` guards
   moderator pages.
-- **Abuse.** Posts and replies are limited to 4,000 characters. Quotes are
+- **Abuse.** Posts and replies are limited to 4,000 characters. Code excerpts are
   limited to 120 lines and 12,000 characters. Posting is limited to 30 an
-  hour (10 for accounts under a week old); reactions to 300 an hour.
+  hour (10 for accounts under a week old); reactions, bookmarks and reposts
+  share 300 an hour.
 
 ## Caching
 

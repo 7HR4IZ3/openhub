@@ -102,11 +102,27 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 ### Social components
 
 - **Post actions** (`components/posts/post-card.tsx`): one row of outline
-  icons spread across the card like X: Reply, the five reactions, Bookmark,
-  Share. Counts sit beside icons only when above zero. Share opens the system
-  share sheet on touch devices and copies the link elsewhere (the icon turns
-  into a check). On a post's own page, a line under the row shows the
-  reaction kinds used and the total, and opens the list of who reacted.
+  icons spread across the card like X: Reply, Repost, the five reactions,
+  Bookmark, Share. Counts sit beside icons only when above zero. On phones
+  each button is 32px wide with no side padding, so all nine fit across a
+  390px screen with counts; from 640px they are 36px
+  (`ACTION_BUTTON` in `components/posts/reactions.tsx`). Share opens the
+  system share sheet on touch devices and copies the link elsewhere (the
+  icon turns into a check). On a post's own page, a line under the row
+  shows the reaction kinds used and the total (opening the list of who
+  reacted), and a pen icon with the quote count (opening the quotes).
+- **Repost** (`RepostButton` in `post-card.tsx`): the two-arrow icon with
+  its count. Reposted, it turns accent with the heavier stroke, like a
+  saved bookmark. Tapping it opens a two-item menu, the only text in the
+  row: Repost (or Undo repost) and Quote, which opens Write with the post
+  attached. Signed out, it goes to sign in.
+- **Quoted post** (`components/posts/quoted-post.tsx`): a quote post shows
+  the original under its own text as a compact 12px-corner card: a 20px
+  avatar, name, @login and time, up to four lines of text, and the first
+  excerpt's repository and file over its first six lines of code, fading
+  out when there are more. The whole card opens the original. A quoted
+  post that is gone or hidden is a sunken pill: "This post is
+  unavailable." Write shows the same card under the text box.
 - **Reactions** (`components/posts/reactions.tsx`): every kind is always
   visible, with no picker: heart (like), bulb (TIL), bug (bug?), sparkle
   (clean), bolt (mind-blown). A person has one reaction per post; tapping
@@ -117,7 +133,7 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   remembered on the device. Signed out, Home is For you only. A Following
   post that arrived through a followed repository (or a repost) shows a
   context line above the author: a repository (or repost) icon in the avatar
-  column and the repository name (or reposter).
+  column and the repository name (or the reposter's @login).
 - **Repository follow** (`components/repos/repo-follow-button.tsx`): an eye
   icon and the follower count in a pill beside the GitHub link. Following
   fills the pill with `accent-soft` and turns the eye accent.

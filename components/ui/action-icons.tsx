@@ -125,3 +125,13 @@ export function RepostIcon(p: IconProps) {
     </Svg>
   );
 }
+
+/** A quote post: a pen writing over a line. */
+export function QuoteIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M4.5 20h15" />
+      <path d="M14.8 4.7a2 2 0 0 1 2.9 2.9L9.5 15.8 5.5 17l1.2-4z" />
+    </Svg>
+  );
+}

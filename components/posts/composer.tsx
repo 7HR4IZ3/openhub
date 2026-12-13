@@ -35,18 +35,24 @@ export function errorMessage(e: unknown): string {
 export function Composer({
   source,
   replyToId = null,
+  quoteOfId = null,
   placeholder,
   autoFocus,
   compact,
   onPosted,
+  attachment,
 }: {
   source?: ComposerSource;
   /** Publish as a reply to this post. */
   replyToId?: Id<"posts"> | null;
+  /** Publish as a quote of this post. */
+  quoteOfId?: Id<"posts"> | null;
   placeholder?: string;
   autoFocus?: boolean;
   compact?: boolean;
   onPosted?: (id: string) => void;
+  /** Shown under the text, such as the post being quoted. */
+  attachment?: React.ReactNode;
 }) {
   const { viewer } = useViewer();
   const createText = useMutation(api.posts.createText);
@@ -68,10 +74,10 @@ export function Composer({
     setError(null);
     try {
       const postId = source
-        ? await publish({ body, ...source, replyToId })
+        ? await publish({ body, ...source, replyToId, quoteOfId })
         : replyToId
           ? await reply({ postId: replyToId, body })
-          : await createText({ body });
+          : await createText({ body, quoteOfId });
       setBody("");
       if (ref.current) ref.current.style.height = "";
       if (onPosted) onPosted(postId);
@@ -94,7 +100,13 @@ export function Composer({
       {viewer && <Avatar src={viewer.avatarUrl} name={viewer.login} size={40} className="max-sm:hidden" />}
       <div className="min-w-0 flex-1">
         <label htmlFor={id} className="sr-only">
-          {source ? "What do you want to say about this code?" : replyToId ? "Write a reply" : "Write a post"}
+          {source
+            ? "What do you want to say about this code?"
+            : replyToId
+              ? "Write a reply"
+              : quoteOfId
+                ? "Add a comment"
+                : "Write a post"}
         </label>
         <textarea
           id={id}
@@ -114,9 +126,13 @@ export function Composer({
             }
           }}
           rows={compact ? 2 : 4}
-          placeholder={placeholder ?? (source ? "What's interesting about this code?" : "What are you reading?")}
+          placeholder={
+            placeholder ??
+            (source ? "What's interesting about this code?" : quoteOfId ? "Add a comment" : "What are you reading?")
+          }
           className="block w-full resize-none bg-transparent py-2 font-serif text-[19px] leading-relaxed placeholder:text-ink-3 focus:outline-none"
         />
+        {attachment && <div className="mb-3">{attachment}</div>}
         {error && (
           <p role="alert" className="mt-1 text-sm text-danger">
             {error}

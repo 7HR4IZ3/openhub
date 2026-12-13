@@ -105,6 +105,21 @@ export const replies = query({
   },
 });
 
+/** Posts that quote a post, newest first. */
+export const quotes = query({
+  args: { postId: v.id("posts"), paginationOpts: paginationOptsValidator },
+  returns: vPage,
+  handler: async (ctx, { postId, paginationOpts }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const page = await ctx.db
+      .query("posts")
+      .withIndex("by_quote_of", (q) => q.eq("quoteOfId", postId))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, LIST) };
+  },
+});
+
 const MAX_ANCESTORS = 5;
 
 /**
@@ -135,7 +150,12 @@ type NewPost = {
   body: string;
   sources: PostSource[];
   replyToId: Id<"posts"> | null;
+  /** Set to publish a quote post. */
+  quoteOfId: Id<"posts"> | null;
 };
+
+/** Optional so pages loaded before quotes existed can still post. */
+const vQuoteOfArg = v.optional(v.union(v.id("posts"), v.null()));
 
 async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost): Promise<Id<"posts">> {
   const body = cleanText(input.body, MAX_POST_CHARS, input.replyToId ? "Reply" : "Post");
@@ -147,6 +167,13 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     }
     rootId = parent.rootId ?? parent._id;
   }
+  if (input.quoteOfId) {
+    if (input.replyToId) throw new ConvexError("A reply can't quote another post.");
+    const quoted = await ctx.db.get(input.quoteOfId);
+    if (quoted === null || quoted.removedAt || !(await canSee(ctx, author._id, quoted))) {
+      throw new ConvexError("That post isn't available to quote.");
+    }
+  }
   await enforceLimit(ctx, author, "post");
   const first = input.sources[0];
   return await ctx.db.insert("posts", {
@@ -156,7 +183,7 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     isReply: input.replyToId !== null,
     replyToId: input.replyToId,
     rootId,
-    quoteOfId: null,
+    quoteOfId: input.quoteOfId,
     sources: input.sources,
     reactionCounts: emptyReactionCounts(),
     reactionTotal: 0,
@@ -170,11 +197,11 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
 }
 
 export const createText = mutation({
-  args: { body: v.string() },
+  args: { body: v.string(), quoteOfId: vQuoteOfArg },
   returns: v.id("posts"),
-  handler: async (ctx, { body }) => {
+  handler: async (ctx, { body, quoteOfId = null }) => {
     const author = await requireWriter(ctx, "post");
-    return await insertPost(ctx, author, { body, sources: [], replyToId: null });
+    return await insertPost(ctx, author, { body, sources: [], replyToId: null, quoteOfId });
   },
 });
 
@@ -184,7 +211,7 @@ export const reply = mutation({
   returns: v.id("posts"),
   handler: async (ctx, { postId, body }) => {
     const author = await requireWriter(ctx, "reply");
-    return await insertPost(ctx, author, { body, sources: [], replyToId: postId });
+    return await insertPost(ctx, author, { body, sources: [], replyToId: postId, quoteOfId: null });
   },
 });
 
@@ -194,11 +221,12 @@ export const insertSourcePost = internalMutation({
     body: v.string(),
     source: vPostSource,
     replyToId: v.union(v.id("posts"), v.null()),
+    quoteOfId: v.union(v.id("posts"), v.null()),
   },
   returns: v.id("posts"),
-  handler: async (ctx, { authorId, body, source, replyToId }) => {
+  handler: async (ctx, { authorId, body, source, replyToId, quoteOfId }) => {
     const author = await requireWriterById(ctx, authorId);
-    return await insertPost(ctx, author, { body, sources: [source], replyToId });
+    return await insertPost(ctx, author, { body, sources: [source], replyToId, quoteOfId });
   },
 });
 
@@ -222,6 +250,8 @@ export const publishWithSource = action({
     endLine: v.number(),
     /** Set to publish this as a reply to another post. */
     replyToId: v.union(v.id("posts"), v.null()),
+    /** Set to publish this as a quote of another post. */
+    quoteOfId: vQuoteOfArg,
   },
   returns: v.id("posts"),
   handler: async (ctx, args): Promise<Id<"posts">> => {
@@ -265,6 +295,7 @@ export const publishWithSource = action({
       authorId: userId,
       body: args.body,
       replyToId: args.replyToId,
+      quoteOfId: args.quoteOfId ?? null,
       source: {
         kind: "lines",
         provider: "github",
@@ -318,7 +349,7 @@ export const remove = mutation({
 
 const CHILD_BATCH = 200;
 
-/** Removes a deleted post's reactions, bookmarks and feed items (and any v2 likes or comments) in batches. */
+/** Removes a deleted post's reactions, bookmarks, reposts and feed items (and any v2 likes or comments) in batches. */
 export const deleteChildren = internalMutation({
   args: { postId: v.id("posts") },
   returns: v.null(),
@@ -339,11 +370,15 @@ export const deleteChildren = internalMutation({
       .query("bookmarks")
       .withIndex("by_post", (q) => q.eq("postId", postId))
       .take(CHILD_BATCH);
-    const feedItems = await ctx.db
-      .query("feedItems")
+    const reposts = await ctx.db
+      .query("reposts")
       .withIndex("by_post", (q) => q.eq("postId", postId))
       .take(CHILD_BATCH);
-    const groups = [reactions, bookmarks, feedItems, likes, comments];
+    const feedItems = await ctx.db
+      .query("feedItems")
+      .withIndex("by_post_reason_actor", (q) => q.eq("postId", postId))
+      .take(CHILD_BATCH);
+    const groups = [reactions, bookmarks, reposts, feedItems, likes, comments];
     for (const row of groups.flat()) await ctx.db.delete(row._id);
     if (groups.some((rows) => rows.length === CHILD_BATCH)) {
       await ctx.scheduler.runAfter(0, internal.posts.deleteChildren, { postId });

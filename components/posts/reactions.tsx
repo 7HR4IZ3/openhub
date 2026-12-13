@@ -23,6 +23,14 @@ export const REACTIONS: Reaction[] = [
   { kind: "wow", label: "Mind-blown", Icon: ZapIcon, on: "text-wow", hover: "hover:bg-wow/10 hover:text-wow" },
 ];
 
+/**
+ * Every button in a post's action row. On phones they are 32px wide with no
+ * side padding so nine fit across a 390px screen; from 640px, 36px.
+ */
+export const ACTION_BUTTON =
+  "group flex h-9 min-w-8 items-center justify-center gap-0.5 rounded-full px-0.5 transition-colors sm:min-w-9 sm:gap-1 sm:px-1.5";
+export const ACTION_ICON = "size-[18px] transition-transform group-active:scale-90";
+
 export const reactionMeta = (kind: ReactionKind) => REACTIONS.find((r) => r.kind === kind)!;
 
 /**
@@ -51,13 +59,9 @@ export function ReactionButtons({
             aria-label={`${r.label}${n > 0 ? `, ${n}` : ""}`}
             title={r.label}
             onClick={() => onReact(chosen ? null : r.kind)}
-            className={cn(
-              "group flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-1.5 transition-colors",
-              r.hover,
-              chosen && r.on,
-            )}
+            className={cn(ACTION_BUTTON, r.hover, chosen && r.on)}
           >
-            <r.Icon active={chosen} className="size-[18px] transition-transform group-active:scale-90" />
+            <r.Icon active={chosen} className={ACTION_ICON} />
             {n > 0 && <span className="text-[13px] tabular-nums">{formatCount(n)}</span>}
           </button>
         );
