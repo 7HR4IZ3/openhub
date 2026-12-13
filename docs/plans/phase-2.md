@@ -147,7 +147,7 @@ each one replying to the previous part.
 - the rate limit counts each part;
 - a blocked viewer sees none of it.
 
-### 2.3 Line comments (F22) — M
+### 2.3 Line comments (F22) — M (done)
 
 **Model:** a reply can point at lines of its parent's code.
 
@@ -155,8 +155,9 @@ each one replying to the previous part.
   - `posts.anchor` `{ sourceIndex, startLine, endLine } | null`, on replies
     only;
   - index `by_anchor` `["replyToId", "anchor.sourceIndex", "anchor.startLine", "anchor.endLine"]`.
-- **Write:** `posts.reply`, `posts.publish` and `publishThread` (first part
-  only) accept an `anchor`. The server checks that:
+- **Write:** `posts.reply` accepts an `anchor`, so line comments are text
+  replies (built: they are about code already on the page). The server
+  checks that:
   - the parent has that source;
   - the lines lie inside the source's range;
   - the range is at most 120 lines.
@@ -173,8 +174,10 @@ each one replying to the previous part.
     box then shows a chip such as "L12–14" with a ×.
   - An anchored reply shows a few of the parent's lines above its text,
     taken from the code the parent already stores, so there's no fetch.
-  - Each marked range gets a dot and a count in the parent snippet's gutter.
-    Clicking it lists those replies, via `posts.repliesAt` on `by_anchor`,
+  - Each marked range's line numbers turn accent, and a row of chips under
+    the snippet (range, reply icon, count) lists them: a count in the gutter
+    would sit under long lines that scroll sideways (changed when built).
+    A chip lists those replies, via `posts.repliesAt` on `by_anchor`,
     paginated, in a panel under the snippet.
   - `/posts/<id>#c-<source>-<start>-<end>` opens that panel directly.
 

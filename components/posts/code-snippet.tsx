@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { LineRange } from "@/lib/source";
 import { cn } from "@/lib/utils";
 import { highlightToHtml } from "./highlight-client";
 
@@ -15,6 +16,13 @@ function plainHtml(code: string) {
     .join("")}</code></pre>`;
 }
 
+/** Whether a click landed in a line's number gutter (a sticky `::before`), not on its code. */
+export function inGutter(e: React.MouseEvent<HTMLElement>, line: HTMLElement): boolean {
+  const g = getComputedStyle(line, "::before");
+  const width = parseFloat(g.width) + parseFloat(g.paddingLeft) + parseFloat(g.paddingRight);
+  return e.clientX - e.currentTarget.getBoundingClientRect().left <= width;
+}
+
 /**
  * A read-only code excerpt with real line numbers. Renders plain text first
  * and swaps in syntax colour once Shiki loads.
@@ -25,6 +33,9 @@ export function CodeSnippet({
   startLine = 1,
   collapseAfter,
   className,
+  selected = null,
+  marked = [],
+  onLineClick,
 }: {
   code: string;
   language: string;
@@ -32,7 +43,14 @@ export function CodeSnippet({
   /** Show this many lines with a "Show all" control when the excerpt is longer. */
   collapseAfter?: number;
   className?: string;
+  /** Lines to highlight, by their real numbers. */
+  selected?: LineRange | null;
+  /** Lines that have line comments. */
+  marked?: LineRange[];
+  /** Makes the number gutter clickable, like the reader's. */
+  onLineClick?: (line: number, extend: boolean) => void;
 }) {
+  const box = useRef<HTMLDivElement>(null);
   const lineCount = useMemo(() => code.split("\n").length, [code]);
   const collapsible = collapseAfter !== undefined && lineCount > collapseAfter + 2;
   const [expanded, setExpanded] = useState(false);
@@ -49,12 +67,41 @@ export function CodeSnippet({
   }, [code, language]);
 
   const gutter = String(startLine + lineCount - 1).length;
-  const collapsed = collapsible && !expanded;
+  // A selection or a comment below the fold opens the excerpt.
+  const reaches = (r: LineRange | null) => !!r && r.end - startLine + 1 > (collapseAfter ?? Infinity);
+  const collapsed = collapsible && !expanded && !reaches(selected);
+
+  // Paint selected and commented lines; lines are numbered from `startLine` in order.
+  useEffect(() => {
+    const lines = box.current?.querySelectorAll<HTMLElement>(".line");
+    if (!lines) return;
+    lines.forEach((el, i) => {
+      const n = startLine + i;
+      const inside = (r: LineRange) => n >= r.start && n <= r.end;
+      el.toggleAttribute("data-selected", !!selected && inside(selected));
+      el.toggleAttribute("data-commented", marked.some(inside));
+    });
+  }, [html, selected, marked, startLine]);
 
   return (
     <div className={cn("relative", className)}>
       <div
-        className={cn("code-lines overflow-x-auto py-2", collapsed && "overflow-y-hidden")}
+        ref={box}
+        onClick={
+          onLineClick
+            ? (e) => {
+                const line = (e.target as HTMLElement).closest<HTMLElement>(".line");
+                if (!line || !inGutter(e, line)) return;
+                const index = Array.prototype.indexOf.call(e.currentTarget.querySelectorAll(".line"), line);
+                if (index >= 0) onLineClick(startLine + index, e.shiftKey);
+              }
+            : undefined
+        }
+        className={cn(
+          "code-lines overflow-x-auto py-2",
+          onLineClick && "is-selectable",
+          collapsed && "overflow-y-hidden",
+        )}
         style={
           {
             "--line-offset": startLine - 1,

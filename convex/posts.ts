@@ -9,14 +9,15 @@ import { requireUser, requireWriter, requireWriterById } from "./guards";
 import { enforceLimit, isNewAccount } from "./limits";
 import { fetchSources } from "./quote";
 import { insertReport } from "./reports";
-import { cleanText, emptyReactionCounts, MAX_POST_CHARS, vPostView, vSourceRef, type SourceRef } from "./model";
-import { vPostSource, type PostSource } from "./schema";
+import { cleanText, emptyReactionCounts, MAX_POST_CHARS, postSources, vPostView, vSourceRef, type SourceRef } from "./model";
+import { vAnchor, vPostSource, type Anchor, type PostSource } from "./schema";
 import { canSee, toVisibleViews } from "./visibility";
 import {
   countLinks,
   MAX_POST_CODE_CHARS,
   MAX_POST_LINES,
   MAX_POST_SOURCES,
+  MAX_SNIPPET_LINES,
   repoKey,
   totalLines,
 } from "../lib/source";
@@ -167,6 +168,8 @@ type NewPost = {
   body: string;
   sources: PostSource[];
   replyToId: Id<"posts"> | null;
+  /** On a reply: the lines of the parent's code it is about. */
+  anchor?: Anchor | null;
   /** Set to publish a quote post. */
   quoteOfId: Id<"posts"> | null;
 };
@@ -198,6 +201,20 @@ async function continuation(ctx: MutationCtx, authorId: Id<"users">, parent: Doc
   return last + 1;
 }
 
+/** Throws unless `anchor` names lines inside one of `parent`'s excerpts. */
+function checkAnchor(parent: Doc<"posts">, anchor: Anchor): void {
+  const source = postSources(parent)[anchor.sourceIndex];
+  if (!source) throw new ConvexError("That code isn't in the post.");
+  const { startLine, endLine } = anchor;
+  if (!Number.isInteger(startLine) || !Number.isInteger(endLine) || startLine > endLine) {
+    throw new ConvexError("Invalid line range.");
+  }
+  if (startLine < source.startLine || endLine > source.endLine) {
+    throw new ConvexError("Those lines aren't in the post's code.");
+  }
+  if (endLine - startLine + 1 > MAX_SNIPPET_LINES) throw new ConvexError(`Select at most ${MAX_SNIPPET_LINES} lines.`);
+}
+
 async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost): Promise<Id<"posts">> {
   const body = cleanText(input.body, MAX_POST_CHARS, input.replyToId ? "Reply" : "Post");
   let rootId: Id<"posts"> | null = null;
@@ -209,6 +226,9 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     }
     rootId = parent.rootId ?? parent._id;
     threadIndex = await continuation(ctx, author._id, parent);
+    if (input.anchor) checkAnchor(parent, input.anchor);
+  } else if (input.anchor) {
+    throw new ConvexError("Only a reply can be about specific lines.");
   }
   if (input.quoteOfId) {
     if (input.replyToId) throw new ConvexError("A reply can't quote another post.");
@@ -240,6 +260,7 @@ async function insertPost(ctx: MutationCtx, author: Doc<"users">, input: NewPost
     removedReason: null,
     heldAt: held ? Date.now() : null,
     ...(threadIndex === null ? {} : { threadIndex }),
+    ...(input.anchor ? { anchor: input.anchor } : {}),
   });
   if (held) {
     await insertReport(ctx, {
@@ -261,13 +282,34 @@ export const createText = mutation({
   },
 });
 
-/** A text reply. Replies with code go through `publishWithSource`. */
+/** A text reply, optionally about lines of the post's code. Replies with code go through `publish`. */
 export const reply = mutation({
-  args: { postId: v.id("posts"), body: v.string() },
+  args: { postId: v.id("posts"), body: v.string(), anchor: v.optional(v.union(vAnchor, v.null())) },
   returns: v.id("posts"),
-  handler: async (ctx, { postId, body }) => {
+  handler: async (ctx, { postId, body, anchor = null }) => {
     const author = await requireWriter(ctx, "reply");
-    return await insertPost(ctx, author, { body, sources: [], replyToId: postId, quoteOfId: null });
+    return await insertPost(ctx, author, { body, sources: [], replyToId: postId, quoteOfId: null, anchor });
+  },
+});
+
+/** The replies about one range of a post's code, oldest first. */
+export const repliesAt = query({
+  args: { postId: v.id("posts"), anchor: vAnchor, paginationOpts: paginationOptsValidator },
+  returns: vPage,
+  handler: async (ctx, { postId, anchor, paginationOpts }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const page = await ctx.db
+      .query("posts")
+      .withIndex("by_anchor", (q) =>
+        q
+          .eq("replyToId", postId)
+          .eq("anchor.sourceIndex", anchor.sourceIndex)
+          .eq("anchor.startLine", anchor.startLine)
+          .eq("anchor.endLine", anchor.endLine),
+      )
+      .order("asc")
+      .paginate(paginationOpts);
+    return { ...page, page: await toVisibleViews(ctx, viewerId, page.page, THREAD) };
   },
 });
 

@@ -33,6 +33,7 @@ import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
 import { ACTION_BUTTON, ACTION_ICON, REACTIONS, ReactionButtons } from "./reactions";
 import { QuotedPost } from "./quoted-post";
+import { AnchorExcerpt, CommentableSources } from "./line-comments";
 import { SourceCard, SourceTabs } from "./source-card";
 
 /**
@@ -137,9 +138,13 @@ export function PostCard({
             </p>
           )}
 
+          <AnchorExcerpt post={post} />
+
           <PostBody text={post.body} className={cn("mt-1", detail && "text-[20px]")} />
 
-          {post.sources.length > 1 && !detail ? (
+          {detail ? (
+            <CommentableSources post={post} />
+          ) : post.sources.length > 1 ? (
             <SourceTabs sources={post.sources} className="mt-3" />
           ) : (
             post.sources.map((source, i) => (

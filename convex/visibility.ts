@@ -1,7 +1,7 @@
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { postCounts, postSources, toPublicUser, type PostView, type QuotedPost } from "./model";
-import type { MuteKind } from "./schema";
+import type { Anchor, MuteKind } from "./schema";
 import { matchesMutedWord } from "../lib/source";
 
 /**
@@ -164,10 +164,12 @@ async function buildView(
 ): Promise<PostView> {
   const replyToId = post.replyToId ?? null;
   let replyToLogin: string | null = null;
+  let anchorExcerpt: PostView["anchorExcerpt"] = null;
   if (replyToId) {
     const parent = await ctx.db.get(replyToId);
     const parentAuthor = parent && !parent.removedAt ? await rules.user(parent.authorId) : null;
     replyToLogin = parentAuthor?.login ?? null;
+    if (post.anchor && parent && parentAuthor) anchorExcerpt = excerptOf(parent, post.anchor);
   }
   const reaction =
     viewerId === null
@@ -204,6 +206,9 @@ async function buildView(
     ...postCounts(post),
     threadIndex: post.threadIndex ?? null,
     threadCount: post.threadCount ?? 0,
+    anchor: removed ? null : (post.anchor ?? null),
+    anchorExcerpt: removed ? null : anchorExcerpt,
+    anchorCounts: removed ? [] : (post.anchorCounts ?? []),
     quoted,
     author: removed || author === null ? null : toPublicUser(author),
     viewerReaction: reaction?.kind ?? null,
@@ -213,6 +218,15 @@ async function buildView(
     viewerIsAuthor: viewerId === post.authorId,
     removed,
   };
+}
+
+/** The lines a line comment is about, cut from its parent's stored code. */
+function excerptOf(parent: Doc<"posts">, anchor: Anchor): PostView["anchorExcerpt"] {
+  const source = postSources(parent)[anchor.sourceIndex];
+  if (!source) return null;
+  const lines = source.code.split("\n");
+  const code = lines.slice(anchor.startLine - source.startLine, anchor.endLine - source.startLine + 1).join("\n");
+  return { path: source.path, language: source.language, startLine: anchor.startLine, code };
 }
 
 /** The compact form of the post a quote post quotes, if the viewer may see it. */

@@ -142,6 +142,17 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   button (a plus; the label hides on phones) beside Discuss, which brings
   the selection back to Write's last part. The text is kept in the tab
   meanwhile.
+- **Line comments** (`components/posts/line-comments.tsx`): on a post's
+  own page, its code's line numbers are clickable like the reader's (click,
+  shift-click to extend). A selection shows a small pill under the code:
+  the range in mono, a solid Reply button, copy link and ×. Reply puts a
+  chip with the range (and an ×) above the reply box's text. Ranges with
+  comments have accent line numbers with a 2px accent rule, and a row of
+  chips under the code: the range, the reply icon and the count; the open
+  one is accent. A chip opens a bordered panel of those comments (name,
+  @login, the text) with Reply and ×. `#c-<source>-<start>-<end>` opens it
+  from a link. A line comment shows the lines it is about above its text,
+  up to four, in a small bordered block that links to them on the post.
 - **Threads in feeds and on the post page:** a feed card of a thread's
   first post has an accent "Show this thread" link with the thread icon
   under its content. The first post's page shows the continuations right

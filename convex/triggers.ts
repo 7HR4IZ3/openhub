@@ -4,6 +4,7 @@ import type { DataModel, Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { extractMentions } from "../lib/source";
 import { emptyReactionCounts } from "./model";
+import type { Anchor, AnchorCount } from "./schema";
 import { notify } from "./notify";
 import { addFeedItem } from "./feedWrite";
 import { fanoutPool } from "./pools";
@@ -37,8 +38,32 @@ async function bump(ctx: TriggerCtx, postId: Id<"posts">, field: Counter, by: 1 
  * What happens when a post goes public: at once for most posts, and when a
  * moderator approves it for a held one.
  */
+/** At most this many ranges of a post's code keep a line-comment count. */
+export const MAX_ANCHOR_RANGES = 50;
+
+/** Counts a line comment on its parent's range, or takes it away. */
+async function countAnchor(ctx: TriggerCtx, parentId: Id<"posts">, anchor: Anchor, by: 1 | -1) {
+  const parent = await ctx.db.get(parentId);
+  if (parent === null) return;
+  const same = (a: AnchorCount) =>
+    a.sourceIndex === anchor.sourceIndex && a.startLine === anchor.startLine && a.endLine === anchor.endLine;
+  const counts = parent.anchorCounts ?? [];
+  const existing = counts.find(same);
+  let next: AnchorCount[];
+  if (existing) {
+    next = counts.map((a) => (same(a) ? { ...a, count: a.count + by } : a)).filter((a) => a.count > 0);
+  } else if (by === 1 && counts.length < MAX_ANCHOR_RANGES) {
+    next = [...counts, { ...anchor, count: 1 }];
+  } else {
+    // Past the cap the comment is still saved and listed; its range just gets no count.
+    return;
+  }
+  await ctx.innerDb.patch(parentId, { anchorCounts: next });
+}
+
 async function publish(ctx: TriggerCtx, postId: Id<"posts">, post: Doc<"posts">) {
   const parent = post.replyToId ? await bump(ctx, post.replyToId, "replyCount", 1) : null;
+  if (parent && post.anchor) await countAnchor(ctx, parent._id, post.anchor, 1);
   const quoted = post.quoteOfId ? await bump(ctx, post.quoteOfId, "quoteCount", 1) : null;
   if (!ctx.quiet) {
     if (parent) await notify(ctx, { userId: parent.authorId, actorId: post.authorId, kind: "reply", postId: parent._id });
@@ -73,6 +98,7 @@ triggers.register("posts", async (ctx, change) => {
     const post = change.oldDoc;
     // A held post was never counted: there is nothing to undo.
     if (post.replyToId && !post.heldAt) {
+      if (post.anchor) await countAnchor(ctx, post.replyToId, post.anchor, -1);
       const parent = await bump(ctx, post.replyToId, "replyCount", -1);
       // A tombstone has no reason to stay once its last reply is gone.
       if (parent?.removedReason === "author" && parent.replyCount === 0) await ctx.db.delete(parent._id);

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { SignInLink, useViewer } from "@/components/shell/account";
 import { formatCount } from "@/lib/utils";
 import { Composer } from "./composer";
+import { useLineReply } from "./line-comments";
 import { PostCard } from "./post-card";
 import { PostSkeletons } from "./post-list";
 
@@ -59,6 +60,7 @@ export function Replies({ post }: { post: PostView }) {
 }
 
 function ReplyBox({ post }: { post: PostView }) {
+  const lineReply = useLineReply();
   const { loading, viewer } = useViewer();
   if (loading) return <div className="h-24 border-b border-line" aria-hidden />;
   if (!viewer) {
@@ -83,7 +85,14 @@ function ReplyBox({ post }: { post: PostView }) {
           Replying to <span className="text-accent">@{post.author.login}</span>
         </p>
       )}
-      <Composer replyToId={post._id} compact placeholder="Post your reply" onPosted={() => {}} />
+      <Composer
+        replyToId={post._id}
+        compact
+        placeholder={lineReply?.anchor ? "Reply about these lines" : "Post your reply"}
+        anchor={lineReply?.anchor ?? null}
+        onClearAnchor={() => lineReply?.setAnchor(null)}
+        onPosted={() => lineReply?.setAnchor(null)}
+      />
     </div>
   );
 }

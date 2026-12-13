@@ -10,6 +10,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useViewer } from "@/components/shell/account";
+import { Cross2Icon } from "@radix-ui/react-icons";
+import { anchorLabel, type Anchor } from "./line-comments";
 
 export const MAX_BODY = 4000;
 
@@ -47,9 +49,14 @@ export function Composer({
   autoFocus,
   compact,
   onPosted,
+  anchor = null,
+  onClearAnchor,
 }: {
   /** Publish as a reply to this post. */
   replyToId?: Id<"posts"> | null;
+  /** The lines of the post's code this reply is about. */
+  anchor?: Anchor | null;
+  onClearAnchor?: () => void;
   placeholder?: string;
   autoFocus?: boolean;
   compact?: boolean;
@@ -72,7 +79,9 @@ export function Composer({
     setPending(true);
     setError(null);
     try {
-      const postId = replyToId ? await reply({ postId: replyToId, body }) : await createText({ body, quoteOfId: null });
+      const postId = replyToId
+        ? await reply({ postId: replyToId, body, anchor })
+        : await createText({ body, quoteOfId: null });
       setBody("");
       if (ref.current) ref.current.style.height = "";
       if (onPosted) onPosted(postId);
@@ -116,6 +125,21 @@ export function Composer({
           placeholder={placeholder ?? "What are you reading?"}
           className="block w-full resize-none bg-transparent py-2 font-serif text-[19px] leading-relaxed placeholder:text-ink-3 focus:outline-none"
         />
+        {anchor && (
+          <p className="mb-1 flex w-fit items-center gap-1 rounded-full border border-line bg-surface py-0.5 pr-0.5 pl-2.5 font-mono text-[12px] text-ink-2">
+            <span className="sr-only">About </span>
+            {anchor.sourceIndex > 0 ? `#${anchor.sourceIndex + 1} ` : ""}
+            {anchorLabel(anchor)}
+            <button
+              type="button"
+              onClick={onClearAnchor}
+              aria-label="Reply to the whole post instead"
+              className="grid size-6 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink"
+            >
+              <Cross2Icon />
+            </button>
+          </p>
+        )}
         {error && (
           <p role="alert" className="mt-1 text-sm text-danger">
             {error}

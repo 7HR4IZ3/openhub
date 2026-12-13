@@ -7,6 +7,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { PageHeader } from "@/components/shell/page-header";
 import { PostCard } from "./post-card";
 import { PostSkeletons } from "./post-list";
+import { LineReplyProvider } from "./line-comments";
 import { Replies } from "./replies";
 
 export function PostDetail({ postId }: { postId: string }) {
@@ -25,12 +26,12 @@ export function PostDetail({ postId }: { postId: string }) {
           </Link>
         </div>
       ) : (
-        <>
+        <LineReplyProvider key={post._id}>
           {post.isReply && <Ancestors postId={post._id} />}
           <PostCard post={post} variant="detail" />
           {!post.isReply && post.threadCount > 0 && <ThreadParts postId={post._id} />}
           <Replies key={post._id} post={post} />
-        </>
+        </LineReplyProvider>
       )}
     </>
   );

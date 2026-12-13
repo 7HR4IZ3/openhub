@@ -100,6 +100,17 @@ export type ModAction = Infer<typeof vModAction>;
 export const vMuteKind = v.union(v.literal("user"), v.literal("repo"), v.literal("word"));
 export type MuteKind = Infer<typeof vMuteKind>;
 
+/** Lines of one of a post's sources that a reply is about (line comments). */
+export const vAnchor = v.object({ sourceIndex: v.number(), startLine: v.number(), endLine: v.number() });
+export type Anchor = Infer<typeof vAnchor>;
+export const vAnchorCount = v.object({
+  sourceIndex: v.number(),
+  startLine: v.number(),
+  endLine: v.number(),
+  count: v.number(),
+});
+export type AnchorCount = Infer<typeof vAnchorCount>;
+
 /** Why a post's content is gone while its row stays for its thread. */
 export const vRemovedReason = v.union(v.literal("author"), v.literal("moderator"));
 
@@ -161,6 +172,10 @@ export default defineSchema({
      */
     threadIndex: v.optional(v.number()),
     threadCount: v.optional(v.number()),
+    /** On a reply: the lines of its parent's code it is about. */
+    anchor: v.optional(v.union(vAnchor, v.null())),
+    /** On a post with code: how many replies are about each range, at most 50 ranges. */
+    anchorCounts: v.optional(v.array(vAnchorCount)),
     /** Original time of a reply migrated from a v2 comment. */
     createdAt: v.optional(v.number()),
 
@@ -175,7 +190,8 @@ export default defineSchema({
     .index("by_reply_to", ["replyToId"])
     .index("by_root", ["rootId"])
     .index("by_quote_of", ["quoteOfId"])
-    .index("by_root_thread", ["rootId", "threadIndex"]),
+    .index("by_root_thread", ["rootId", "threadIndex"])
+    .index("by_anchor", ["replyToId", "anchor.sourceIndex", "anchor.startLine", "anchor.endLine"]),
 
   /** One reaction per person per post. */
   reactions: defineTable({

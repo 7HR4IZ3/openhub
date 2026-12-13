@@ -66,6 +66,14 @@ small, pinned code excerpts that posts quote.
     spending the post limit, so a thread is published whole or not at all.
     `posts.thread` reads the continuations through `by_root_thread`, and
     `posts.replies` leaves the first one out, since the thread shows it.
+  - **Line comments:** a text reply can carry an `anchor` (`sourceIndex`,
+    `startLine`, `endLine`), checked against the parent's excerpt. The
+    trigger keeps the parent's `anchorCounts`, one entry per range with
+    comments, at most 50 ranges (more comments are saved and listed, but
+    their range gets no count). `posts.repliesAt` lists one range's
+    comments through `by_anchor`. A reply's view carries `anchorExcerpt`,
+    the lines cut from the parent's stored code, so showing them needs no
+    fetch.
 - `reactions`: one per person per post, with a `kind` (`like`, `til`, `bug`,
   `clean`, `wow`).
 - `follows`: `followerId`, `followeeId` (`by_follower`, `by_followee`,

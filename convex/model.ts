@@ -1,6 +1,8 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import {
+  vAnchor,
+  vAnchorCount,
   vPostSource,
   vReactionCounts,
   vReactionKind,
@@ -88,6 +90,15 @@ export const vPostView = v.object({
   threadIndex: v.union(v.number(), v.null()),
   /** On a top-level post: how many continuations follow it. */
   threadCount: v.number(),
+  /** On a line comment: the lines of the parent's code it is about. */
+  anchor: v.union(vAnchor, v.null()),
+  /** Those lines, cut from the parent's stored code, to show above the reply. */
+  anchorExcerpt: v.union(
+    v.object({ path: v.string(), language: v.string(), startLine: v.number(), code: v.string() }),
+    v.null(),
+  ),
+  /** On a post with code: how many line comments each range has. */
+  anchorCounts: v.array(vAnchorCount),
   /** Set on a quote post. */
   quoted: v.union(vQuotedPost, v.null()),
   author: v.union(vPublicUser, v.null()),

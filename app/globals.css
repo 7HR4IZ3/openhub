@@ -376,3 +376,9 @@
     display: none;
   }
 }
+
+/* Lines with line comments: the number turns accent with a thin rule. */
+.code-lines .line[data-commented]:not([data-selected])::before {
+  color: var(--accent);
+  box-shadow: inset 2px 0 0 var(--accent), 1px 0 0 var(--line);
+}

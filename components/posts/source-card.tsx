@@ -30,10 +30,13 @@ export function SourceCard({
   source,
   collapseAfter = 14,
   className,
+  lines,
 }: {
   source: SourceRef;
   collapseAfter?: number;
   className?: string;
+  /** Selectable lines with comment marks, on a post's own page. */
+  lines?: Pick<React.ComponentProps<typeof CodeSnippet>, "selected" | "marked" | "onLineClick">;
 }) {
   const range = { start: source.startLine, end: source.endLine };
   const reader = readerBlobUrl(source.owner, source.repo, source.commitSha, source.path, range);
@@ -69,6 +72,7 @@ export function SourceCard({
         language={source.language}
         startLine={source.startLine}
         collapseAfter={collapseAfter}
+        {...lines}
       />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-1.5 font-mono text-[11px] text-ink-3">
         <span>{formatLineLabel(range)}</span>
