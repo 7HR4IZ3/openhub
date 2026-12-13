@@ -87,6 +87,18 @@ was nothing to check at 390, 768 or 1440px.
 **Done when:** tests cover line clamping and the token-to-span layout, and
 a held or removed post's image is refused.
 
+**As built:** `lib/code-image.ts`, `tests/code-image.test.ts`,
+`components/posts/copy-as-image.tsx`. The post route is
+`/posts/<id>/code/<n>` (no `/image` suffix). Lines are cut at 74 characters,
+the width of the panel; the image's footer gives the full range even when
+rows are cut. The reader route takes up to 120 lines (the selection limit)
+and draws the first 60. The held, removed and hidden checks live in the
+route, as for share cards, and are a hand check rather than a test, since
+the tests don't run Next.js routes. On phones the selection toolbar's
+Discuss lost its label to make room for the new icon. Checked at 390, 768
+and 1440px in light and dark with a preview page; GitHub answered 403 from
+the build sandbox, so the reader route's fetch was not tried end to end.
+
 ### 4b.3 Embeds (F32) — M
 
 - **Route:** `/embed/posts/<id>`, a server-rendered card with no app shell:

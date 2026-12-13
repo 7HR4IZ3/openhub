@@ -9,6 +9,7 @@ import { useDraft } from "@/components/posts/draft";
 import { api } from "@/convex/_generated/api";
 import { PencilIcon, ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
 import { SaveLines } from "./save-lines";
+import { CopyLinesImage } from "@/components/posts/copy-as-image";
 import { DiscussionsPanel, discussionsFor } from "./discussions-panel";
 import {
   composeSearch,
@@ -227,9 +228,9 @@ export function CodeViewer({
               <span className="px-2 text-[12px] text-ink-3">Select {MAX_SNIPPET_LINES} lines or fewer to discuss</span>
             ) : (
               <>
-                <Button asChild size="sm">
+                <Button asChild size="sm" title="Discuss these lines">
                   <Link href={composeHref}>
-                    <ChatBubbleIcon /> Discuss
+                    <ChatBubbleIcon /> <span className="max-sm:sr-only">Discuss</span>
                   </Link>
                 </Button>
                 <Button asChild size="sm" variant="ghost" title="Suggest a change">
@@ -256,6 +257,15 @@ export function CodeViewer({
                   repo={repo}
                   sha={sha}
                   refName={refName}
+                  path={path}
+                  start={range.start}
+                  end={range.end}
+                />
+                <CopyLinesImage
+                  key={`img-${range.start}-${range.end}`}
+                  owner={owner}
+                  repo={repo}
+                  sha={sha}
                   path={path}
                   start={range.start}
                   end={range.end}

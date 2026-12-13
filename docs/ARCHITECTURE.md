@@ -437,6 +437,17 @@ only skips blocked pairs, to keep feeds dense.
   `lib/rss.ts` drops removed and held posts again before writing the XML.
 - Both are rendered per request (`force-dynamic`); the CDN may keep a feed
   for 10 minutes.
+- **Snippet images** (F31): `renderCodeImage` in `lib/og.tsx` draws code
+  as a 1200px-wide PNG whose height follows the lines (`lib/code-image.ts`:
+  at most 60 lines of 74 characters, then "+N more lines"), coloured by
+  Shiki's light theme as text runs (`highlightSpans` in `lib/highlight.ts`).
+  `/posts/<id>/code/<n>` draws a post's nth excerpt, read as a signed-out
+  visitor (held, removed or hidden posts are a 404).
+  `/api/code-image?owner&repo&sha&path&start&end` draws the reader's
+  selection: a full SHA, a safe path and at most 120 lines, from a public
+  repository (`getRepo` refuses private ones), the file fetched through the
+  commit-addressed `getContents` cache; it answers `immutable`. The browser
+  sends only coordinates.
 - **GitHub URL swap:** `app/[owner]/[repo]/[[...rest]]/route.ts` catches
   any two-or-more-segment path that no OpenHub route claims (static routes
   win) and answers with a 307 from `swapTarget` (`lib/source.ts`): `tree`

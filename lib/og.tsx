@@ -2,7 +2,14 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import type { PostView } from "@/convex/model";
-import { parsePatch } from "@/lib/source";
+import {
+  CODE_IMAGE_LINE_HEIGHT,
+  CODE_IMAGE_WIDTH,
+  codeImageHeight,
+  codeImageRows,
+  type CodeSpan,
+} from "@/lib/code-image";
+import { parsePatch, shortSha } from "@/lib/source";
 
 /*
  * Share cards (Open Graph images) in the house style: warm paper, the
@@ -324,4 +331,126 @@ export function PlainCardImage() {
       </div>
     </Frame>
   );
+}
+
+/**
+ * "Copy as image" (F31): a snippet on the paper ground, its file and lines
+ * above, highlighted code with line numbers, and the commit and the mark
+ * below. The height follows the lines.
+ */
+export async function renderCodeImage(snippet: {
+  owner: string;
+  repo: string;
+  path: string;
+  commitSha: string;
+  startLine: number;
+  endLine: number;
+  lines: CodeSpan[][];
+}): Promise<ImageResponse> {
+  const { rows, more } = codeImageRows(snippet.lines);
+  const last = snippet.startLine + rows.length - 1;
+  // Satori has no `ch` unit: Geist Mono at 22px is about 13.2px a character.
+  const gutter = 28 + Math.ceil(String(last).length * 13.5) + 18;
+  const height = codeImageHeight(rows.length, more > 0);
+  const node = (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        background: C.bg,
+        padding: 48,
+        fontFamily: "Geist",
+        color: C.ink,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", height: 40, fontSize: 22, color: C.ink2, gap: 10 }}>
+        <span style={{ color: C.ink3 }}>{`${snippet.owner}/${snippet.repo}`}</span>
+        <span style={{ color: C.ink3 }}>·</span>
+        <span style={{ fontFamily: "Geist Mono", fontSize: 20, color: C.ink }}>{snippet.path}</span>
+      </div>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          padding: "22px 0",
+          border: `1px solid ${C.line}`,
+          borderRadius: 18,
+          background: C.surface,
+          fontFamily: "Geist Mono",
+          fontSize: 22,
+        }}
+      >
+        {rows.map((spans, i) => (
+          <div
+            key={i}
+            style={{ display: "flex", height: CODE_IMAGE_LINE_HEIGHT, alignItems: "center", paddingRight: 28 }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                width: gutter,
+                paddingRight: 18,
+                color: C.ink3,
+                flexShrink: 0,
+              }}
+            >
+              {String(snippet.startLine + i)}
+            </div>
+            <span style={{ display: "flex", whiteSpace: "pre" }}>
+              {spans.length === 0
+                ? " "
+                : spans.map((s, j) => (
+                    <span key={j} style={{ color: s.color ?? C.ink }}>
+                      {s.text}
+                    </span>
+                  ))}
+            </span>
+          </div>
+        ))}
+        {more > 0 && (
+          <div
+            style={{
+              display: "flex",
+              height: CODE_IMAGE_LINE_HEIGHT,
+              alignItems: "center",
+              paddingLeft: gutter,
+              color: C.ink3,
+              fontFamily: "Geist",
+              fontSize: 20,
+            }}
+          >
+            {`+${more} more ${more === 1 ? "line" : "lines"}`}
+          </div>
+        )}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "auto" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 30,
+              height: 30,
+              borderRadius: 8,
+              background: C.ink,
+              color: C.bg,
+              fontFamily: "Geist Mono",
+              fontSize: 14,
+            }}
+          >
+            {"<>"}
+          </div>
+          <div style={{ fontFamily: "Newsreader", fontSize: 26 }}>OpenHub</div>
+        </div>
+        <div style={{ display: "flex", fontFamily: "Geist Mono", fontSize: 18, color: C.ink3 }}>
+          {`L${snippet.startLine}${snippet.endLine !== snippet.startLine ? `–${snippet.endLine}` : ""} @ ${shortSha(snippet.commitSha)}`}
+        </div>
+      </div>
+    </div>
+  );
+  return new ImageResponse(node, { width: CODE_IMAGE_WIDTH, height, fonts: await loadFonts() });
 }

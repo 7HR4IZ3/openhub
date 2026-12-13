@@ -214,6 +214,12 @@ after a deploy that touches it.
       with the change (after sign-in). `https://<openhub>/settings/profile`
       and `https://<openhub>/<owner>` alone answer 404.
 
+- [ ] In the reader, select lines and tap the picture icon: the clipboard
+      holds a PNG of those lines (paste into a chat). In Firefox or where
+      copying images is refused, the PNG downloads instead. A post's "…" →
+      Copy as image does the same for its code; with several files it asks
+      which. A private repository's lines (edit the URL) answer 404.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

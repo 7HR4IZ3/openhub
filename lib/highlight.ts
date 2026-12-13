@@ -1,5 +1,6 @@
 import "server-only";
-import { bundledLanguages, codeToHtml, type BundledLanguage } from "shiki";
+import { bundledLanguages, codeToHtml, codeToTokens, type BundledLanguage } from "shiki";
+import { plainSpans, type CodeSpan } from "@/lib/code-image";
 
 export const SHIKI_THEMES = { light: "github-light", dark: "github-dark-dimmed" } as const;
 
@@ -20,9 +21,7 @@ export async function highlightFile(code: string, lang: string): Promise<string>
   const known = lang in bundledLanguages;
   if (!known || lineCount > HIGHLIGHT_LINE_LIMIT) {
     const lines = code.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n");
-    const body = lines
-      .map((l, i) => `<span class="line" data-line="${i + 1}">${escapeHtml(l)}</span>`)
-      .join("\n");
+    const body = lines.map((l, i) => `<span class="line" data-line="${i + 1}">${escapeHtml(l)}</span>`).join("\n");
     return `<pre class="shiki"><code>${body}</code></pre>`;
   }
   return codeToHtml(code.replace(/\r\n?/g, "\n").replace(/\n$/, ""), {
@@ -37,4 +36,15 @@ export async function highlightFile(code: string, lang: string): Promise<string>
       },
     ],
   });
+}
+
+/**
+ * Colours a snippet for a picture (F31): each line as runs of text with
+ * the light theme's colour. Unknown languages come back uncoloured.
+ */
+export async function highlightSpans(code: string, lang: string): Promise<CodeSpan[][]> {
+  const text = code.replace(/\r\n?/g, "\n").replace(/\n$/, "");
+  if (!(lang in bundledLanguages)) return plainSpans(text);
+  const { tokens } = await codeToTokens(text, { lang: lang as BundledLanguage, theme: SHIKI_THEMES.light });
+  return tokens.map((line) => line.map((t) => ({ text: t.content, color: t.color ?? null })));
 }

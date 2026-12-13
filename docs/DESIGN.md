@@ -352,6 +352,13 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   selection toolbar adds an accent bubble count for posts about those
   lines; it opens the panel filtered, with a mono `lines 14–16 ×` chip that
   clears the filter. Raw and Wrap in the file bar are icon buttons.
+- **Copy as image** (`components/posts/copy-as-image.tsx`): the reader's
+  selection toolbar has an outline picture icon after Save, and a post's
+  "…" menu has "Copy as image" (a submenu of files when it quotes several).
+  Both put a PNG on the clipboard, or download it where the browser can't
+  copy images; the icon becomes an accent check, the item says "Image
+  copied" or "Image saved", and a failure turns it danger red. On phones the
+  toolbar's Discuss is icon-only, like Permalink and GitHub.
 - **Profile** (`components/posts/profile-view.tsx`): under the name, the
   bio in Geist Sans and a row with the website (an outline link icon,
   accent) and the join date. Route tabs Posts, Replies and Collections.
@@ -408,3 +415,8 @@ and wordmark on the left and the repository in ink-3 on the right. Profile
 cards put the bio in the serif and the counts at the bottom; collection
 cards lead with "A collection by @login", the title at 64px and the
 description in Geist Sans. Anything not public shows the tagline alone.
+
+Snippet images (`renderCodeImage`) share the palette: 48px margins,
+`owner/repo` in ink-3 and the path in Geist Mono over a bordered 18px-corner
+panel of code at 22px on a 34px line, numbers right-aligned in ink-3, and the
+mark and wordmark at the foot with `L10–27 @ abc1234` on the right.
