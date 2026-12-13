@@ -32,21 +32,22 @@ for concentrating, so it is quiet and dense.
 
 ## Tokens (`app/globals.css`)
 
-| Token                     | Light                             | Dark                              | Use                                                      |
-| ------------------------- | --------------------------------- | --------------------------------- | -------------------------------------------------------- |
-| `bg`                      | `#faf9f6`                         | `#151412`                         | Page (warm paper)                                        |
-| `surface`                 | `#ffffff`                         | `#1b1a18`                         | Cards, inputs, menus                                     |
-| `sunken`                  | `#f3f1ec`                         | `#100f0e`                         | Hover, inline code, skeletons                            |
-| `ink` / `ink-2` / `ink-3` | `#1f1e1c` / `#57534e` / `#8a857d` | `#ecebe6` / `#b6b1a8` / `#847f78` | Text levels                                              |
-| `line` / `line-strong`    | `#e8e5df` / `#d6d2ca`             | `#2a2825` / `#3a3733`             | Rules and borders                                        |
-| `accent`                  | `#1f4fd1`                         | `#8aa7ff`                         | Links, focus                                             |
-| `like`                    | `#d0335e`                         | `#f0608a`                         | Like reaction                                            |
-| `til`                     | `#b7791f`                         | `#f2b84b`                         | TIL reaction                                             |
-| `bug`                     | `#2f855a`                         | `#5fcf8f`                         | Bug? reaction                                            |
-| `clean`                   | `#0e7c86`                         | `#4fd1db`                         | Older "clean" reactions, in the list of who reacted      |
-| `wow`                     | `#7c3aed`                         | `#b794f6`                         | Older "mind-blown" reactions, in the list of who reacted |
-| `mark`                    | `#fff3c9`                         | `#3a3218`                         | Selected lines                                           |
-| `added` / `removed`       | `#e3f4e8` / `#fbe9e7`             | `#15301f` / `#3a1c19`             | Diff lines in a suggestion or a diff post                |
+| Token                     | Light                                                                | Dark                                         | Use                                                      |
+| ------------------------- | -------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------- |
+| `bg`                      | `#faf9f6`                                                            | `#151412`                                    | Page (warm paper)                                        |
+| `surface`                 | `#ffffff`                                                            | `#1b1a18`                                    | Cards, inputs, menus                                     |
+| `sunken`                  | `#f3f1ec`                                                            | `#100f0e`                                    | Hover, inline code, skeletons                            |
+| `ink` / `ink-2` / `ink-3` | `#1f1e1c` / `#57534e` / `#8a857d`                                    | `#ecebe6` / `#b6b1a8` / `#847f78`            | Text levels                                              |
+| `line` / `line-strong`    | `#e8e5df` / `#d6d2ca`                                                | `#2a2825` / `#3a3733`                        | Rules and borders                                        |
+| `accent`                  | `#1f4fd1`                                                            | `#8aa7ff`                                    | Links, focus                                             |
+| `like`                    | `#d0335e`                                                            | `#f0608a`                                    | Like reaction                                            |
+| `til`                     | `#b7791f`                                                            | `#f2b84b`                                    | TIL reaction                                             |
+| `bug`                     | `#2f855a`                                                            | `#5fcf8f`                                    | Bug? reaction                                            |
+| `clean`                   | `#0e7c86`                                                            | `#4fd1db`                                    | Older "clean" reactions, in the list of who reacted      |
+| `wow`                     | `#7c3aed`                                                            | `#b794f6`                                    | Older "mind-blown" reactions, in the list of who reacted |
+| `mark`                    | `#fff3c9`                                                            | `#3a3218`                                    | Selected lines                                           |
+| `added` / `removed`       | `#e3f4e8` / `#fbe9e7`                                                | `#15301f` / `#3a1c19`                        | Diff lines in a suggestion or a diff post                |
+| `avatar-1`…`avatar-6`     | soft blue, rose, amber, green, teal, violet, each with a deep `-ink` | the same hues, deep, each with a pale `-ink` | Avatars without a photo                                  |
 
 The theme follows the system setting (`prefers-color-scheme`).
 
@@ -110,6 +111,20 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 
 ### Social components
 
+- **Post cards** (`components/posts/post-card.tsx`): the avatar column, then
+  the name line, text and attachments. On phones the attachments (code,
+  diffs, images, polls, quoted posts) start under the avatar instead of
+  beside it, so code gets the full width; the name line, text and actions
+  stay beside the avatar. Not where a thread line runs down the avatar
+  column.
+- **Avatars** (`components/ui/avatar.tsx`): a person without a photo gets
+  their initial, in one of six hue pairs (`avatar-1`…`avatar-6`) chosen
+  from their login, so the same person always has the same colour.
+- **Code and diff cards** (`components/posts/source-card.tsx`,
+  `diff-card.tsx`): the lines, ref and commit, and licence sit in the
+  header in small mono `ink-3` from 640px, before the buttons, and in a
+  footer row on phones (`CardMeta`).
+
 - **Post actions** (`components/posts/post-card.tsx`): one row of outline
   icons: the three reactions, Reply and Repost on the left, Bookmark and
   Share on the right. Counts
@@ -146,8 +161,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   commit or comparison on GitHub. The body is a unified diff in Geist Mono:
   old and new line numbers, then a + or −, with added lines on `added`,
   removed on `removed` and each `@@` hunk header in a sunken band. Long
-  diffs collapse behind the chevron. The footer has the commits in mono
-  (`@ abc1234`, or `abc1234…def5678` for a comparison) and the licence. In
+  diffs collapse behind the chevron. The commits in mono (`@ abc1234`, or
+  `abc1234…def5678` for a comparison) and the licence sit in the header from
+  640px, and in a footer on phones. In
   Write the change icon (two branches joined by arrows) opens a panel with
   two tabs, Compare and Edit. Compare takes a repository and a base and a
   head, each a branch, tag or commit, the head optionally in a fork
@@ -200,7 +216,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   icon (hidden once the post holds four excerpts), which opens a link field
   under it; the excerpt then shows under the option as a source card
   collapsed after 6 lines, with × to drop it. In a post the same card sits
-  under the option's pill or result row; voting stays a tap on the row.
+  under the option's pill or result row; voting stays a tap on the row. The
+  option's card hangs 16px in from the option, behind a 2px accent rule, so
+  it reads as that option's and not the post's.
 - **Editing** (`components/posts/edit-post.tsx`): your own post's "…" menu
   has Edit post for 10 minutes. It swaps the text for a bordered textarea in
   the post's serif, with the characters left, × and a solid ✓ below on the
@@ -320,7 +338,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   name in semibold, and the week's post count with a reply glyph on the
   right. Both hide when empty. "Start here" (a hash glyph) follows: the
   starting-point searches as mono pills, one sideways-scrolling row on
-  phones. Then GitHub's "New this week" (a sparkle glyph). An `owner/repo`
+  phones. From 1024px they move to the right rail
+  (`components/discovery/starting-points.tsx`), which Explore otherwise
+  leaves empty. Then GitHub's "New this week" (a sparkle glyph). An `owner/repo`
   query offers the repository with a repository glyph above the results.
   The right rail's "New this week" has the same glyph and a chevron to
   Explore, and is left out when GitHub has nothing new. On Explore the rail
@@ -435,7 +455,8 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   confirm. The log reads "@mod removed “…” · 2h" with Restore or Unsuspend
   while the action is in effect.
 - **Privacy settings** (`components/settings/privacy-view.tsx`,
-  `/settings/privacy`): tabs Blocked, Muted, Repositories and Words, each
+  `/settings/privacy`): tabs Blocked, Muted, Repos and Words (short enough
+  that all five fit a phone with GitHub), each
   with one line on what it does. People rows have an outline Unblock or
   Unmute pill (text, because an icon would be ambiguous there); repository
   and word rows have an × icon. Words has a field and a Mute button on top.

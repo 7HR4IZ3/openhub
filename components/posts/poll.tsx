@@ -111,22 +111,23 @@ export function PollFields({
                 </div>
               )}
               {code && source && (
-                <SourceCard
-                  source={source}
-                  collapseAfter={6}
-                  className="mt-2"
-                  actions={
-                    <button
-                      type="button"
-                      onClick={() => code.remove(i)}
-                      aria-label={`Remove option ${i + 1}'s code`}
-                      title="Remove"
-                      className={CARD_ACTION}
-                    >
-                      <Cross2Icon />
-                    </button>
-                  }
-                />
+                <OptionCode>
+                  <SourceCard
+                    source={source}
+                    collapseAfter={6}
+                    actions={
+                      <button
+                        type="button"
+                        onClick={() => code.remove(i)}
+                        aria-label={`Remove option ${i + 1}'s code`}
+                        title="Remove"
+                        className={CARD_ACTION}
+                      >
+                        <Cross2Icon />
+                      </button>
+                    }
+                  />
+                </OptionCode>
               )}
             </li>
           );
@@ -251,7 +252,11 @@ export function PollCard({ post, className }: { post: PostView; className?: stri
               </button>
             )}
             {/* The option's code: voting stays a tap on the row above. */}
-            {option.source && <SourceCard source={option.source} collapseAfter={6} className="mt-1.5 mb-1" />}
+            {option.source && (
+              <OptionCode>
+                <SourceCard source={option.source} collapseAfter={6} />
+              </OptionCode>
+            )}
           </li>
         ))}
       </ul>
@@ -279,11 +284,23 @@ export function PollPreview({ poll, sources = [] }: { poll: PollDraft; sources?:
             <div className="flex h-9 items-center justify-center truncate rounded-full border border-accent/60 px-4 text-[15px] font-semibold text-accent">
               {option.trim() || `Option ${i + 1}`}
             </div>
-            {sources[i] && <SourceCard source={sources[i]} collapseAfter={6} className="mt-1.5 mb-1" />}
+            {sources[i] && (
+              <OptionCode>
+                <SourceCard source={sources[i]} collapseAfter={6} />
+              </OptionCode>
+            )}
           </li>
         ))}
       </ul>
       <p className="mt-2 text-[13px] text-ink-3">0 votes · {label} left</p>
     </div>
   );
+}
+
+/**
+ * An option's code, hung under its option by an accent rule, so it reads as
+ * that option's and not the post's.
+ */
+function OptionCode({ children }: { children: React.ReactNode }) {
+  return <div className="mt-1.5 mb-1 ml-4 border-l-2 border-accent/35 pl-3">{children}</div>;
 }

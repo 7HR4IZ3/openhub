@@ -24,7 +24,8 @@ const PAGE = 40;
 const TABS: { key: Tab; label: string }[] = [
   { key: "blocked", label: "Blocked" },
   { key: "user", label: "Muted" },
-  { key: "repo", label: "Repositories" },
+  // Short enough that all five tabs fit a phone.
+  { key: "repo", label: "Repos" },
   { key: "word", label: "Words" },
   { key: "github", label: "GitHub" },
 ];

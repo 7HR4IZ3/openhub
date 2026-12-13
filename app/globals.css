@@ -23,6 +23,19 @@
   --danger: #b42318;
   --added: #e3f4e8;
   --removed: #fbe9e7;
+  /* Avatars without a photo: a soft background and a deep letter, one pair per hue. */
+  --avatar-1: #e3eafb;
+  --avatar-1-ink: #2a4aa8;
+  --avatar-2: #fbe4ea;
+  --avatar-2-ink: #a3304f;
+  --avatar-3: #f8ecd2;
+  --avatar-3-ink: #8a5a12;
+  --avatar-4: #e0f1e6;
+  --avatar-4-ink: #2b6e48;
+  --avatar-5: #dcf0f1;
+  --avatar-5-ink: #1f6b72;
+  --avatar-6: #ece4fb;
+  --avatar-6-ink: #5e36b5;
   color-scheme: light;
 }
 
@@ -48,6 +61,18 @@
     --danger: #f97066;
     --added: #15301f;
     --removed: #3a1c19;
+    --avatar-1: #1f2a4a;
+    --avatar-1-ink: #a9bfff;
+    --avatar-2: #45202b;
+    --avatar-2-ink: #f5a3b9;
+    --avatar-3: #3d2f14;
+    --avatar-3-ink: #f2cc80;
+    --avatar-4: #183626;
+    --avatar-4-ink: #8fdcae;
+    --avatar-5: #133a3d;
+    --avatar-5-ink: #86dde3;
+    --avatar-6: #2e2347;
+    --avatar-6-ink: #cbb3f7;
     color-scheme: dark;
   }
 }
@@ -73,6 +98,18 @@
   --color-danger: var(--danger);
   --color-added: var(--added);
   --color-removed: var(--removed);
+  --color-avatar-1: var(--avatar-1);
+  --color-avatar-1-ink: var(--avatar-1-ink);
+  --color-avatar-2: var(--avatar-2);
+  --color-avatar-2-ink: var(--avatar-2-ink);
+  --color-avatar-3: var(--avatar-3);
+  --color-avatar-3-ink: var(--avatar-3-ink);
+  --color-avatar-4: var(--avatar-4);
+  --color-avatar-4-ink: var(--avatar-4-ink);
+  --color-avatar-5: var(--avatar-5);
+  --color-avatar-5-ink: var(--avatar-5-ink);
+  --color-avatar-6: var(--avatar-6);
+  --color-avatar-6-ink: var(--avatar-6-ink);
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
   --font-serif: var(--font-newsreader), "Iowan Old Style", Georgia, serif;

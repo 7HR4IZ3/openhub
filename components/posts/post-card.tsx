@@ -195,23 +195,26 @@ export function PostCard({
           )}
           {detail && history && <EditHistory postId={post._id} />}
 
-          {detail ? (
-            <CommentableSources post={post} />
-          ) : post.sources.length > 1 ? (
-            <SourceTabs sources={post.sources} className="mt-3" />
-          ) : (
-            post.sources.map((source, i) => (
-              <SourceCard key={i} source={source} className="mt-3" collapseAfter={detail ? 40 : 14} />
-            ))
-          )}
+          {/* On phones attachments use the avatar column's width too, except where a thread line runs down it. */}
+          <div className={cn(!threaded && "max-sm:-ml-[52px]")}>
+            {detail ? (
+              <CommentableSources post={post} />
+            ) : post.sources.length > 1 ? (
+              <SourceTabs sources={post.sources} className="mt-3" />
+            ) : (
+              post.sources.map((source, i) => (
+                <SourceCard key={i} source={source} className="mt-3" collapseAfter={detail ? 40 : 14} />
+              ))
+            )}
 
-          {post.images.length > 0 && <PostImages images={post.images} className="mt-3" />}
+            {post.images.length > 0 && <PostImages images={post.images} className="mt-3" />}
 
-          {post.diff && <DiffCard diff={post.diff} className="mt-3" collapseAfter={detail ? 60 : 16} />}
+            {post.diff && <DiffCard diff={post.diff} className="mt-3" collapseAfter={detail ? 60 : 16} />}
 
-          {post.poll && <PollCard post={post} />}
+            {post.poll && <PollCard post={post} />}
 
-          {post.quoted && <QuotedPost quoted={post.quoted} className="mt-3" />}
+            {post.quoted && <QuotedPost quoted={post.quoted} className="mt-3" />}
+          </div>
 
           {variant === "feed" && !post.isReply && post.threadCount > 0 && (
             <Link

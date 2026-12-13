@@ -3,7 +3,8 @@ import Link from "next/link";
 import { SparkleIcon } from "@/components/ui/action-icons";
 import { Suspense } from "react";
 import { trendingRepos } from "@/lib/github";
-import { HiddenOn } from "@/components/shell/hidden-on";
+import { HiddenOn, ShownOn } from "@/components/shell/hidden-on";
+import { StartingPoints } from "./starting-points";
 import { RepoRow } from "./repo-row";
 
 export function SearchBox({ defaultValue, autoFocus }: { defaultValue?: string; autoFocus?: boolean }) {
@@ -83,6 +84,9 @@ export function RightRail() {
           <Trending />
         </Suspense>
       </HiddenOn>
+      <ShownOn paths={["/explore"]}>
+        <StartingPoints rail />
+      </ShownOn>
       <p className="px-1 text-[12px] leading-relaxed text-ink-3">
         Code shown on OpenHub is read from GitHub. Quoted code links back to its repository, commit and license.
       </p>

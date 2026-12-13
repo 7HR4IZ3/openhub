@@ -4,25 +4,17 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
 import { SearchBox } from "@/components/discovery/right-rail";
 import { RepoRow } from "@/components/discovery/repo-row";
+import { StartingPoints } from "@/components/discovery/starting-points";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
 import { PeopleResults, PostResults } from "@/components/discovery/search-results";
 import { Trending } from "@/components/discovery/trending";
-import { HashIcon, RepoIcon, SparkleIcon } from "@/components/ui/action-icons";
+import { RepoIcon, SparkleIcon } from "@/components/ui/action-icons";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Tabs } from "@/components/ui/tabs";
 import { searchRepos, trendingRepos, type RepoSummary } from "@/lib/github";
 import { isValidRepoPart, parseGitHubBlobUrl, readerBlobUrl } from "@/lib/source";
 
 export const metadata: Metadata = { title: "Explore" };
-
-const STARTING_POINTS = [
-  "language:rust stars:>5000",
-  "topic:compiler",
-  "topic:database stars:>2000",
-  "language:go topic:cli",
-  "topic:game-engine",
-  "language:python topic:machine-learning",
-];
 
 /** Sends pasted GitHub links and `owner/repo` straight to the reader. */
 function directTarget(q: string): string | null {
@@ -108,22 +100,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
       {!q && <Trending />}
 
-      {!q && (
-        <section aria-label="Starting points" className="border-b border-line">
-          <SectionTitle icon={<HashIcon className="size-[18px]" />}>Start here</SectionTitle>
-          <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-4 sm:flex-wrap">
-            {STARTING_POINTS.map((s) => (
-              <Link
-                key={s}
-                href={`/explore?q=${encodeURIComponent(s)}`}
-                className="shrink-0 rounded-full border border-line px-3 py-1.5 font-mono text-[12px] text-ink-2 transition-colors hover:border-accent hover:text-accent"
-              >
-                {s}
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* From 1024px the right rail shows these instead. */}
+      {!q && <StartingPoints className="lg:hidden" />}
 
       {q && tab !== "repos" ? null : error ? (
         <GitHubErrorNote error={error} />

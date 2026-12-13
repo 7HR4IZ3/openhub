@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { PostDiff } from "@/convex/schema";
 import { ShowMore } from "@/components/ui/show-more";
-import { CardActions } from "./source-card";
+import { CardActions, CardMeta } from "./source-card";
 import { parsePatch, readerBlobUrl, shortSha } from "@/lib/source";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +20,7 @@ function githubChangeUrl(d: DiffView): string {
 /**
  * One file's change in a post: the file and its `+n −m` above a unified
  * diff, added lines on `added`, removed on `removed`, hunks in a sunken
- * band; the commits and licence below.
+ * band; the commits and licence in the header, or below it on phones.
  */
 export function DiffCard({
   diff,
@@ -40,6 +40,16 @@ export function DiffCard({
   const shown = collapsed ? rows.slice(0, collapseAfter) : rows;
   const fileName = diff.path.split("/").pop();
   const dir = diff.path.slice(0, diff.path.length - (fileName?.length ?? 0));
+  const meta = (
+    <>
+      <span title={diff.baseSha ? `${diff.baseSha}...${diff.headSha}` : diff.headSha}>
+        {diff.baseSha
+          ? `${shortSha(diff.baseSha)}…${diff.fork ? `${diff.fork.owner}:` : ""}${shortSha(diff.headSha)}`
+          : `@ ${shortSha(diff.headSha)}`}
+      </span>
+      {diff.license && <span>{diff.license}</span>}
+    </>
+  );
   return (
     <figure className={cn("overflow-hidden rounded-xl border border-line bg-surface", className)}>
       <figcaption className="flex items-center gap-2 border-b border-line px-3 py-2 text-[13px]">
@@ -59,6 +69,7 @@ export function DiffCard({
             <span className="font-medium">{fileName}</span>
           </Link>
         </div>
+        <CardMeta place="header">{meta}</CardMeta>
         <span className="shrink-0 font-mono text-[12px] tabular-nums">
           <span className="text-bug">+{diff.additions}</span> <span className="text-danger">−{diff.deletions}</span>
         </span>
@@ -105,14 +116,7 @@ export function DiffCard({
         </table>
       </div>
       {collapsed && <ShowMore onClick={() => setExpanded(true)} label="Show the whole change" className="py-1" />}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-1.5 font-mono text-[11px] text-ink-3">
-        <span title={diff.baseSha ? `${diff.baseSha}...${diff.headSha}` : diff.headSha}>
-          {diff.baseSha
-            ? `${shortSha(diff.baseSha)}…${diff.fork ? `${diff.fork.owner}:` : ""}${shortSha(diff.headSha)}`
-            : `@ ${shortSha(diff.headSha)}`}
-        </span>
-        {diff.license && <span>{diff.license}</span>}
-      </div>
+      <CardMeta place="footer">{meta}</CardMeta>
     </figure>
   );
 }

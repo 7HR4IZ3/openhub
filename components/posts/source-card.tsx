@@ -43,6 +43,16 @@ export function SourceCard({
   const reader = readerBlobUrl(source.owner, source.repo, source.commitSha, source.path, range);
   const fileName = source.path.split("/").pop();
   const dir = source.path.slice(0, source.path.length - (fileName?.length ?? 0));
+  const meta = (
+    <>
+      <span>{formatLineLabel(range)}</span>
+      <span title={source.commitSha}>
+        {source.ref && source.ref !== source.commitSha ? `${source.ref} @ ` : "@ "}
+        {shortSha(source.commitSha)}
+      </span>
+      {source.license && <span>{source.license}</span>}
+    </>
+  );
   return (
     <figure className={cn("overflow-hidden rounded-xl border border-line bg-surface", className)}>
       <figcaption className="flex items-center gap-2 border-b border-line px-3 py-2 text-[13px]">
@@ -57,6 +67,7 @@ export function SourceCard({
             <span className="font-medium">{fileName}</span>
           </Link>
         </div>
+        <CardMeta place="header">{meta}</CardMeta>
         {source.proposed !== undefined && (
           <span
             className="shrink-0 rounded-full border border-line-strong px-2 py-px text-[11px] font-medium text-ink-2"
@@ -93,15 +104,23 @@ export function SourceCard({
           {...lines}
         />
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-1.5 font-mono text-[11px] text-ink-3">
-        <span>{formatLineLabel(range)}</span>
-        <span title={source.commitSha}>
-          {source.ref && source.ref !== source.commitSha ? `${source.ref} @ ` : "@ "}
-          {shortSha(source.commitSha)}
-        </span>
-        {source.license && <span>{source.license}</span>}
-      </div>
+      <CardMeta place="footer">{meta}</CardMeta>
     </figure>
+  );
+}
+
+/**
+ * A card's lines, commit and licence. From 640px they sit in the header,
+ * before its buttons, so the card spends no row on them; on phones, where
+ * the header has no room, in a footer row.
+ */
+export function CardMeta({ place, children }: { place: "header" | "footer"; children: React.ReactNode }) {
+  return place === "header" ? (
+    <span className="hidden shrink-0 items-center gap-2.5 font-mono text-[11px] text-ink-3 sm:flex">{children}</span>
+  ) : (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-1.5 font-mono text-[11px] text-ink-3 sm:hidden">
+      {children}
+    </div>
   );
 }
 
