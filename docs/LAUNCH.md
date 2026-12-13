@@ -366,6 +366,19 @@ after a deploy that touches it.
       and `#topic`. Preview and the posted card look the same as before:
       the GitHub link opens in the reader with a short label.
 
+### One composer
+
+- [ ] Home and a post's replies use the same form. Reply with code: tap the
+      code icon, type `owner/repo/`, pick a file, tap two lines, Add, then
+      Reply. The reply shows the excerpt and appears on your profile's
+      Replies tab.
+- [ ] Paste a GitHub link with `#L10-L20` into the code field: the file opens
+      scrolled to those lines, already chosen. A private repository's link
+      says it wasn't found.
+- [ ] Edit a post within the edit window: the field looks like the
+      composer's; Escape cancels, ⌘/Ctrl+Enter saves.
+- [ ] "Open in Write" from the composer carries the text and code over.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

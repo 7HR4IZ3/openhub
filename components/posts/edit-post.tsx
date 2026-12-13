@@ -17,7 +17,10 @@ export function canEdit(post: PostView, now: number) {
   return now > 0 && post.viewerIsAuthor && !post.removed && now - post.createdAt < EDIT_WINDOW_MS;
 }
 
-/** Edits a post's text in place. Escape cancels; ⌘/Ctrl+Enter saves. */
+/**
+ * Edits a post's text in place, styled like the composer: the same serif
+ * field and a toolbar line. Escape cancels; ⌘/Ctrl+Enter saves.
+ */
 export function PostEditor({ post, onDone, className }: { post: PostView; onDone: () => void; className?: string }) {
   const edit = useMutation(api.posts.edit);
   const id = useId();
@@ -72,9 +75,9 @@ export function PostEditor({ post, onDone, className }: { post: PostView; onDone
           }
         }}
         rows={2}
-        className="block w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 font-serif text-[17px] leading-relaxed focus:border-accent focus:outline-none"
+        className="block w-full resize-none bg-transparent py-1.5 font-serif text-[19px] leading-relaxed placeholder:text-ink-3 focus:outline-none"
       />
-      <div className="mt-1.5 flex items-center justify-end gap-2">
+      <div className="mt-1 flex items-center justify-end gap-2 border-t border-line pt-2">
         {error && (
           <p role="alert" className="mr-auto text-[13px] text-danger">
             {error}

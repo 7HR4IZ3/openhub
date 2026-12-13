@@ -58,6 +58,13 @@ each working session.
   colour for excerpts comes from the server (`/api/highlight`); first pages
   of posts render on the server as the reader (`<Seeded>`, `ServerSession`);
   post text is parsed by `lib/post-text.ts` instead of react-markdown.
+- Owner's UI requests (December 2026), in progress: post cards share one
+  left edge (done); one composer for posts, replies and edits with a
+  single code field (done: `PostComposer`, `CodeField`). Next: the same
+  field on Write and a clearer snippet edit button; the reader (mobile
+  range selection, branch selector, comparing branches and forks, posting
+  from a comparison); an app-like feel; then more performance work, F36
+  and the Phase 5 plan.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

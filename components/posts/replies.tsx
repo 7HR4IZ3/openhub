@@ -11,7 +11,7 @@ import type { PostView } from "@/convex/model";
 import { AnsweredIcon } from "@/components/ui/action-icons";
 import { SignInLink, useViewer } from "@/components/shell/account";
 import { formatCount } from "@/lib/utils";
-import { Composer } from "./composer";
+import { PostComposer } from "./post-composer";
 import { useLineReply } from "./line-comments";
 import { PostCard, type AnswerFor } from "./post-card";
 import { PostSkeletons } from "./post-list";
@@ -103,14 +103,9 @@ function ReplyBox({ post }: { post: PostView }) {
   }
   return (
     <div className="border-b border-line px-4 py-3">
-      {post.author && (
-        <p className="mb-1 text-[13px] text-ink-3 sm:ml-[52px]">
-          Replying to <span className="text-accent">@{post.author.login}</span>
-        </p>
-      )}
-      <Composer
+      <PostComposer
         replyToId={post._id}
-        compact
+        replyToLogin={post.author?.login ?? null}
         placeholder={lineReply?.anchor ? "Reply about these lines" : "Post your reply"}
         anchor={lineReply?.anchor ?? null}
         onClearAnchor={() => lineReply?.setAnchor(null)}

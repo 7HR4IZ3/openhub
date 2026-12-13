@@ -16,7 +16,7 @@ type Listing = { owner: string; repo: string; sha: string; paths: string[]; trun
 // Listings already loaded in this tab, by `owner/repo@sha`.
 const loaded = new Map<string, Promise<Listing>>();
 
-function listFiles(r: PickerRepo): Promise<Listing> {
+export function listFiles(r: PickerRepo): Promise<Listing> {
   const key = `${r.owner}/${r.repo}@${r.sha ?? ""}`.toLowerCase();
   let p = loaded.get(key);
   if (!p) {

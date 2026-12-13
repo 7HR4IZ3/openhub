@@ -137,6 +137,21 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   own page the row sits under a hairline; who reacted and the quotes open
   from the "…" menu ("See reactions", "See quotes"), which signed-out
   readers get too, with only those and the copy items.
+- **Composer** (`components/posts/post-composer.tsx`): one form for new
+  posts on Home and for replies under a post, as on Twitter: the avatar,
+  "Replying to @login" for replies, a borderless Newsreader field, then a
+  hairline and a toolbar of outline icons (add code, images or a video, a
+  poll, a question, and "Open in Write" for threads, changes and
+  scheduling), with the count and Post or Reply on the right. Replies drop
+  the poll and question. A reply can carry code, so it reads as a post in
+  its own right. Editing a post (`edit-post.tsx`) uses the same field and
+  hairline, with × and a check.
+- **Code field** (`components/posts/code-field.tsx`): one input for
+  repository, file and lines (`owner/repo/path/to/file.ts:10-24`, or a
+  pasted GitHub link). It suggests repositories, then files; once the path
+  names a file, the file shows below in a 288px scroll box. Tap a line to
+  start the range and another to end it (shift-click extends); the field's
+  text follows. Add takes the range; Enter adds and Escape closes.
 - **Post text** (`components/posts/post-body.tsx`): `@login` links to the
   profile and `#topic` to `/t/<topic>` (not in code, not `#123`; the rule
   is `findHashtags` in `lib/source.ts`). A link to a GitHub repository,

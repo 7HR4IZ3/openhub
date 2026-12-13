@@ -1314,3 +1314,46 @@ export function parseHighlightBatch(body: unknown): HighlightItem[] | null {
   }
   return out;
 }
+
+/**
+ * What the code field has so far: `owner/repo`, then optionally `@ref`, a
+ * `/path`, and `:10-24` (or `#L10-L24`) for lines. A GitHub file link works
+ * too. `path` is what was typed after the repository, possibly partial
+ * (null before a `/`); `lines` is null until a line number is typed.
+ */
+export type CodeInput = {
+  owner: string;
+  repo: string;
+  ref: string | null;
+  path: string | null;
+  lines: LineRange | null;
+};
+
+export function parseCodeInput(input: string): CodeInput | null {
+  const text = input.trim();
+  if (/^https?:\/\//i.test(text)) {
+    const blob = parseGitHubBlobUrl(text);
+    if (blob) return { owner: blob.owner, repo: blob.repo, ref: blob.ref, path: blob.path, lines: blob.range };
+    const repo = parseGitHubRepoInput(text);
+    return repo ? { ...repo, ref: null, path: null, lines: null } : null;
+  }
+  const m =
+    /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)(?:@([^/\s:#]+))?(?:\/([^:#\s]*))?(?:(?::|#L?)(\d+)(?:-L?(\d+))?)?$/.exec(
+      text,
+    );
+  if (!m || !isValidRepoPart(m[1]!) || !isValidRepoPart(m[2]!)) return null;
+  const start = m[5] === undefined ? null : Number(m[5]);
+  const end = m[6] === undefined ? start : Number(m[6]);
+  const lines =
+    start !== null && end !== null && start >= 1 ? { start: Math.min(start, end), end: Math.max(start, end) } : null;
+  return { owner: m[1]!, repo: m[2]!, ref: m[3] ?? null, path: m[4] ?? null, lines };
+}
+
+/** Writes a code field's value back: `owner/repo@ref/path:10-24`. */
+export function formatCodeInput(c: CodeInput): string {
+  let s = `${c.owner}/${c.repo}`;
+  if (c.ref) s += `@${c.ref}`;
+  if (c.path !== null) s += `/${c.path}`;
+  if (c.lines) s += c.lines.start === c.lines.end ? `:${c.lines.start}` : `:${c.lines.start}-${c.lines.end}`;
+  return s;
+}

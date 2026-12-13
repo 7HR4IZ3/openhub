@@ -4,7 +4,7 @@ import Link from "next/link";
 import { SearchGlyph } from "@/components/ui/nav-icons";
 import { Button } from "@/components/ui/button";
 import { SignInLink, useViewer } from "@/components/shell/account";
-import { Composer } from "./composer";
+import { PostComposer } from "./post-composer";
 
 /** Top of the home feed: a composer when signed in, a short introduction when not. */
 export function HomeIntro() {
@@ -13,7 +13,7 @@ export function HomeIntro() {
   if (viewer) {
     return (
       <div className="border-b border-line px-4 py-3">
-        <Composer compact onPosted={() => {}} />
+        <PostComposer onPosted={() => {}} />
       </div>
     );
   }

@@ -33,6 +33,7 @@ small, pinned code excerpts that posts quote.
 | `app/api/repos/.../contents`     | Folder listings for the file tree (public repositories only)                                                                                                                                                                                                                                                                                                                                            |
 | `app/api/repos/.../files`        | Every file path at a commit, for Write's file picker (`getFileList`: the git trees API, recursive, at most 20,000)                                                                                                                                                                                                                                                                                      |
 | `app/api/repos/.../refs`         | Branches and tags of a public repository, for Compare suggestions                                                                                                                                                                                                                                                                                                                                       |
+| `app/api/repos/.../file`         | One file's text at a commit (`?path&ref`), for the composer's code field: private repositories refused, first 3,000 lines                                                                                                                                                                                                                                                                               |
 | `app/api/repo-search`            | Public repositories matching a typed name, for Compare and the file picker                                                                                                                                                                                                                                                                                                                              |
 | `app/auth/*`                     | Convex Auth route handlers (sign-in proxy, refresh, sign-out)                                                                                                                                                                                                                                                                                                                                           |
 | `app/signin`                     | GitHub sign-in page                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -339,6 +340,14 @@ listing for the tab. `rankPaths` (`lib/source.ts`) filters it. Choosing a
 file sets `picking` on the tab's draft and opens the reader at the same
 commit, whose selection toolbar then offers "Add to post" even before the
 draft has code; Write clears the flag when it saves the draft again.
+
+The composer's code field (`components/posts/code-field.tsx`) reads one
+value with `parseCodeInput` (`lib/source.ts`): `owner/repo[@ref][/path][:a-b]`
+or a GitHub link. It lists files through the same `/files` route and loads
+the chosen file through `/api/repos/<owner>/<repo>/file?path=&ref=`, which
+refuses private repositories, pins the ref to a commit and returns the text
+for display only. Adding the range keeps the commit; publishing still sends
+coordinates, and Convex fetches the excerpt again.
 
 Suggestions in Write's Compare form and the file picker
 (`components/posts/github-suggest.ts`) come from two routes:
