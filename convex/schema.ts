@@ -296,6 +296,50 @@ export default defineSchema({
     .index("by_post", ["postId"]),
 
   /** One reaction per person per post. */
+  /** Write's drafts on the server, newest first, at most `MAX_DRAFTS` per person. Text and coordinates only. */
+  drafts: defineTable({
+    userId: v.id("users"),
+    bodies: v.array(v.string()),
+    /** Write's query string: each part's pinned code, and the reply or quote. */
+    search: v.string(),
+    context: v.string(),
+    updatedAt: v.number(),
+  }).index("by_user", ["userId", "updatedAt"]),
+
+  /**
+   * Posts to publish later. Parts hold text and code coordinates only: the
+   * code is fetched when the post is published. A row is deleted once its
+   * post is out; a failure stays, with its error, until it is dismissed.
+   */
+  scheduledPosts: defineTable({
+    userId: v.id("users"),
+    parts: v.array(
+      v.object({
+        body: v.string(),
+        sources: v.array(
+          v.object({
+            owner: v.string(),
+            repo: v.string(),
+            commitSha: v.string(),
+            ref: v.union(v.string(), v.null()),
+            path: v.string(),
+            startLine: v.number(),
+            endLine: v.number(),
+          }),
+        ),
+      }),
+    ),
+    quoteOfId: v.union(v.id("posts"), v.null()),
+    question: v.boolean(),
+    poll: v.union(v.object({ options: v.array(v.string()), duration: v.number() }), v.null()),
+    runAt: v.number(),
+    jobId: v.union(v.id("_scheduled_functions"), v.null()),
+    status: v.union(v.literal("pending"), v.literal("failed")),
+    error: v.union(v.string(), v.null()),
+  })
+    .index("by_user", ["userId", "runAt"])
+    .index("by_user_status", ["userId", "status"]),
+
   /** One vote per person per poll, never changed. */
   pollVotes: defineTable({
     postId: v.id("posts"),

@@ -14,6 +14,8 @@ export type Draft = {
   context: string;
   /** How many excerpts each part has. */
   partSources: number[];
+  /** The same draft on the server, once saved there. */
+  draftId?: string;
 };
 
 const KEY = "openhub:draft";
@@ -25,7 +27,8 @@ function parse(raw: string | null): Draft | null {
     if (!Array.isArray(d.bodies) || !d.bodies.every((b) => typeof b === "string")) return null;
     if (typeof d.search !== "string" || typeof d.context !== "string") return null;
     const partSources = Array.isArray(d.partSources) ? d.partSources.map((n) => Number(n) || 0) : [];
-    return { bodies: d.bodies, search: d.search, context: d.context, partSources };
+    const draftId = typeof d.draftId === "string" ? d.draftId : undefined;
+    return { bodies: d.bodies, search: d.search, context: d.context, partSources, draftId };
   } catch {
     return null;
   }

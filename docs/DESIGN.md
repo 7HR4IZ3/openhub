@@ -125,6 +125,14 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   folder or file opens in the reader, keeping the line range; a bare one
   shows as `owner/repo/…/file#L1-L9` in Geist Mono. Other links open in a
   new tab.
+- **Drafts and scheduling:** Write's header has a page icon that opens
+  `/compose/drafts`. Its bottom row has a clock (not when replying): it adds
+  a bordered row with the native date-and-time field, an hour ahead on a
+  five-minute mark, and the button becomes "Schedule". The drafts page
+  (`components/posts/drafts-view.tsx`) has a Scheduled section (clock),
+  each row its date and time, the text's first lines in the serif, and an ×
+  to cancel; a failed one says why in danger red and its × dismisses it.
+  Then Drafts (page icon): each row opens the draft in Write; × deletes it.
 - **Polls** (`components/posts/poll.tsx`): Write's single top-level post
   has a poll toggle (three bars) beside the question toggle; the two turn
   each other off, and the + for a thread hides while a poll is on. It adds

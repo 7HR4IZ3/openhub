@@ -84,6 +84,19 @@ small, pinned code excerpts that posts quote.
     (`acceptedReplyId`); the reply's author gets one `answer` notification
     per reply. The posts trigger clears `acceptedReplyId` when that reply is
     deleted or removed. `posts.questionsByRepo` reads `by_repo_post_kind`.
+- `drafts`: Write's drafts on the server (`by_user ["userId", "updatedAt"]`),
+  at most 20 per person; saving a new one past that deletes the oldest.
+  Write saves the open draft a second after typing stops (`drafts.save`,
+  which keeps its id in the tab copy) and deletes it once the post is out.
+  Like the tab copy, a draft holds text and code coordinates only.
+- `scheduledPosts`: posts and threads to publish later, up to 10 pending per
+  person, from 5 minutes to 30 days ahead. `scheduledPosts.create` checks
+  the text and coordinates and schedules `scheduledPosts.run` at `runAt`.
+  That action publishes through `publishAs` or `publishThreadAs` in
+  `convex/posts.ts`, the same path as Write, so the code is fetched then and
+  limits and suspension are checked then. A published row is deleted; a
+  failure stays as `status: "failed"` with its error until dismissed.
+  Cancelling cancels the scheduled function and deletes the row.
 - `pollVotes`: one per person per poll (`by_post_user`), never changed.
   A post's `poll` holds its options with their counts, `total`, `closesAt`
   and `closed`; the `pollVotes` trigger keeps the counts, and

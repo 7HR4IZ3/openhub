@@ -84,7 +84,7 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 - [ ] **F9 Image and video attachments.** Up to four images or one short clip, alt text required.
 - [ ] **F12 Diff posts.** Quote a commit or a comparison between two refs as a diff.
 - [ ] **F13 Suggested-change posts.** "Here's how I'd write it", side by side with the original lines.
-- [ ] **F14 Drafts and scheduling.** Autosaved drafts and scheduled publishing.
+- [x] **F14 Drafts and scheduling.** Autosaved drafts and scheduled publishing.
 - [x] **F15 Edit window.** Edit text for 10 minutes, marked as edited; quoted code never changes.
 - [x] **F16 Polls.** With an optional snippet per option. (Polls done in Phase 4a; a snippet per option is in 4b.)
 - [x] **F17 Mentions and hashtags.** `@login` notifies, `#topic` links, `owner/repo` auto-links. (GitHub links open in the reader; bare `owner/repo` text is not linked, since phrases like "and/or" would match.)

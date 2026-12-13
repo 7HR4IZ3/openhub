@@ -5,6 +5,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
+import { DraftsIcon } from "@/components/ui/action-icons";
 import { WriteForm } from "@/components/posts/write-form";
 import type { SourceRef } from "@/components/posts/source-card";
 import type { QuotedPost as QuotedPostView } from "@/convex/model";
@@ -73,7 +74,20 @@ const QUOTE_GONE = "The post you were quoting isn't available any more.";
 
 function Header() {
   return (
-    <PageHeader title="Write" back="/" />
+    <PageHeader
+      title="Write"
+      back="/"
+      actions={
+        <Link
+          href="/compose/drafts"
+          aria-label="Drafts and scheduled posts"
+          title="Drafts"
+          className="grid size-9 place-items-center rounded-full text-ink-2 transition-colors hover:bg-accent/10 hover:text-accent"
+        >
+          <DraftsIcon className="size-[19px]" />
+        </Link>
+      }
+    />
   );
 }
 
@@ -93,10 +107,7 @@ function Problem({
       <div className="px-6 py-14 text-center">
         <p className="font-serif text-xl">{title}</p>
         <p className="mx-auto mt-2 max-w-[44ch] text-sm text-ink-2">{message}</p>
-        <Link
-          href={back ?? "/compose"}
-          className="mt-4 inline-block text-sm font-medium text-accent hover:underline"
-        >
+        <Link href={back ?? "/compose"} className="mt-4 inline-block text-sm font-medium text-accent hover:underline">
           {back ? "Go back" : "Start over"}
         </Link>
       </div>
@@ -137,7 +148,15 @@ async function loadPreview(args: SourceParam): Promise<{ preview: SourceRef } | 
 }
 
 function toParam(p: SourceRef): SourceParam {
-  return { owner: p.owner, repo: p.repo, sha: p.commitSha, ref: p.ref, path: p.path, start: p.startLine, end: p.endLine };
+  return {
+    owner: p.owner,
+    repo: p.repo,
+    sha: p.commitSha,
+    ref: p.ref,
+    path: p.path,
+    start: p.startLine,
+    end: p.endLine,
+  };
 }
 
 export default async function ComposePage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -154,7 +173,8 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     if (quoteParam) q.set("quote", quoteParam);
     return `/compose?${q}`;
   };
-  const withOut = (part: number, index: number) => href(raw.map((values, i) => (i === part ? values.filter((_, j) => j !== index) : values)));
+  const withOut = (part: number, index: number) =>
+    href(raw.map((values, i) => (i === part ? values.filter((_, j) => j !== index) : values)));
   const withAdded = (part: number, value: string) => {
     const parts = raw.map((values) => [...values]);
     while (parts.length <= part) parts.push([]);
@@ -167,7 +187,12 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   if (legacy.owner && legacy.repo && legacy.path) {
     const start = Number(one(sp.start));
     const end = Number(one(sp.end) ?? start);
-    redirect(withAdded(0, [legacy.owner, legacy.repo, one(sp.sha) ?? "", one(sp.ref) ?? "", legacy.path, start, end].join("|")));
+    redirect(
+      withAdded(
+        0,
+        [legacy.owner, legacy.repo, one(sp.sha) ?? "", one(sp.ref) ?? "", legacy.path, start, end].join("|"),
+      ),
+    );
   }
 
   const linkParam = one(sp.link);
@@ -231,7 +256,10 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     const ok = params as SourceParam[];
     if (ok.reduce((n, p) => n + p.end - p.start + 1, 0) > MAX_POST_LINES) {
       return (
-        <Problem back={withOut(part, values.length - 1)} message={`A post can quote at most ${MAX_POST_LINES} lines in total.`} />
+        <Problem
+          back={withOut(part, values.length - 1)}
+          message={`A post can quote at most ${MAX_POST_LINES} lines in total.`}
+        />
       );
     }
     parsed.push(ok);

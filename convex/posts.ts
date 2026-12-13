@@ -3,7 +3,7 @@ import { paginationOptsValidator, paginationResultValidator } from "convex/serve
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { action, query, type MutationCtx } from "./_generated/server";
+import { action, query, type ActionCtx, type MutationCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./functions";
 import { assertActive, requireUser, requireWriter, requireWriterById } from "./guards";
 import { notify } from "./notify";
@@ -393,7 +393,7 @@ export const insertSourcePost = internalMutation({
 });
 
 /** Throws unless `refs` fit in one post: how many, and how many lines in total. */
-function checkPostRefs(refs: SourceRef[], label = "A post"): void {
+export function checkPostRefs(refs: SourceRef[], label = "A post"): void {
   if (refs.length === 0) throw new ConvexError("Add some code to post.");
   if (refs.length > MAX_POST_SOURCES) {
     throw new ConvexError(`${label} can quote at most ${MAX_POST_SOURCES} pieces of code.`);
@@ -429,21 +429,42 @@ export const publish = action({
   handler: async (ctx, args): Promise<Id<"posts">> => {
     const userId = await ctx.runQuery(internal.users.currentUserId, {});
     if (userId === null) throw new ConvexError("Sign in to post.");
-    cleanText(args.body, MAX_POST_CHARS, "Post");
     checkPostRefs(args.sources);
-    const sources = await fetchSources(ctx, userId, args.sources);
-    checkPostCode(sources);
-    return await ctx.runMutation(internal.posts.insertSourcePost, {
-      authorId: userId,
-      body: args.body,
-      replyToId: args.replyToId,
-      quoteOfId: args.quoteOfId,
-      question: args.question ?? false,
-      poll: args.poll ?? null,
-      sources,
-    });
+    return await publishAs(ctx, userId, args);
   },
 });
+
+/**
+ * Publishes a post as `userId`: fetches its code (if any) at each commit,
+ * then inserts it, checking suspension and limits. Shared by `publish` and
+ * scheduled posts.
+ */
+export async function publishAs(
+  ctx: ActionCtx,
+  userId: Id<"users">,
+  args: {
+    body: string;
+    sources: SourceRef[];
+    replyToId: Id<"posts"> | null;
+    quoteOfId: Id<"posts"> | null;
+    question?: boolean;
+    poll?: PollInput | null;
+  },
+): Promise<Id<"posts">> {
+  cleanText(args.body, MAX_POST_CHARS, "Post");
+  if (args.sources.length > 0) checkPostRefs(args.sources);
+  const sources = args.sources.length > 0 ? await fetchSources(ctx, userId, args.sources) : [];
+  checkPostCode(sources);
+  return await ctx.runMutation(internal.posts.insertSourcePost, {
+    authorId: userId,
+    body: args.body,
+    replyToId: args.replyToId,
+    quoteOfId: args.quoteOfId,
+    question: args.question ?? false,
+    poll: args.poll ?? null,
+    sources,
+  });
+}
 
 export const insertThread = internalMutation({
   args: {
@@ -490,35 +511,48 @@ export const publishThread = action({
   handler: async (ctx, { parts, quoteOfId, question = false }): Promise<Id<"posts">> => {
     const userId = await ctx.runQuery(internal.users.currentUserId, {});
     if (userId === null) throw new ConvexError("Sign in to post.");
-    if (parts.length === 0) throw new ConvexError("A thread needs at least one post.");
-    if (parts.length > MAX_THREAD_PUBLISH) {
-      throw new ConvexError(`Post at most ${MAX_THREAD_PUBLISH} parts of a thread at once.`);
-    }
-    for (const [i, part] of parts.entries()) {
-      const label = `Part ${i + 1}`;
-      cleanText(part.body, MAX_POST_CHARS, label);
-      if (part.sources.length > 0) checkPostRefs(part.sources, label);
-    }
-    const fetched = await fetchSources(
-      ctx,
-      userId,
-      parts.flatMap((p) => p.sources),
-    );
-    let at = 0;
-    const withCode = parts.map((part, i) => {
-      const sources = fetched.slice(at, at + part.sources.length);
-      at += part.sources.length;
-      checkPostCode(sources, `Part ${i + 1}`);
-      return { body: part.body, sources };
-    });
-    return await ctx.runMutation(internal.posts.insertThread, {
-      authorId: userId,
-      parts: withCode,
-      quoteOfId,
-      question,
-    });
+    return await publishThreadAs(ctx, userId, { parts, quoteOfId, question });
   },
 });
+
+/** Publishes a thread as `userId`, all or nothing. Shared by `publishThread` and scheduled posts. */
+export async function publishThreadAs(
+  ctx: ActionCtx,
+  userId: Id<"users">,
+  {
+    parts,
+    quoteOfId,
+    question,
+  }: { parts: { body: string; sources: SourceRef[] }[]; quoteOfId: Id<"posts"> | null; question: boolean },
+): Promise<Id<"posts">> {
+  if (parts.length === 0) throw new ConvexError("A thread needs at least one post.");
+  if (parts.length > MAX_THREAD_PUBLISH) {
+    throw new ConvexError(`Post at most ${MAX_THREAD_PUBLISH} parts of a thread at once.`);
+  }
+  for (const [i, part] of parts.entries()) {
+    const label = `Part ${i + 1}`;
+    cleanText(part.body, MAX_POST_CHARS, label);
+    if (part.sources.length > 0) checkPostRefs(part.sources, label);
+  }
+  const fetched = await fetchSources(
+    ctx,
+    userId,
+    parts.flatMap((p) => p.sources),
+  );
+  let at = 0;
+  const withCode = parts.map((part, i) => {
+    const sources = fetched.slice(at, at + part.sources.length);
+    at += part.sources.length;
+    checkPostCode(sources, `Part ${i + 1}`);
+    return { body: part.body, sources };
+  });
+  return await ctx.runMutation(internal.posts.insertThread, {
+    authorId: userId,
+    parts: withCode,
+    quoteOfId,
+    question,
+  });
+}
 
 /** One range, as pages loaded before `publish` existed send it. */
 export const publishWithSource = action({

@@ -3,15 +3,22 @@
 import { Cross2Icon, PlusIcon } from "@radix-ui/react-icons";
 import { useAction, useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { QuotedPost as QuotedPostView } from "@/convex/model";
 import { useViewer } from "@/components/shell/account";
-import { AddCodeIcon, EyeIcon, PollIcon, QuestionIcon } from "@/components/ui/action-icons";
+import { AddCodeIcon, ClockIcon, EyeIcon, PollIcon, QuestionIcon } from "@/components/ui/action-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { composeSearch, MAX_COMPOSE_PARTS, MAX_POST_SOURCES, type SourceParam } from "@/lib/source";
+import {
+  composeSearch,
+  MAX_COMPOSE_PARTS,
+  MAX_POST_SOURCES,
+  MAX_SCHEDULE_MS,
+  MIN_SCHEDULE_MS,
+  type SourceParam,
+} from "@/lib/source";
 import { cn } from "@/lib/utils";
 import { autoGrow, errorMessage, MAX_BODY, Remaining } from "./composer";
 import { clearDraft, readDraft, writeDraft } from "./draft";
@@ -45,6 +52,11 @@ export function WriteForm({
   const reply = useMutation(api.posts.reply);
   const publish = useAction(api.posts.publish);
   const publishThread = useAction(api.posts.publishThread);
+  const saveDraft = useMutation(api.drafts.save);
+  const removeDraft = useMutation(api.drafts.remove);
+  const schedulePost = useMutation(api.scheduledPosts.create);
+  // The same draft on the server, once saved there.
+  const draftId = useRef<Id<"drafts"> | null>(null);
   const quoteOfId = quoted?._id ?? null;
   const context = `${replyToId ?? ""}:${quoteOfId ?? ""}`;
 
@@ -53,8 +65,10 @@ export function WriteForm({
   const [question, setQuestion] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [poll, setPoll] = useState<PollDraft | null>(null);
+  const [schedule, setSchedule] = useState<{ value: string; min: string; max: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formId = useId();
 
   const searchFor = (p: SourceParam[][]) => composeSearch({ parts: p, replyTo: replyToId, quote: quoteOfId });
   const search = searchFor(pinned);
@@ -64,6 +78,7 @@ export function WriteForm({
   useEffect(() => {
     const saved = readDraft();
     if (!saved || saved.context !== context) return;
+    if (saved.draftId) draftId.current = saved.draftId as Id<"drafts">;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setBodies((current) => {
       if (current.some((b) => b.length > 0)) return current;
@@ -73,8 +88,32 @@ export function WriteForm({
   }, [context, parts.length]);
 
   useEffect(() => {
-    writeDraft({ bodies, search, context, partSources: bodies.map((_, i) => pinned[i]?.length ?? 0) });
+    writeDraft({
+      bodies,
+      search,
+      context,
+      partSources: bodies.map((_, i) => pinned[i]?.length ?? 0),
+      draftId: draftId.current ?? undefined,
+    });
   }, [bodies, search, context, pinned]);
+
+  // Save the draft to the server a second after typing stops.
+  const signedIn = viewer !== null;
+  useEffect(() => {
+    if (!signedIn || pending || bodies.every((b) => b.trim() === "")) return;
+    const timer = setTimeout(() => {
+      saveDraft({ draftId: draftId.current, bodies, search, context })
+        .then((id) => {
+          draftId.current = id;
+          const saved = readDraft();
+          if (saved) writeDraft({ ...saved, draftId: id });
+        })
+        .catch(() => {
+          // The tab copy still has it.
+        });
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [signedIn, pending, bodies, search, context, saveDraft]);
 
   /** Moves to a new set of code, keeping the text. */
   function go(nextPinned: SourceParam[][], nextBodies: string[], extra = "") {
@@ -83,6 +122,7 @@ export function WriteForm({
       search: searchFor(nextPinned),
       context,
       partSources: nextBodies.map((_, i) => nextPinned[i]?.length ?? 0),
+      draftId: draftId.current ?? undefined,
     });
     const s = searchFor(nextPinned);
     router.replace(`/compose?${s}${s && extra ? "&" : ""}${extra}`, { scroll: false });
@@ -117,6 +157,13 @@ export function WriteForm({
   // A poll goes on a single top-level post.
   const pollInput = poll && !thread && !replyToId ? { options: poll.options, duration: poll.duration } : null;
 
+  /** Published or scheduled: the draft has served its purpose. */
+  function finished() {
+    clearDraft();
+    if (draftId.current) void removeDraft({ draftId: draftId.current }).catch(() => {});
+    draftId.current = null;
+  }
+
   async function submit() {
     if (!canPost) return;
     setPending(true);
@@ -133,6 +180,24 @@ export function WriteForm({
       })),
     );
     try {
+      if (schedule) {
+        const runAt = new Date(schedule.value).getTime();
+        if (Number.isNaN(runAt)) {
+          setError("Choose when to publish.");
+          setPending(false);
+          return;
+        }
+        await schedulePost({
+          parts: bodies.map((body, i) => ({ body, sources: refs[i]! })),
+          quoteOfId,
+          question,
+          poll: pollInput,
+          runAt,
+        });
+        finished();
+        router.push("/compose/drafts");
+        return;
+      }
       let postId: Id<"posts">;
       if (thread) {
         postId = await publishThread({
@@ -154,7 +219,7 @@ export function WriteForm({
       } else {
         postId = await createText({ body: bodies[0]!, quoteOfId, question, poll: pollInput });
       }
-      clearDraft();
+      finished();
       router.push(`/posts/${postId}`);
     } catch (e) {
       setError(errorMessage(e));
@@ -219,6 +284,24 @@ export function WriteForm({
           {error}
         </p>
       )}
+      {schedule && (
+        <div className="mt-2 flex items-center gap-2 rounded-xl border border-line px-3 py-2">
+          <ClockIcon className="size-[18px] shrink-0 text-accent" />
+          <label htmlFor={`${formId}-at`} className="sr-only">
+            Publish at
+          </label>
+          <input
+            id={`${formId}-at`}
+            type="datetime-local"
+            value={schedule.value}
+            min={schedule.min}
+            max={schedule.max}
+            required
+            onChange={(e) => setSchedule({ ...schedule, value: e.target.value })}
+            className="min-w-0 flex-1 bg-transparent text-[15px] tabular-nums focus:outline-none"
+          />
+        </div>
+      )}
       <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-3">
         <div className="-ml-1.5 flex items-center gap-1">
           {!replyToId && bodies.length < MAX_COMPOSE_PARTS && !previewing && !poll && (
@@ -233,6 +316,34 @@ export function WriteForm({
               className="grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent"
             >
               <PlusIcon className="size-[18px]" />
+            </button>
+          )}
+          {!replyToId && (
+            <button
+              type="button"
+              onClick={() => {
+                const now = Date.now();
+                // An hour ahead, on a five-minute mark.
+                const start = Math.ceil((now + 60 * 60 * 1000) / 300_000) * 300_000;
+                setSchedule((s) =>
+                  s
+                    ? null
+                    : {
+                        value: toLocalInput(start),
+                        min: toLocalInput(now + MIN_SCHEDULE_MS),
+                        max: toLocalInput(now + MAX_SCHEDULE_MS),
+                      },
+                );
+              }}
+              aria-pressed={schedule !== null}
+              aria-label="Schedule"
+              title={schedule ? "Post now instead" : "Schedule"}
+              className={cn(
+                "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
+                schedule && "text-accent",
+              )}
+            >
+              <ClockIcon active={schedule !== null} className="size-[19px]" />
             </button>
           )}
           <button
@@ -254,15 +365,19 @@ export function WriteForm({
         </div>
         <p className="text-xs text-ink-3 max-sm:hidden">Markdown works. ⌘/Ctrl + Enter to post.</p>
         <Button type="submit" size="sm" disabled={!canPost} className="ml-auto">
-          {pending
-            ? parts.some((p) => p.length > 0)
-              ? "Checking source…"
-              : "Posting…"
-            : thread
-              ? "Post all"
-              : replyToId
-                ? "Reply"
-                : "Post"}
+          {schedule
+            ? pending
+              ? "Scheduling…"
+              : "Schedule"
+            : pending
+              ? parts.some((p) => p.length > 0)
+                ? "Checking source…"
+                : "Posting…"
+              : thread
+                ? "Post all"
+                : replyToId
+                  ? "Reply"
+                  : "Post"}
         </Button>
       </div>
     </form>
@@ -504,4 +619,11 @@ function AddCodeField({ onAdd, onCancel }: { onAdd: (link: string) => void; onCa
       </Button>
     </div>
   );
+}
+
+/** A time as a `datetime-local` value, in the browser's time zone. */
+function toLocalInput(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

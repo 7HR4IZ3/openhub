@@ -44,7 +44,7 @@ setting, a manual step or a hand check adds a line here.
 | Phase 2 (threads, line comments, questions, folders, snippets, collections) | nothing: new tables and optional fields only | — |
 | Phase 3 (search, reader markers) | `migrations:runAll --prod` fills `searchText` on older posts and people, and `codeRefs` for older posts | run once after the Phase 3 deploy |
 | Phase 3 (topics) | `npx convex run tags:backfill --prod` tags older posts with their repositories' GitHub topics and language | run once, after the migrations |
-| Phase 4 (edits, hashtags, polls) | nothing: optional fields and a new `pollVotes` table. Older text posts' hashtags aren't backfilled. | — |
+| Phase 4 (edits, hashtags, polls, drafts, scheduling) | nothing: optional fields and new `pollVotes`, `drafts` and `scheduledPosts` tables. Older text posts' hashtags aren't backfilled. | — |
 
 ### Scheduled jobs (Convex dashboard → Crons)
 
@@ -154,6 +154,13 @@ after a deploy that touches it.
       account votes once: the bars show for them and for you, not for a
       third account until it votes. After a 1h poll closes, everyone sees
       "Final results" without reloading.
+- [ ] Type in Write, wait a second, and open the page icon: the draft is
+      listed; opening it restores the text and code; publishing removes it.
+- [ ] Schedule a post 5–10 minutes ahead: it is listed under Scheduled,
+      appears on time, and leaves the list. Cancel another before its time:
+      it never appears.
+- [ ] A scheduled post whose code is gone by then shows "Not published"
+      with the reason.
 - [ ] A pasted GitHub file link (with `#L10-L20`) opens the reader at
       those lines; a repository link opens its page.
 

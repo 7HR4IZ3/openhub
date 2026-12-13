@@ -631,3 +631,11 @@ export const POLL_DURATIONS = [
   { ms: 3 * 24 * 60 * 60 * 1000, label: "3d" },
   { ms: 7 * 24 * 60 * 60 * 1000, label: "7d" },
 ] as const;
+
+/** Drafts kept on the server per person; saving another drops the oldest. */
+export const MAX_DRAFTS = 20;
+/** Scheduled posts waiting per person. */
+export const MAX_SCHEDULED = 10;
+/** How soon and how far ahead a post can be scheduled. */
+export const MIN_SCHEDULE_MS = 5 * 60 * 1000;
+export const MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000;

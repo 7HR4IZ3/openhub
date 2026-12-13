@@ -146,6 +146,15 @@ results from the start). Options must differ, ignoring case. A scheduled
 **Done when:** tests cover the draft cap, scheduling, cancelling, publishing
 at the time, and a failure that is recorded rather than lost.
 
+**As built:** `convex/drafts.ts`, `convex/scheduledPosts.ts`,
+`components/posts/drafts-view.tsx`, `tests/drafts.test.ts`. Drafts and
+scheduled posts share a page, `/compose/drafts`, opened from Write's
+header. A published scheduled row is deleted rather than kept with a
+status, so only pending and failed ones remain. `publish` and
+`publishThread` now call `publishAs` and `publishThreadAs`, which the
+scheduled action shares. A scheduled post can carry a poll; its clock
+starts when it is published.
+
 ### 4.6 Suggested changes (F13) — M
 
 - **Source kind:** `{ kind: "suggestion", ...lines source, proposed }`.
