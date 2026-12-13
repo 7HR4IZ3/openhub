@@ -74,7 +74,7 @@ Planned in [`plans/phase-2.md`](plans/phase-2.md).
 - [ ] **F37 Explore filters.** Language, stars, recently active, has discussion, good first read.
 - [ ] **F39 Repository hub.** Top posts, most-discussed files (a heatmap on the tree), active people, followers.
 - [ ] **F40 Readable picks.** Small, well-structured repositories for learners.
-- [ ] **F41 Discussion markers in the reader.** Lines that posts quote are marked in the gutter; open the thread in place.
+- [x] **F41 Discussion markers in the reader.** Lines that posts quote are marked in the gutter; open the thread in place.
 - [ ] **F46 Richer profiles.** Bio, links, pinned post, top languages, and Posts, Replies, Snippets, Collections and Likes tabs. *(Bio, website, pinned post and the Posts, Replies and Collections tabs are done; top languages and Likes are next.)*
 
 ### Phase 4: rich posts and reach

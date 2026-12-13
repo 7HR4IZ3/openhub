@@ -238,6 +238,17 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   post out) and New folder. Names are asked for in a small native dialog
   (`components/ui/name-dialog.tsx`): a serif title, one field, Cancel and
   a solid action.
+- **Reader discussion markers** (`components/reader/discussions-panel.tsx`):
+  lines that posts quote at this commit use the `data-commented` style, an
+  accent line number with a thin accent rule in the gutter. The file bar has
+  an accent speech-bubble count; it opens the posts as a 420px side panel
+  from `md` up and as a bottom sheet (85dvh, rounded top) on phones. Rows
+  show the avatar, name, time, two lines of the post in Newsreader, the
+  quoted ranges in mono and the reply count. Posts at other commits follow
+  under a sunken "At other commits" label. With lines selected, the
+  selection toolbar adds an accent bubble count for posts about those
+  lines; it opens the panel filtered, with a mono `lines 14–16 ×` chip that
+  clears the filter. Raw and Wrap in the file bar are icon buttons.
 - **Profile** (`components/posts/profile-view.tsx`): under the name, the
   bio in Geist Sans and a row with the website (an outline link icon,
   accent) and the join date. Route tabs Posts, Replies and Collections.

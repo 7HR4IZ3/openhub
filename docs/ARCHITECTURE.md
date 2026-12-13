@@ -157,6 +157,15 @@ small, pinned code excerpts that posts quote.
   `search.people` returns up to 20, leaving out suspended accounts and
   blocked pairs. The `postsSearchText` and `usersSearchText` migrations
   fill older rows.
+- **Code references** (`convex/codeRefs.ts`): `codeRefs` has one row per
+  source of each post (`repoKey`, `path`, `commitSha`, `startLine`,
+  `endLine`, `postId`), indexed `by_file` and `by_post`. The posts trigger
+  writes them on insert (`addCodeRefs`) and deletes them with the post
+  (`deleteCodeRefs`); migration `codeRefsBackfill` fills older posts.
+  `codeRefs.forFile` reads the newest 200 refs to a file, keeps the posts
+  the viewer can see (`toVisibleViews`), and returns the ranges quoted at
+  the commit being read (`marks`) and the posts, each flagged `atCommit`.
+  Ranges at other commits are listed but not marked, since lines move.
 - `likes` and `comments`: the v2 tables, emptied by the v3 migrations and
   then dropped. Until then, v3 fields on `posts` are optional and reads
   accept both shapes.

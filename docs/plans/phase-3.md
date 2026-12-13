@@ -80,7 +80,7 @@ post or a reply (refused), and a pinned post that is later removed (hidden).
 tabs. The website shows without `https://`. On phones, GitHub and Sign out
 on your own profile are icons only.
 
-### 3.3 Discussion markers in the reader (F41) — M (built, checks pending)
+### 3.3 Discussion markers in the reader (F41) — M (done)
 
 - **Table:** `codeRefs { repoKey, path, commitSha, startLine, endLine,
   postId }` with indexes `by_file` `["repoKey", "path"]` and `by_post`.
@@ -100,6 +100,12 @@ on your own profile are icons only.
 **Done when:** tests cover posts the viewer can't see (not counted), a
 deleted post (its refs are gone), and ranges at another commit (listed, not
 marked).
+
+*As built:* marked lines reuse the post page's `data-commented` style (an
+accent line number and a thin rule) rather than a dot. Besides the file
+bar's count, the selection toolbar shows a count for the selected lines
+that opens the panel filtered to them. Clicking a marked line number
+selects it as usual, and that count is the way into its posts.
 
 ### 3.4 Trending (F34) — S
 
@@ -173,13 +179,8 @@ Done and pushed to `main`:
     lines, which opens the panel filtered to them. Raw and Wrap are icon
     buttons.
 
-Still to do for 3.3:
-
-- Run the production build.
-- Check the reader and panel visually at 390, 768 and 1440px, in light and
-  dark. Use the harness: a `zz-preview` page, removed afterwards.
-- Docs: ROADMAP F41, ARCHITECTURE (codeRefs), DESIGN (reader markers and
-  panel), and an "As built" note above.
+3.3 was finished in the next session: build, visual check at 390, 768
+and 1440px in light and dark (with a temporary `zz-preview` page), and docs.
 
 Next: 3.4 Trending, 3.5 Topics, then the UI pass, as specified above.
 
