@@ -70,7 +70,11 @@ export function SourceCard({
         <CardMeta place="header">{meta}</CardMeta>
         {source.proposed !== undefined && (
           <span
-            className="shrink-0 rounded-full border border-line-strong px-2 py-px text-[11px] font-medium text-ink-2"
+            className={cn(
+              "shrink-0 rounded-full border border-line-strong px-2 py-px text-[11px] font-medium text-ink-2",
+              // Write's own buttons say it on phones, where the file name needs the room.
+              actions && "max-sm:hidden",
+            )}
             title="The author's proposed change to these lines, not the repository's code"
           >
             Suggested

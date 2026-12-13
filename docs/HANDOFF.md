@@ -60,8 +60,8 @@ each working session.
   post text is parsed by `lib/post-text.ts` instead of react-markdown.
 - Owner's UI requests (December 2026), in progress: post cards share one
   left edge (done); one composer for posts, replies and edits with a
-  single code field (done: `PostComposer`, `CodeField`). Next: the same
-  field on Write and a clearer snippet edit button; the reader (mobile
+  single code field (done: `PostComposer`, `CodeField`); the same field
+  on Write, with a labelled Edit / Discard button on excerpts (done). Next: the reader (mobile
   range selection, branch selector, comparing branches and forks, posting
   from a comparison); an app-like feel; then more performance work, F36
   and the Phase 5 plan.

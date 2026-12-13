@@ -362,6 +362,27 @@ export type SourceParam = {
   end: number;
 };
 
+/** Code chosen in the code field, as Write's address holds it: pinned to the commit it was read at. */
+export function sourceParamFrom(s: {
+  owner: string;
+  repo: string;
+  commitSha: string;
+  ref: string | null;
+  path: string;
+  startLine: number;
+  endLine: number;
+}): SourceParam {
+  return {
+    owner: s.owner,
+    repo: s.repo,
+    sha: s.commitSha,
+    ref: s.ref,
+    path: s.path,
+    start: s.startLine,
+    end: s.endLine,
+  };
+}
+
 /** `owner|repo|sha|ref|path|start|end`; an unknown sha or ref is empty. */
 export function formatSourceParam(p: SourceParam): string {
   return [p.owner, p.repo, p.sha ?? "", p.ref ?? "", p.path, p.start, p.end].join("|");

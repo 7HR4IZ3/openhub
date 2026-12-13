@@ -60,10 +60,21 @@ export function CodeField({
   onAdd,
   onCancel,
   initial = "",
+  known = [],
+  action = "Add",
+  embedded = false,
+  className,
 }: {
   onAdd: (source: SourceRef) => void;
   onCancel: () => void;
   initial?: string;
+  /** Repositories the post already quotes, suggested first. */
+  known?: { owner: string; repo: string }[];
+  /** The button's label: Add, or Edit in Write's change panel. */
+  action?: string;
+  /** Inside another panel: no border of its own and no close button. */
+  embedded?: boolean;
+  className?: string;
 }) {
   const [value, setValue] = useState(initial);
   const parsed = parseCodeInput(value);
@@ -72,7 +83,7 @@ export function CodeField({
   const atRepo = parsed && parsed.path === null;
 
   // Step 1: the repository.
-  const repoHits = useRepoSuggestions(atRepo || !parsed ? value.replace(/\/$/, "") : "");
+  const repoHits = useRepoSuggestions(atRepo || !parsed ? value.replace(/\/$/, "") : "", known);
 
   // Step 2: the file, from the repository's file list.
   const [listing, setListing] = useState<{ key: string; paths: string[] } | null>(null);
@@ -193,10 +204,11 @@ export function CodeField({
               : extending
                 ? "Tap the last line, or Add."
                 : `Lines ${lines.start}–${lines.end}.`;
+  const label = action === "Add" ? "Code to add" : "Code to edit";
 
   return (
-    <div className="rounded-xl border border-line bg-surface">
-      <div className="flex items-center gap-2 px-3 py-2">
+    <div className={cn(!embedded && "rounded-xl border border-line bg-surface", className)}>
+      <div className={cn("flex items-center gap-2 py-2", embedded ? "px-0" : "px-3")}>
         {parsed?.path ? (
           <CodeIcon className="size-4 shrink-0 text-ink-3" />
         ) : (
@@ -211,7 +223,7 @@ export function CodeField({
           suggestions={suggestions}
           loading={repoHits.loading || (parsed?.path != null && !paths && !error)}
           autoFocus
-          aria-label="Code to add: repository, file and lines"
+          aria-label={`${label}: repository, file and lines`}
           placeholder="owner/repo/path/to/file.ts:10-24"
           spellCheck={false}
           onKeyDown={(e) => {
@@ -223,19 +235,24 @@ export function CodeField({
           }}
           className="h-8 w-full bg-transparent font-mono text-[16px] placeholder:text-ink-3 focus:outline-none sm:text-[13px]"
         />
-        <button
-          type="button"
-          onClick={onCancel}
-          aria-label="Close"
-          className="grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink"
-        >
-          <Cross2Icon />
-        </button>
+        {!embedded && (
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close"
+            className="grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink"
+          >
+            <Cross2Icon />
+          </button>
+        )}
       </div>
       {shown && (
         <div
           ref={box}
-          className="relative max-h-72 overflow-auto border-t border-line [&_.line]:cursor-pointer"
+          className={cn(
+            "relative max-h-72 overflow-auto border-t border-line [&_.line]:cursor-pointer",
+            embedded && "rounded-lg border",
+          )}
           onClick={(e) => {
             const line = (e.target as HTMLElement).closest<HTMLElement>(".line");
             if (!line) return;
@@ -247,12 +264,17 @@ export function CodeField({
           <CodeSnippet code={shown.text} language={shown.language} selected={lines} />
         </div>
       )}
-      <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-2">
+      <div
+        className={cn(
+          "flex items-center justify-between gap-3 py-2",
+          embedded ? "pt-2 pb-0" : "border-t border-line px-3",
+        )}
+      >
         <p className={cn("text-[13px]", error || tooLong || outside ? "text-danger" : "text-ink-3")} aria-live="polite">
           {error ?? hint}
         </p>
         <Button type="button" size="sm" disabled={!ready} onClick={add}>
-          Add
+          {action}
         </Button>
       </div>
     </div>

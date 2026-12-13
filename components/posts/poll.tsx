@@ -9,7 +9,6 @@ import type { PostView } from "@/convex/model";
 import { AddCodeIcon, CheckIcon } from "@/components/ui/action-icons";
 import { MAX_POLL_OPTION_CHARS, MAX_POLL_OPTIONS, MIN_POLL_OPTIONS, POLL_DURATIONS } from "@/lib/source";
 import { cn, formatCount } from "@/lib/utils";
-import { AddCodeField } from "./add-code-field";
 import { errorMessage } from "./composer";
 import { CARD_ACTION, SourceCard, type SourceRef } from "./source-card";
 
@@ -35,13 +34,14 @@ export type PollCode = {
   sources: (SourceRef | null)[];
   /** Whether another piece of code fits in the post. */
   canAdd: boolean;
-  add: (option: number, link: string) => void;
+  /** The field that adds code to an option (Write's CodeField), kept out of the post card's bundle. */
+  field: (option: number, close: () => void) => React.ReactNode;
   remove: (option: number) => void;
 };
 
 /**
  * Write's poll: 2–4 option fields and the length, as a row of chips. Each
- * option can quote lines from a GitHub link, shown under it.
+ * option can quote lines, added with Write's code field and shown under it.
  */
 export function PollFields({
   poll,
@@ -105,11 +105,7 @@ export function PollFields({
                   </button>
                 )}
               </div>
-              {code && adding === i && !source && (
-                <div className="mt-2">
-                  <AddCodeField onAdd={(link) => code.add(i, link)} onCancel={() => setAdding(null)} />
-                </div>
-              )}
+              {code && adding === i && !source && <div className="mt-2">{code.field(i, () => setAdding(null))}</div>}
               {code && source && (
                 <OptionCode>
                   <SourceCard

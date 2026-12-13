@@ -192,8 +192,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   or a fork's after `owner:`. The list drops under the field in a bordered
   surface; arrows move, Enter or a click chooses and moves to the next
   field, Escape closes it. On phones base and head stack. The file picker's
-  `owner/repo` field suggests repositories the same way. Edit takes
-  a GitHub link to lines and opens them in the suggestion editor, so the
+  `owner/repo` field suggests repositories the same way. Edit is
+  the code field (repository, file and lines, or a GitHub link; see
+  "Code field") with an Edit button, and opens the lines in the suggestion editor, so the
   diff is generated from what you type. A diff from a fork shows
   `base…fork-owner:head` in its footer and links the path to the fork. In
   Write the card sits under its part's text with × in its header to remove
@@ -206,9 +207,14 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   (the one word that says the code is the author's, not the repository's)
   and shows a plain-text line diff instead of highlighted code: removed
   lines on `removed` with their original numbers and a red −, added lines
-  on `added` with a green +. In Write, each excerpt has a pencil beside
-  its × in the card header; it opens a Geist Mono field with the lines, and the card
-  above shows the diff as you type. The reader's selection toolbar has the
+  on `added` with a green +. In Write, each excerpt has a labelled
+  "Edit" pill (outline pencil and the word, since a bare pencil didn't say
+  what it does) beside its × in the card header; it opens a Geist Mono field
+  with the lines, captioned "Your version of lines 12–18. The card shows the
+  difference.", and the card above shows the diff as you type. While
+  editing, the pill turns accent and reads "Discard" (an outline reset
+  arrow), and on phones the card's "Suggested" pill is hidden so the file
+  name keeps its room. The reader's selection toolbar has the
   same pencil, which opens Write with the field open.
 - **Drafts and scheduling:** Write's header has a page icon that opens
   `/compose/drafts`. Its bottom row has a clock (not when replying): it adds
@@ -268,8 +274,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   (suggest, remove) at the end of the card header after a hairline divider
   (`CardActions` in `source-card.tsx`), never floating over the card's
   links, then its text and its change or images, then its poll, then a row
-  with the add-code icon (code brackets with a plus), which opens a field
-  for a GitHub link to lines, the change, picture and poll icons, and the
+  with the add-code icon (code brackets with a plus), which opens the code field (as
+  in the composer: repository, file and lines with suggestions, then the
+  file to tap lines in), the change, picture and poll icons, and the
   characters left. Parts after the first have an × beside their
   text. With your avatar column (from 640px), a 2px thread line joins the
   parts; on phones a hairline separates them. The bottom row has a + that

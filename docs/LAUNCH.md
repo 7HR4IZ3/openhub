@@ -198,7 +198,12 @@ after a deploy that touches it.
 - [ ] Post actions sit on one line at 390px, even with four-digit counts.
 - [ ] Posts show three reactions: love, idea and bug. A post with older
       "clean" or "mind-blown" reactions still counts them in its total.
-- [ ] In Write, the pencil and × on an excerpt, and the × on a change, sit
+- [ ] In Write, the add-code icon opens the code field: type
+      `owner/repo/`, choose a file, tap two lines and Add; Write comes back
+      with the excerpt and the text kept. The same field adds a poll
+      option's code and, under the change icon's Edit tab, opens the
+      editor. An excerpt's "Edit" pill opens the editor; "Discard" drops it.
+- [ ] In Write, the Edit pill and × on an excerpt, and the × on a change, sit
       inside the card header and never cover its GitHub link (check at
       390px).
 - [ ] An SVG or a file over 8 MB is refused with a message. A new account's
@@ -262,8 +267,8 @@ after a deploy that touches it.
       default first) and tags. Type `someone:` in head: a fork's branches
       are listed. The ⌘K picker's `owner/repo` field suggests the same way.
 
-- [ ] In Write, add a poll; on option 2 tap the add-code icon and paste a
-      GitHub link to lines: Write comes back with the text and options,
+- [ ] In Write, add a poll; on option 2 tap the add-code icon and choose
+      lines in the code field (or paste a GitHub link): Write comes back with the text and options,
       and the excerpt under option 2. Publish: the post shows each option's
       code under it, voting still works by tapping the option, and the
       reader lists the post on that file. A fifth excerpt (post and options

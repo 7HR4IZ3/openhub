@@ -1,6 +1,6 @@
 "use client";
 
-import { Cross2Icon, PlusIcon } from "@radix-ui/react-icons";
+import { Cross2Icon, PlusIcon, ResetIcon } from "@radix-ui/react-icons";
 import { useAction, useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -23,12 +23,14 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   composeSearch,
+  githubBlobUrl,
   MAX_COMPOSE_PARTS,
   MAX_POLL_OPTIONS,
   MAX_POST_SOURCES,
   MAX_SCHEDULE_MS,
   MIN_SCHEDULE_MS,
   readerBlobUrl,
+  sourceParamFrom,
   type SourceParam,
 } from "@/lib/source";
 import { cn } from "@/lib/utils";
@@ -42,7 +44,7 @@ import { ChangeField } from "./change-field";
 import { canAddMedia, IMAGE_ACCEPT, ImageFields, imagesReady, useImageUploads, type DraftImage } from "./image-fields";
 import { PostImages } from "./post-images";
 import { FilePicker, type PickerRepo } from "./file-picker";
-import { AddCodeField } from "./add-code-field";
+import { CodeField } from "./code-field";
 import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-card";
 
 /** A part's change, shown from the page's preview; the server fetches it again. */
@@ -282,7 +284,18 @@ export function WriteForm({
   const pollCode = (part: number): PollCode => ({
     sources: options[part] ?? [],
     canAdd: (pinned[part]?.length ?? 0) + optionCode(part) < MAX_POST_SOURCES,
-    add: (option, link) => goWith(part, { link, option: String(option) }),
+    field: (option, close) => (
+      <CodeField
+        known={pickerRepos}
+        onCancel={close}
+        onAdd={(source) => {
+          const code = [...(pinnedOptions[part] ?? [])];
+          while (code.length < option) code.push(null);
+          code[option] = sourceParamFrom(source);
+          go({ options: setAt(pinnedOptions, part, code) });
+        }}
+      />
+    ),
     remove: (option) =>
       go({
         options: setAt(
@@ -502,11 +515,22 @@ export function WriteForm({
                         repo: pickerRepos[0] ? `${pickerRepos[0].owner}/${pickerRepos[0].repo}` : "",
                         known: pickerRepos,
                         compare: (repo, base, head) => goWith(i, { compare: repo, base, head }),
-                        edit: (link) => goWith(i, { link, edit: "1" }),
+                        edit: (s) =>
+                          goWith(i, {
+                            link: githubBlobUrl(s.owner, s.repo, s.commitSha, s.path, {
+                              start: s.startLine,
+                              end: s.endLine,
+                            }),
+                            edit: "1",
+                          }),
                       }
                     : null
                 }
-                onAddLink={(link) => goWith(i, { link })}
+                known={pickerRepos}
+                onAddCode={(source) => {
+                  setAdding(null);
+                  go({ pinned: setAt(pinned, i, [...(pinned[i] ?? []), sourceParamFrom(source)]) });
+                }}
                 onRemoveSource={(j) => removeSource(i, j)}
                 onRemove={i > 0 ? () => removePart(i) : undefined}
                 question={
@@ -704,7 +728,8 @@ function Part({
   onSubmitShortcut,
   onToggleAdd,
   onFind,
-  onAddLink,
+  onAddCode,
+  known,
   onRemoveSource,
   onRemove,
   attachment,
@@ -720,7 +745,7 @@ function Part({
     repo: string;
     known: { owner: string; repo: string }[];
     compare: (repo: string, base: string, head: string) => void;
-    edit: (link: string) => void;
+    edit: (source: SourceRef) => void;
   } | null;
   /** The only part of a post can carry images. */
   images: {
@@ -756,7 +781,9 @@ function Part({
   onToggleAdd: () => void;
   /** Opens the file picker; on the last part only, where the reader adds code. */
   onFind: (() => void) | null;
-  onAddLink: (link: string) => void;
+  onAddCode: (source: SourceRef) => void;
+  /** Repositories the post already quotes, suggested first. */
+  known: { owner: string; repo: string }[];
   onRemoveSource: (index: number) => void;
   onRemove?: () => void;
   attachment: React.ReactNode;
@@ -803,17 +830,34 @@ function Part({
                     collapseAfter={sources.length > 1 ? 12 : 30}
                     actions={
                       <>
+                        {/* Labelled, unlike the card's other buttons: what it does isn't obvious from a pencil. */}
                         <button
                           type="button"
                           onClick={() => (proposals[j] === undefined ? onPropose(j, preview.code) : onPropose(j, null))}
                           aria-pressed={proposals[j] !== undefined}
                           aria-label={
-                            proposals[j] === undefined ? "Suggest a change to these lines" : "Drop the suggestion"
+                            proposals[j] === undefined
+                              ? "Edit these lines to suggest a change"
+                              : "Discard the suggested change"
                           }
-                          title={proposals[j] === undefined ? "Suggest a change" : "Drop the suggestion"}
-                          className={cn(CARD_ACTION, proposals[j] !== undefined && "text-accent")}
+                          title={
+                            proposals[j] === undefined
+                              ? "Edit these lines; the post shows your change as a diff"
+                              : "Discard your change"
+                          }
+                          className={cn(
+                            "inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-medium transition-colors",
+                            proposals[j] === undefined
+                              ? "text-ink-2 hover:bg-accent/10 hover:text-accent"
+                              : "bg-accent/10 text-accent hover:bg-accent/15",
+                          )}
                         >
-                          <PencilIcon active={proposals[j] !== undefined} className="size-[15px]" />
+                          {proposals[j] === undefined ? (
+                            <PencilIcon className="size-[14px]" />
+                          ) : (
+                            <ResetIcon className="size-[13px]" />
+                          )}
+                          {proposals[j] === undefined ? "Edit" : "Discard"}
                         </button>
                         <button
                           type="button"
@@ -828,7 +872,11 @@ function Part({
                     }
                   />
                   {proposals[j] !== undefined && (
-                    <ProposalField value={proposals[j]!} onChange={(text) => onPropose(j, text)} />
+                    <ProposalField
+                      value={proposals[j]!}
+                      lines={`${preview.startLine}–${preview.endLine}`}
+                      onChange={(text) => onPropose(j, text)}
+                    />
                   )}
                 </li>
               ))}
@@ -891,7 +939,7 @@ function Part({
             <PollFields poll={poll.draft} onChange={poll.change} onRemove={poll.remove} code={poll.code} />
           )}
           {attachment && <div className="mb-3">{attachment}</div>}
-          {adding && <AddCodeField onAdd={onAddLink} onCancel={onToggleAdd} />}
+          {adding && <CodeField known={known} onAdd={onAddCode} onCancel={onToggleAdd} className="mb-2" />}
           {change?.open && (
             <ChangeField
               repo={change.repo}
@@ -907,7 +955,7 @@ function Part({
                 type="button"
                 onClick={onToggleAdd}
                 aria-expanded={adding}
-                aria-label="Add code from a GitHub link"
+                aria-label="Add code"
                 title="Add code"
                 className={cn(
                   "-ml-1.5 grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent",
@@ -1053,12 +1101,12 @@ function rekey(
 }
 
 /** The code a suggestion proposes, edited under the excerpt's diff. */
-function ProposalField({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+function ProposalField({ value, lines, onChange }: { value: string; lines: string; onChange: (text: string) => void }) {
   const id = useId();
   return (
     <div className="mt-2">
-      <label htmlFor={id} className="sr-only">
-        Suggested code
+      <label htmlFor={id} className="mb-1 block text-[12px] text-ink-3">
+        Your version of lines {lines}. The card shows the difference.
       </label>
       <textarea
         id={id}

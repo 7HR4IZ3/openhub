@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { SuggestInput } from "@/components/ui/suggest-input";
 import { compareHeadTarget, parseGitHubRepoInput } from "@/lib/source";
 import { cn } from "@/lib/utils";
+import { CodeField } from "./code-field";
 import { useRefSuggestions, useRepoSuggestions } from "./github-suggest";
+import type { SourceRef } from "./source-card";
 
 const INPUT =
   "h-9 w-full min-w-0 rounded-md border border-line bg-surface px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]";
@@ -17,8 +19,8 @@ const INPUT =
  * tag or commit; `fork-owner:branch` for a fork), whose files are listed
  * next. Each field suggests as you type: repositories (the post's first),
  * then the repository's branches and tags, or a fork's after `owner:`.
- * Edit: a GitHub link to lines, which opens them in an editor; the diff is
- * generated from what you change.
+ * Edit: lines chosen in the code field (or a GitHub link), which open in an
+ * editor; the diff is generated from what you change.
  */
 export function ChangeField({
   repo: initialRepo,
@@ -32,7 +34,7 @@ export function ChangeField({
   /** Repositories the post already quotes, suggested first. */
   known?: { owner: string; repo: string }[];
   onCompare: (repo: string, base: string, head: string) => void;
-  onEdit: (link: string) => void;
+  onEdit: (source: SourceRef) => void;
   onCancel: () => void;
 }) {
   const id = useId();
@@ -40,7 +42,6 @@ export function ChangeField({
   const [repo, setRepo] = useState(initialRepo);
   const [base, setBase] = useState("");
   const [head, setHead] = useState("");
-  const [link, setLink] = useState("");
   const baseRef = useRef<HTMLInputElement>(null);
   const headRef = useRef<HTMLInputElement>(null);
   const repoSuggest = useRepoSuggestions(repo, known);
@@ -53,16 +54,16 @@ export function ChangeField({
     headTarget?.typed ?? "",
     headTarget?.prefix ?? "",
   );
-  const ready = mode === "compare" ? !!(repo.trim() && base.trim() && head.trim()) : !!link.trim();
+  const ready = !!(repo.trim() && base.trim() && head.trim());
 
   function submit() {
-    if (!ready) return;
-    if (mode === "compare") onCompare(repo.trim(), base.trim(), head.trim());
-    else onEdit(link.trim());
+    if (ready) onCompare(repo.trim(), base.trim(), head.trim());
   }
 
   // A nested <form> isn't allowed inside Write's form, so Enter submits here.
+  // The code field handles its own keys.
   const keys = (e: React.KeyboardEvent) => {
+    if (mode !== "compare") return;
     if (e.key === "Escape") onCancel();
     if (e.key === "Enter") {
       e.preventDefault();
@@ -106,17 +107,19 @@ export function ChangeField({
           >
             <Cross2Icon />
           </Button>
-          <Button
-            type="button"
-            size="icon"
-            className="size-8"
-            disabled={!ready}
-            onClick={submit}
-            aria-label={mode === "compare" ? "Compare" : "Open the editor"}
-            title={mode === "compare" ? "Compare" : "Edit"}
-          >
-            <CheckIcon className="size-4" active />
-          </Button>
+          {mode === "compare" && (
+            <Button
+              type="button"
+              size="icon"
+              className="size-8"
+              disabled={!ready}
+              onClick={submit}
+              aria-label="Compare"
+              title="Compare"
+            >
+              <CheckIcon className="size-4" active />
+            </Button>
+          )}
         </span>
       </div>
       {mode === "compare" ? (
@@ -182,20 +185,15 @@ export function ChangeField({
           </div>
         </div>
       ) : (
-        <div className="mt-3">
-          <label htmlFor={`${id}-link`} className="sr-only">
-            GitHub link to the lines to edit
-          </label>
-          <input
-            id={`${id}-link`}
-            type="url"
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-            placeholder="https://github.com/owner/repo/blob/main/file.ts#L10-L40"
-            autoFocus
-            className={INPUT}
-          />
-        </div>
+        <CodeField
+          embedded
+          action="Edit"
+          known={known}
+          initial={initialRepo ? `${initialRepo}/` : ""}
+          onAdd={onEdit}
+          onCancel={onCancel}
+          className="mt-1"
+        />
       )}
     </div>
   );

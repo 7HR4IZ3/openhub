@@ -347,7 +347,13 @@ or a GitHub link. It lists files through the same `/files` route and loads
 the chosen file through `/api/repos/<owner>/<repo>/file?path=&ref=`, which
 refuses private repositories, pins the ref to a commit and returns the text
 for display only. Adding the range keeps the commit; publishing still sends
-coordinates, and Convex fetches the excerpt again.
+coordinates, and Convex fetches the excerpt again. Write uses the same field for a
+part's code, a poll option's code and the change panel's Edit tab: the
+chosen range becomes a `SourceParam` pinned to that commit
+(`sourceParamFrom`) and goes into Write's address, so the page fetches the
+preview again on the server; Edit sends a GitHub link at the commit with
+`edit=1`. `PollFields` takes the field as a render prop, so the post card's
+bundle (which shows polls) doesn't carry it.
 
 Suggestions in Write's Compare form and the file picker
 (`components/posts/github-suggest.ts`) come from two routes:

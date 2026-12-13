@@ -19,7 +19,7 @@ const github = vi.hoisted(() => {
 vi.mock("@/lib/github", () => github);
 
 import { GET } from "@/app/api/repos/[owner]/[name]/file/route";
-import { formatCodeInput, parseCodeInput } from "@/lib/source";
+import { formatCodeInput, formatSourceParam, parseCodeInput, parseSourceParam, sourceParamFrom } from "@/lib/source";
 
 const SHA = "a".repeat(40);
 
@@ -132,5 +132,30 @@ describe("GET /api/repos/[owner]/[name]/file", () => {
     expect((await get("src")).status).toBe(400);
     github.getContents.mockResolvedValue({ kind: "file", file: { path: "a.png", text: null, reason: "binary" } });
     expect((await get("a.png")).status).toBe(422);
+  });
+});
+
+describe("sourceParamFrom", () => {
+  test("pins code chosen in the field to the commit it was read at", () => {
+    const param = sourceParamFrom({
+      owner: "vercel",
+      repo: "ms",
+      commitSha: SHA,
+      ref: "main",
+      path: "src/index.ts",
+      startLine: 3,
+      endLine: 7,
+    });
+    expect(param).toEqual({
+      owner: "vercel",
+      repo: "ms",
+      sha: SHA,
+      ref: "main",
+      path: "src/index.ts",
+      start: 3,
+      end: 7,
+    });
+    // It survives Write's address unchanged, so the server fetches the same lines again.
+    expect(parseSourceParam(formatSourceParam(param))).toEqual(param);
   });
 });

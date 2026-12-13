@@ -97,7 +97,7 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 
 - [x] **Post cards on one edge.** Text, code, attachments and actions share one left edge; no second row of reactions on a post's page.
 - [x] **One composer.** The same form for posts, replies and edits, with a single code field for repository, file and lines.
-- [ ] **Write uses the code field.** And a clearer edit button on its excerpts.
+- [x] **Write uses the code field.** For a part's code, a poll option's code and the change panel's Edit tab. Excerpts have a labelled Edit / Discard button.
 - [ ] **Reader.** Tap-to-range on phones, a branch selector (F45), comparing branches and forks, and posting from a comparison.
 - [ ] **App-like feel.** Across the platform.
 
