@@ -351,3 +351,12 @@ export function WrapIcon(p: IconProps) {
     </Svg>
   );
 }
+
+export function EmbedIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+      <path d="M10 10l-2.5 2.5L10 15M14 10l2.5 2.5L14 15" />
+    </Svg>
+  );
+}

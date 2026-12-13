@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import type { PostView } from "@/convex/model";
+import { embedBodyHtml, embedCode, embedPostHtml, embedUnavailableHtml } from "@/lib/embed";
+
+const O = "https://openhub.dev";
+
+function post(o: Partial<PostView> = {}): PostView {
+  return {
+    _id: "p1",
+    createdAt: Date.UTC(2026, 11, 13),
+    body: "Hello",
+    sources: [],
+    isReply: false,
+    replyToId: null,
+    rootId: null,
+    replyToLogin: null,
+    reactionCounts: { like: 2, til: 0, bug: 0, clean: 0, wow: 0 },
+    reactionTotal: 2,
+    replyCount: 1,
+    repostCount: 0,
+    quoteCount: 0,
+    threadIndex: null,
+    threadCount: 0,
+    question: false,
+    acceptedReplyId: null,
+    anchor: null,
+    anchorExcerpt: null,
+    anchorCounts: [],
+    quoted: null,
+    author: { _id: "u1", login: "ada", name: "Ada <L>", avatarUrl: null, joinedAt: 0 },
+    viewerReaction: null,
+    viewerBookmarked: false,
+    viewerReposted: false,
+    held: false,
+    viewerIsAuthor: false,
+    removed: null,
+    pinned: false,
+    editedAt: null,
+    diff: null,
+    images: [],
+    poll: null,
+    ...o,
+  } as PostView;
+}
+
+describe("embed code", () => {
+  it("is an iframe and the resize script on our origin", () => {
+    const code = embedCode(O, "abc");
+    expect(code).toContain(`src="${O}/embed/posts/abc"`);
+    expect(code).toContain("data-openhub-embed");
+    expect(code).toContain(`<script async src="${O}/embed.js"></script>`);
+  });
+});
+
+describe("embed body", () => {
+  it("keeps the post subset and drops the rest", () => {
+    const html = embedBodyHtml("**bold** <script>alert(1)</script>\n\n# Title\n\n![x](https://e.x/i.png)", O);
+    expect(html).toContain("<strong>bold</strong>");
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("<h1");
+    expect(html).not.toContain("<img");
+    expect(html).toContain("Title");
+  });
+
+  it("links mentions and hashtags to OpenHub, outside the frame", () => {
+    const html = embedBodyHtml("hi @ada about #rust", O);
+    expect(html).toContain(`href="${O}/u/ada"`);
+    expect(html).toContain(`href="${O}/t/rust"`);
+    expect(html).toContain('target="_blank"');
+  });
+
+  it("opens GitHub code in the reader and refuses script links", () => {
+    const html = embedBodyHtml("https://github.com/a/b/blob/main/x.rs#L3-L9 and [x](javascript:alert(1))", O);
+    expect(html).toContain(`href="${O}/repos/a/b/blob/main/x.rs#L3-L9"`);
+    expect(html).toContain("<code>a/b/x.rs#L3-L9</code>");
+    expect(html).not.toContain("javascript:");
+  });
+});
+
+describe("embed page", () => {
+  it("escapes names and shows counts and the code's coordinates", () => {
+    const html = embedPostHtml(
+      post({
+        sources: [
+          {
+            kind: "lines",
+            provider: "github",
+            owner: "a",
+            repo: "b",
+            commitSha: "f".repeat(40),
+            ref: "main",
+            path: "src/<x>.ts",
+            startLine: 3,
+            endLine: 4,
+            language: "typescript",
+            code: "let a = 1;\nlet b = '<b>';",
+            license: "MIT",
+          },
+        ],
+      }),
+      { origin: O, codeHtml: null, theme: null },
+    );
+    expect(html).toContain("Ada &lt;L&gt;");
+    expect(html).not.toContain("Ada <L>");
+    expect(html).toContain("src/&lt;x&gt;.ts");
+    expect(html).toContain("'&lt;b&gt;'");
+    expect(html).toContain("lines 3–4");
+    expect(html).toContain(`${O}/posts/p1`);
+  });
+
+  it("hides poll counts until they're public", () => {
+    const open = embedPostHtml(
+      post({
+        poll: {
+          options: [
+            { text: "A", votes: null },
+            { text: "B", votes: null },
+          ],
+          total: 3,
+          closesAt: 0,
+          closed: false,
+          viewerVote: null,
+        },
+      }),
+      { origin: O, codeHtml: null, theme: null },
+    );
+    expect(open).not.toContain("%</span>");
+    expect(open).toContain("Vote on OpenHub");
+  });
+
+  it("can be forced into a theme, and has an unavailable form", () => {
+    expect(embedPostHtml(post(), { origin: O, codeHtml: null, theme: "dark" })).toContain(
+      '<html lang="en" class="dark">',
+    );
+    expect(embedUnavailableHtml(O, null)).toContain("This post is unavailable.");
+  });
+});

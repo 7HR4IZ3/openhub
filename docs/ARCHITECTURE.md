@@ -448,6 +448,21 @@ only skips blocked pairs, to keep feeds dense.
   repository (`getRepo` refuses private ones), the file fetched through the
   commit-addressed `getContents` cache; it answers `immutable`. The browser
   sends only coordinates.
+- **Embeds** (F32): `app/embed/posts/[id]/route.ts` answers a complete
+  HTML page built by `lib/embed.ts`, not a React page, so a framed post
+  loads no app shell, Convex client or fonts. It reads the post as a
+  signed-out visitor (missing, removed, held or hidden posts get an
+  "unavailable" page with a 404) and highlights the first excerpt with
+  Shiki on the server. Post text goes through the same Markdown subset as
+  the app (`lib/post-markdown.ts`: `POST_ELEMENTS`, `remarkLinks`), then
+  `hast-util-sanitize` with only those elements, `http(s)` links and
+  `target="_blank"`; every link leaves the frame. The response's own CSP is
+  `default-src 'none'` with inline styles and script, `https:` images and
+  `frame-ancestors *`. Every other path gets `frame-ancestors 'self'` and
+  `X-Frame-Options: SAMEORIGIN` from `next.config.ts`. The embed posts its
+  height to the parent (`openhub:embed-height`); `public/embed.js` resizes
+  `iframe[data-openhub-embed]` elements whose origin matches. The CDN may
+  keep an embed for 5 minutes.
 - **GitHub URL swap:** `app/[owner]/[repo]/[[...rest]]/route.ts` catches
   any two-or-more-segment path that no OpenHub route claims (static routes
   win) and answers with a 307 from `swapTarget` (`lib/source.ts`): `tree`

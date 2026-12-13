@@ -220,6 +220,13 @@ after a deploy that touches it.
       Copy as image does the same for its code; with several files it asks
       which. A private repository's lines (edit the URL) answer 404.
 
+- [ ] A post's "…" → Copy embed code; paste it into an HTML file on
+      another site (or https://codepen.io): the post shows with its code,
+      grows to fit, and its links open OpenHub in a new tab. Remove the
+      post: within 5 minutes the embed says "This post is unavailable".
+- [ ] Framing any other page (e.g. `<iframe src="https://<openhub>/">`)
+      is refused by the browser.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

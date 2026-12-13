@@ -359,6 +359,18 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   copy images; the icon becomes an accent check, the item says "Image
   copied" or "Image saved", and a failure turns it danger red. On phones the
   toolbar's Discuss is icon-only, like Permalink and GitHub.
+- **Embeds** (`lib/embed.ts`): "Copy embed code" (an outline frame with
+  `< >`) follows Copy as image in a post's menu and copies an iframe and
+  `embed.js`. The embed is a 12px-corner `surface` card with a 1px `line`
+  border on a transparent page, up to 550px wide: a 36px avatar, the name
+  and "@login · date", the OpenHub mark on the right; the text in the serif
+  at 18px; the first excerpt in a bordered code card (repository and path,
+  a ↗ to GitHub, numbered highlighted lines scrolling past 420px, and a
+  mono footer with lines, ref, commit, licence and "+N files"); a diff,
+  images, poll results or the quoted post as in the app; then the reaction
+  and reply counts and "OpenHub" in the serif. System fonts stand in for
+  Geist and Newsreader. It follows the reader's colour scheme, or
+  `?theme=light|dark`.
 - **Profile** (`components/posts/profile-view.tsx`): under the name, the
   bio in Geist Sans and a row with the website (an outline link icon,
   accent) and the join date. Route tabs Posts, Replies and Collections.

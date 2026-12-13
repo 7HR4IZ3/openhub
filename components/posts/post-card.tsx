@@ -36,7 +36,7 @@ import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import { NameDialog } from "@/components/ui/name-dialog";
 import { FolderChoices } from "@/components/bookmarks/folder-choices";
 import { SaveToLibrary } from "@/components/snippets/save-to-library";
-import { CopyAsImage } from "@/components/posts/copy-as-image";
+import { CopyAsImage, CopyEmbedCode } from "@/components/posts/share-items";
 import { useAddToCollection } from "@/components/collections/add-to-collection";
 import { MAX_FOLDER_NAME, readerTreeUrl } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
@@ -574,6 +574,7 @@ function PostMenu({
             )}
             <SaveToLibrary post={post} />
             <CopyAsImage post={post} />
+            <CopyEmbedCode post={post} />
             {collectable && collections.submenu}
             {post.viewerBookmarked && (
               <Menu.Sub>

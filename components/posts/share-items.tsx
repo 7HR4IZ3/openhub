@@ -4,11 +4,12 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ChevronRightIcon } from "@radix-ui/react-icons";
 import { useState } from "react";
 import type { PostView } from "@/convex/model";
-import { CheckIcon, ImageIcon } from "@/components/ui/action-icons";
+import { CheckIcon, EmbedIcon, ImageIcon } from "@/components/ui/action-icons";
 import { Button } from "@/components/ui/button";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import { codeImageFilename } from "@/lib/code-image";
 import { copyImage } from "@/lib/copy-image";
+import { embedCode } from "@/lib/embed-code";
 import { formatLineLabel } from "@/lib/source";
 import { cn } from "@/lib/utils";
 
@@ -148,5 +149,24 @@ export function CopyLinesImage({
     >
       {done ? <CheckIcon active /> : <ImageIcon />}
     </Button>
+  );
+}
+
+/** "Copy embed code" in a post's menu (F32): an iframe and script for blogs and docs. */
+export function CopyEmbedCode({ post }: { post: PostView }) {
+  const [copied, setCopied] = useState(false);
+  if (post.removed || post.held) return null;
+  return (
+    <Menu.Item
+      onSelect={async (e) => {
+        e.preventDefault();
+        await navigator.clipboard.writeText(embedCode(window.location.origin, post._id));
+        setCopied(true);
+      }}
+      className={cn(MENU_ITEM, copied && "text-accent")}
+    >
+      <EmbedIcon active={copied} className="size-[15px]" /> {copied ? "Embed code copied" : "Copy embed code"}
+      {copied && <CheckIcon className="ml-auto size-[15px]" />}
+    </Menu.Item>
   );
 }

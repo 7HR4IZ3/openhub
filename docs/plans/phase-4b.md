@@ -116,6 +116,20 @@ the build sandbox, so the reader route's fetch was not tried end to end.
 **Done when:** tests cover the embed snippet builder, and a held, removed
 or suspended author's post renders as unavailable.
 
+**As built:** `lib/embed.ts`, `lib/embed-code.ts`, `public/embed.js`,
+`tests/embed.test.ts`. The embed is a route handler that returns plain
+HTML rather than a React page: the root layout would have opened a Convex
+socket in every embed, and Next.js refuses `react-dom/server` in route
+handlers. Post text therefore goes through unified (`remark-parse`,
+`remark-gfm`, `remarkLinks`, `remark-rehype`, `hast-util-sanitize`,
+`hast-util-to-html`, now direct dependencies), sharing `POST_ELEMENTS` and
+`remarkLinks` with the app (`lib/post-markdown.ts`). It shows the first
+excerpt (with "+N files"), a suggestion as a plain diff, a diff post,
+images, poll results once public, and the quoted post. The unavailable
+check is in the route and is a hand check. Checked in a host page at 390,
+768 and 1440px, light and dark, with mock posts; the resize script grew
+each frame to fit.
+
 ### 4b.4 Video (F9, video) — M
 
 - **Uploads:** `media.register` also accepts MP4 and WebM up to 50 MB.

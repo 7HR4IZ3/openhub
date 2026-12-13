@@ -9,7 +9,7 @@ import { useDraft } from "@/components/posts/draft";
 import { api } from "@/convex/_generated/api";
 import { PencilIcon, ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
 import { SaveLines } from "./save-lines";
-import { CopyLinesImage } from "@/components/posts/copy-as-image";
+import { CopyLinesImage } from "@/components/posts/share-items";
 import { DiscussionsPanel, discussionsFor } from "./discussions-panel";
 import {
   composeSearch,
