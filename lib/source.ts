@@ -315,6 +315,10 @@ export function totalLines(ranges: { startLine: number; endLine: number }[]): nu
 /** Write keeps each thread part's code in its own parameter: `s`, `s1`, `s2`… */
 export const MAX_COMPOSE_PARTS = 10;
 
+/** Bookmark folders a person can have, and how long a name can be. */
+export const MAX_FOLDERS = 50;
+export const MAX_FOLDER_NAME = 40;
+
 export function partParam(index: number): string {
   return index === 0 ? "s" : `s${index}`;
 }

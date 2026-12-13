@@ -193,6 +193,16 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 - **Post menu** ("…" in a post's header, signed in): Delete on your own
   posts; on others', Mute @x, Mute owner/repo (when it quotes code), and in
   danger red Block @x (which asks to confirm) and Report post.
+- **Bookmark folders** (`components/bookmarks/`): `/bookmarks` opens with a
+  row of chips that scrolls sideways: All, each folder with its count in
+  `ink-3`, and a dashed + for a new folder. The open chip is accent on
+  `accent-soft`. With a folder open, a "…" outside the scrolling row offers
+  Rename folder and, in danger red, Delete folder (which says its posts stay
+  saved). A saved post's "…" menu starts with Move to folder, a submenu of
+  folders (the current one accent with a check; picking it again takes the
+  post out) and New folder. Names are asked for in a small native dialog
+  (`components/ui/name-dialog.tsx`): a serif title, one field, Cancel and
+  a solid action.
 - **Profile menu** (`components/people/profile-menu.tsx`): a 32px "…" pill
   beside Follow with Mute / Unmute and Block / Unblock. A profile you block
   shows "You blocked @x", a line on what that means and an Unblock button

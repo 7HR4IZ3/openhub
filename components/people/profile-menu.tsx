@@ -13,7 +13,8 @@ import { useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { ReportDialog } from "@/components/moderation/report-dialog";
-import { blockQuestion, MENU_CONTENT, MENU_ITEM } from "@/components/posts/post-card";
+import { blockQuestion } from "@/components/posts/post-card";
+import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
 
 /** The "…" on someone else's profile: mute or unmute, block or unblock, report. */

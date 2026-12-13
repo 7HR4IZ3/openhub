@@ -105,8 +105,14 @@ small, pinned code excerpts that posts quote.
   `resolvedAt`; `by_status`, `by_target` on `target.id`,
   `by_reporter_target`) and `modActions` (`moderatorId`, `action`,
   `target`, `note`; `by_target`). See trust boundaries below.
-- `bookmarks`: private saves (`by_user`, `by_pair`, `by_post`). The trigger
-  keeps `posts.bookmarkCount`, which only feeds ranking.
+- `bookmarks`: private saves (`by_user`, `by_pair`, `by_post`,
+  `by_user_folder`), each optionally in one of the person's
+  `bookmarkFolders` (`by_user`, `by_user_name` on the lowercased name; at
+  most 50, names up to 40 characters and unique per person). The trigger
+  keeps `posts.bookmarkCount`, which only feeds ranking, and each folder's
+  `count`, including when a bookmark moves. Deleting a folder deletes only
+  the folder; a `fanoutPool` job (`bookmarks.emptyFolder`) then moves its
+  bookmarks out 200 at a time. Folder functions live in `convex/bookmarks.ts`.
 - `notifications`: one row per group (`groupKey` is `kind:postId`, or
   `follow:<day>`), with the latest three actors, a count, `latestAt` and
   `readAt`. `inboxes` holds each user's unread count, apart from `users`, so

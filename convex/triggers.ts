@@ -184,9 +184,24 @@ triggers.register("reposts", async (ctx, change) => {
   }
 });
 
+async function countFolder(ctx: TriggerCtx, folderId: Id<"bookmarkFolders"> | null | undefined, by: 1 | -1) {
+  if (!folderId) return;
+  const folder = await ctx.db.get(folderId);
+  // A deleted folder's bookmarks are moved out after it is gone.
+  if (folder) await ctx.innerDb.patch(folderId, { count: Math.max(0, folder.count + by) });
+}
+
 triggers.register("bookmarks", async (ctx, change) => {
-  if (change.operation === "insert") await bump(ctx, change.newDoc.postId, "bookmarkCount", 1);
-  if (change.operation === "delete") await bump(ctx, change.oldDoc.postId, "bookmarkCount", -1);
+  if (change.operation === "insert") {
+    await bump(ctx, change.newDoc.postId, "bookmarkCount", 1);
+    await countFolder(ctx, change.newDoc.folderId, 1);
+  } else if (change.operation === "delete") {
+    await bump(ctx, change.oldDoc.postId, "bookmarkCount", -1);
+    await countFolder(ctx, change.oldDoc.folderId, -1);
+  } else if ((change.oldDoc.folderId ?? null) !== (change.newDoc.folderId ?? null)) {
+    await countFolder(ctx, change.oldDoc.folderId, -1);
+    await countFolder(ctx, change.newDoc.folderId, 1);
+  }
 });
 
 triggers.register("follows", async (ctx, change) => {

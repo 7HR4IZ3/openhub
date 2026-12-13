@@ -4,6 +4,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   CircleBackslashIcon,
   DotsHorizontalIcon,
+  ChevronRightIcon,
   ExclamationTriangleIcon,
   SpeakerOffIcon,
   TrashIcon,
@@ -27,8 +28,12 @@ import {
   ThreadIcon,
   AnsweredIcon,
   QuestionIcon,
+  FolderIcon,
 } from "@/components/ui/action-icons";
-import { readerTreeUrl } from "@/lib/source";
+import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
+import { NameDialog } from "@/components/ui/name-dialog";
+import { FolderChoices } from "@/components/bookmarks/folder-choices";
+import { MAX_FOLDER_NAME, readerTreeUrl } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
 import { ReportDialog } from "@/components/moderation/report-dialog";
@@ -452,10 +457,6 @@ function ThreadLine() {
   return <span aria-hidden className="mt-1 w-0.5 flex-1 rounded-full bg-line-strong" />;
 }
 
-export const MENU_CONTENT =
-  "z-50 min-w-44 rounded-lg border border-line bg-surface p-1 shadow-[0_8px_30px_rgba(0,0,0,0.08)]";
-export const MENU_ITEM =
-  "flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-sunken";
 
 /** Your post: Delete. Someone else's: mute or block its author, or mute its repository. */
 function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean; answerFor: AnswerFor | null }) {
@@ -466,11 +467,14 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
   const block = useMutation(api.privacy.block);
   const router = useRouter();
   const [reporting, setReporting] = useState(false);
+  const [newFolder, setNewFolder] = useState(false);
+  const createFolder = useMutation(api.bookmarks.createFolder);
+  const moveBookmark = useMutation(api.bookmarks.move);
   // Keeps the menu from taking focus back from the report dialog as it closes.
   const toDialog = useRef(false);
   const author = post.author;
   const source = post.sources[0];
-  if (!post.viewerIsAuthor && !author) return null;
+  if (!post.viewerIsAuthor && !author && !post.viewerBookmarked) return null;
   return (
     <>
       <Menu.Root>
@@ -499,6 +503,25 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
               >
                 <AnsweredIcon className="size-[15px]" /> {answerFor.accepted ? "Undo accept" : "Accept answer"}
               </Menu.Item>
+            )}
+            {post.viewerBookmarked && (
+              <Menu.Sub>
+                <Menu.SubTrigger className={MENU_ITEM}>
+                  <FolderIcon className="size-[15px]" /> Move to folder
+                  <ChevronRightIcon className="ml-auto text-ink-3" />
+                </Menu.SubTrigger>
+                <Menu.Portal>
+                  <Menu.SubContent sideOffset={4} collisionPadding={8} className={MENU_CONTENT}>
+                    <FolderChoices
+                      postId={post._id}
+                      onNew={() => {
+                        toDialog.current = true;
+                        setNewFolder(true);
+                      }}
+                    />
+                  </Menu.SubContent>
+                </Menu.Portal>
+              </Menu.Sub>
             )}
             {post.viewerIsAuthor ? (
               <Menu.Item
@@ -552,7 +575,20 @@ function PostMenu({ post, detail, answerFor }: { post: PostView; detail: boolean
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
-      {!post.viewerIsAuthor && (
+      {newFolder && (
+        <NameDialog
+          title="New folder"
+          action="Create and move"
+          maxLength={MAX_FOLDER_NAME}
+          open
+          onClose={() => setNewFolder(false)}
+          onSave={async (name) => {
+            const folderId = await createFolder({ name });
+            await moveBookmark({ postId: post._id, folderId });
+          }}
+        />
+      )}
+      {!post.viewerIsAuthor && author && (
         <ReportDialog
           target={{ kind: "post", id: post._id }}
           subject="this post"

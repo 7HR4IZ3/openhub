@@ -321,14 +321,27 @@ export default defineSchema({
     note: v.union(v.string(), v.null()),
   }).index("by_target", ["target.id"]),
 
-  /** Private saves. `folderId` arrives with bookmark folders (F20). */
+  /** Private saves, optionally in one of the person's folders. */
   bookmarks: defineTable({
     userId: v.id("users"),
     postId: v.id("posts"),
+    folderId: v.optional(v.union(v.id("bookmarkFolders"), v.null())),
   })
     .index("by_user", ["userId"])
     .index("by_pair", ["userId", "postId"])
-    .index("by_post", ["postId"]),
+    .index("by_post", ["postId"])
+    .index("by_user_folder", ["userId", "folderId"]),
+
+  /** A person's bookmark folders. `count` is kept by the bookmarks trigger. */
+  bookmarkFolders: defineTable({
+    userId: v.id("users"),
+    name: v.string(),
+    /** `name` lowercased, so names are unique per person whatever their case. */
+    nameLower: v.string(),
+    count: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_user_name", ["userId", "nameLower"]),
 
   /**
    * One row per group: "Ana and 4 others reacted to your post" is one row

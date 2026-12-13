@@ -222,7 +222,7 @@ each one replying to the previous part.
 - a deleted answer clears `acceptedReplyId`;
 - the `answer` notification is sent once and respects blocks.
 
-### 2.5 Bookmark folders (F20) — S
+### 2.5 Bookmark folders (F20) — S (done)
 
 - **Tables:**
   - `bookmarkFolders { userId, name, count }` with index `by_user`;
@@ -244,6 +244,13 @@ each one replying to the previous part.
   - A folder's own "…" menu has Rename and Delete.
   - All stays one `by_user` query. There is no Unfiled view, so existing
     bookmarks need no backfill.
+
+*As built:* folders also store `nameLower` (index `by_user_name`), so
+names are unique whatever their case and list in name order. Picking a
+post's current folder again in the submenu takes it out. Names are asked
+for in a small native dialog (`components/ui/name-dialog.tsx`), which
+collections reuse. The open folder lives in `?folder=` on `/bookmarks`; a
+deleted or unknown folder falls back to All.
 
 **Done when:**
 - tests cover folder limits;
@@ -381,7 +388,7 @@ posts: + threadIndex?, threadCount?                         (2.2)
   indexes: + by_root_thread, by_anchor, by_repo_post_kind
 
 bookmarks:       + folderId?                    + by_user_folder   (2.5)
-bookmarkFolders  { userId, name, count }          by_user          (2.5)
+bookmarkFolders  { userId, name, nameLower, count }  by_user, by_user_name  (2.5)
 snippets         { ownerId, source, repoKey, note, forkOf }
                                                   by_owner, by_owner_repo  (2.6, 2.7)
 collections      { ownerId, title, slug, description, visibility, itemCount, removedAt }
