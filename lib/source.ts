@@ -5,6 +5,10 @@
 
 export const MAX_SNIPPET_LINES = 120;
 export const MAX_SNIPPET_CHARS = 12_000;
+/** A post holds at most this many excerpts, and this many lines and characters of code in total. */
+export const MAX_POST_SOURCES = 4;
+export const MAX_POST_LINES = 200;
+export const MAX_POST_CODE_CHARS = 24_000;
 
 const SHA_RE = /^[0-9a-f]{40}$/i;
 const NAME_RE = /^[A-Za-z0-9_.-]{1,100}$/;
@@ -268,4 +272,55 @@ export function matchesMutedWord(text: string, words: string[]): boolean {
 /** Links in post text: http(s) URLs, whether bare or in Markdown. */
 export function countLinks(text: string): number {
   return text.match(/\bhttps?:\/\/[^\s<>()\[\]]+/gi)?.length ?? 0;
+}
+
+/**
+ * Lines the composer will attach, as carried in a `?s=` parameter: the
+ * coordinates only. `sha` is null when only a branch or tag is known yet.
+ */
+export type SourceParam = {
+  owner: string;
+  repo: string;
+  sha: string | null;
+  ref: string | null;
+  path: string;
+  start: number;
+  end: number;
+};
+
+/** `owner|repo|sha|ref|path|start|end`; an unknown sha or ref is empty. */
+export function formatSourceParam(p: SourceParam): string {
+  return [p.owner, p.repo, p.sha ?? "", p.ref ?? "", p.path, p.start, p.end].join("|");
+}
+
+export function parseSourceParam(value: string): SourceParam | null {
+  const parts = value.split("|");
+  if (parts.length < 7) return null;
+  const end = Number(parts.pop());
+  const start = Number(parts.pop());
+  const [owner, repo, sha, ref, ...rest] = parts as [string, string, string, string, ...string[]];
+  const path = rest.join("|");
+  if (!isValidRepoPart(owner) || !isValidRepoPart(repo) || !isSafeRepoPath(path)) return null;
+  if (sha !== "" && !isFullSha(sha)) return null;
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) return null;
+  if (end - start + 1 > MAX_SNIPPET_LINES) return null;
+  return { owner, repo, sha: sha || null, ref: ref || null, path, start, end };
+}
+
+/** Total lines across ranges, for the per-post limit. */
+export function totalLines(ranges: { startLine: number; endLine: number }[]): number {
+  return ranges.reduce((n, r) => n + r.endLine - r.startLine + 1, 0);
+}
+
+/** The composer's query string: its sources in order, and what it replies to or quotes. */
+export function composeSearch(target: {
+  sources: SourceParam[];
+  replyTo?: string | null;
+  quote?: string | null;
+}): string {
+  const q = new URLSearchParams();
+  for (const s of target.sources) q.append("s", formatSourceParam(s));
+  if (target.replyTo) q.set("replyTo", target.replyTo);
+  if (target.quote) q.set("quote", target.quote);
+  return q.toString();
 }

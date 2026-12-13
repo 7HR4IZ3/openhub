@@ -58,12 +58,12 @@ export function QuotedPost({ quoted, className }: { quoted: QuotedPostView; clas
         </header>
         {quoted.body && <PostBody text={quoted.body} className="mt-1 line-clamp-4 text-[16px]" />}
       </div>
-      {source && <QuotedCode source={source} />}
+      {source && <QuotedCode source={source} more={quoted.sources.length - 1} />}
     </div>
   );
 }
 
-function QuotedCode({ source }: { source: PostSource }) {
+function QuotedCode({ source, more }: { source: PostSource; more: number }) {
   const lines = source.code.split("\n");
   const cut = lines.length > QUOTED_CODE_LINES;
   const fileName = source.path.split("/").pop();
@@ -74,6 +74,14 @@ function QuotedCode({ source }: { source: PostSource }) {
         <span className="truncate">
           {source.owner}/{source.repo} · <span className="text-ink-2">{fileName}</span>
         </span>
+        {more > 0 && (
+          <span
+            className="ml-auto shrink-0 rounded-full border border-line px-1.5 font-mono text-[11px] text-ink-2"
+            title={`${more} more ${more === 1 ? "excerpt" : "excerpts"}`}
+          >
+            +{more}
+          </span>
+        )}
       </p>
       <div className="relative">
         <CodeSnippet

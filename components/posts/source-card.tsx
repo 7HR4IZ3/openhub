@@ -2,6 +2,7 @@
 
 import { ExternalLinkIcon, FileTextIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
+import { useId, useState } from "react";
 import { CodeSnippet } from "./code-snippet";
 import {
   formatLineLabel,
@@ -78,5 +79,48 @@ export function SourceCard({
         {source.license && <span>{source.license}</span>}
       </div>
     </figure>
+  );
+}
+
+/**
+ * Several excerpts in a feed card: a strip of file tabs over one card, so the
+ * post stays short. The post page shows them stacked instead.
+ */
+export function SourceTabs({ sources, className }: { sources: SourceRef[]; className?: string }) {
+  const [active, setActive] = useState(0);
+  const id = useId();
+  const current = sources[active] ?? sources[0]!;
+  return (
+    <div className={className}>
+      <div role="tablist" aria-label="Code in this post" className="no-scrollbar -mx-1 mb-1.5 flex gap-1 overflow-x-auto px-1">
+        {sources.map((s, i) => {
+          const selected = i === active;
+          return (
+            <button
+              key={i}
+              type="button"
+              role="tab"
+              id={`${id}-tab-${i}`}
+              aria-selected={selected}
+              aria-controls={`${id}-panel`}
+              title={`${s.owner}/${s.repo}/${s.path}`}
+              onClick={() => setActive(i)}
+              className={cn(
+                "shrink-0 rounded-full border px-2.5 py-1 font-mono text-[12px] whitespace-nowrap transition-colors",
+                selected
+                  ? "border-line-strong bg-surface text-ink"
+                  : "border-transparent text-ink-3 hover:bg-sunken hover:text-ink-2",
+              )}
+            >
+              {s.path.split("/").pop()}
+              <span className="text-ink-3">:{s.startLine === s.endLine ? s.startLine : `${s.startLine}–${s.endLine}`}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${active}`}>
+        <SourceCard key={active} source={current} />
+      </div>
+    </div>
   );
 }

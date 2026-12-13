@@ -368,3 +368,11 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Sideways strips of chips or tabs: scroll without a visible bar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

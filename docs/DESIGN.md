@@ -123,6 +123,19 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   out when there are more. The whole card opens the original. A quoted
   post that is gone or hidden is a sunken pill: "This post is
   unavailable." Write shows the same card under the text box.
+- **Several excerpts** (`SourceTabs` in `components/posts/source-card.tsx`):
+  a feed card with two to four excerpts shows a strip of file tabs above one
+  source card: each tab is the file name and line range in Geist Mono, the
+  active one an outlined pill, and the strip scrolls sideways on phones. The
+  post page stacks every excerpt. A quoted post shows its first excerpt and
+  a "+N" pill.
+- **Write** (`app/(social)/compose/page.tsx`): the excerpts come first, each
+  with a round × at its top-right corner, then the text. The add-code icon
+  (code brackets with a plus) at the left of the composer's bottom row opens
+  a field for a GitHub link to lines. While a post with code is being
+  written, the reader's selection toolbar adds an outline "Add to post"
+  button (a plus; the label hides on phones) beside Discuss, which brings
+  the selection back to Write. The text is kept in the tab meanwhile.
 - **Reactions** (`components/posts/reactions.tsx`): every kind is always
   visible, with no picker: heart (like), bulb (TIL), bug (bug?), sparkle
   (clean), bolt (mind-blown). A person has one reaction per post; tapping

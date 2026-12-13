@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatSourceParam,
+  parseSourceParam,
   parentDirs,
   parseReaderPath,
   parseOrigins,
@@ -145,5 +147,24 @@ describe("muted words", () => {
     expect(matchesMutedWord("c++ again", ["c++"])).toBe(true);
     expect(matchesMutedWord("über alles", ["über"])).toBe(true);
     expect(matchesMutedWord("anything", [])).toBe(false);
+  });
+});
+
+describe("source params", () => {
+  const sha = "b".repeat(40);
+  it("round-trips coordinates", () => {
+    const p = { owner: "acme", repo: "lib", sha, ref: "main", path: "src/a b.ts", start: 3, end: 9 };
+    expect(parseSourceParam(formatSourceParam(p))).toEqual(p);
+  });
+  it("keeps an unknown sha or ref empty", () => {
+    const p = { owner: "acme", repo: "lib", sha: null, ref: null, path: "a.ts", start: 1, end: 1 };
+    expect(parseSourceParam(formatSourceParam(p))).toEqual(p);
+  });
+  it("rejects bad parts", () => {
+    expect(parseSourceParam("acme|lib||main|../x|1|2")).toBeNull();
+    expect(parseSourceParam("acme|lib|abc|main|a.ts|1|2")).toBeNull();
+    expect(parseSourceParam("acme|lib||main|a.ts|5|2")).toBeNull();
+    expect(parseSourceParam("acme|lib||main|a.ts|1|500")).toBeNull();
+    expect(parseSourceParam("acme|lib|a.ts")).toBeNull();
   });
 });

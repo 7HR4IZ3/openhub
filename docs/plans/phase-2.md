@@ -49,7 +49,7 @@ code. Today that logic lives inside `publishWithSource`.
 cover the `fetch` limit, the once-per-file fetch, and a private-repository
 refusal.
 
-### 2.1 Several snippets in one post (F10) — M
+### 2.1 Several snippets in one post (F10) — M (done)
 
 - **Limits:**
   - at most 4 sources per post;

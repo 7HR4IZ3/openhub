@@ -32,7 +32,7 @@ import { errorMessage } from "./composer";
 import { PostBody } from "./post-body";
 import { ACTION_BUTTON, ACTION_ICON, REACTIONS, ReactionButtons } from "./reactions";
 import { QuotedPost } from "./quoted-post";
-import { SourceCard } from "./source-card";
+import { SourceCard, SourceTabs } from "./source-card";
 
 /**
  * - `feed`: a post in a list.
@@ -138,9 +138,13 @@ export function PostCard({
 
           <PostBody text={post.body} className={cn("mt-1", detail && "text-[20px]")} />
 
-          {post.sources.map((source, i) => (
-            <SourceCard key={i} source={source} className="mt-3" collapseAfter={detail ? 40 : 14} />
-          ))}
+          {post.sources.length > 1 && !detail ? (
+            <SourceTabs sources={post.sources} className="mt-3" />
+          ) : (
+            post.sources.map((source, i) => (
+              <SourceCard key={i} source={source} className="mt-3" collapseAfter={detail ? 40 : 14} />
+            ))
+          )}
 
           {post.quoted && <QuotedPost quoted={post.quoted} className="mt-3" />}
 

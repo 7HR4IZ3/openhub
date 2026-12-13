@@ -135,3 +135,85 @@ export function QuoteIcon(p: IconProps) {
     </Svg>
   );
 }
+
+/** Code brackets with a plus: attach more code. */
+export function AddCodeIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M8 7l-5 5 5 5" />
+      <path d="M13 17l3-10" />
+      <path d="M19 4v6M16 7h6" />
+    </Svg>
+  );
+}
+
+/** Three posts on a line: a thread. */
+export function ThreadIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="6" cy="5.5" r="2" />
+      <circle cx="6" cy="18.5" r="2" />
+      <path d="M6 7.5v9" />
+      <path d="M11 5.5h9M11 12h9M11 18.5h6" />
+    </Svg>
+  );
+}
+
+export function QuestionIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7" />
+      <path d="M12 17h.01" />
+    </Svg>
+  );
+}
+
+/** An accepted answer. */
+export function AnsweredIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M8.2 12.3l2.5 2.5 5-5.3" />
+    </Svg>
+  );
+}
+
+export function FolderIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" />
+    </Svg>
+  );
+}
+
+/** Stacked cards: the snippet library and collections. */
+export function LibraryIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <rect x="4" y="9" width="16" height="11" rx="2" />
+      <path d="M6.5 6h11M9 3h6" />
+    </Svg>
+  );
+}
+
+/** Save lines to the library: a card with code brackets. */
+export function SaveSnippetIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M6.5 3.5h11a1.5 1.5 0 0 1 1.5 1.5v15.5l-7-4-7 4V5a1.5 1.5 0 0 1 1.5-1.5z" />
+      <path d="M10 8.5L8.5 10l1.5 1.5M14 8.5l1.5 1.5-1.5 1.5" />
+    </Svg>
+  );
+}
+
+export function ForkIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="6.5" cy="5" r="2" />
+      <circle cx="17.5" cy="5" r="2" />
+      <circle cx="12" cy="19" r="2" />
+      <path d="M6.5 7v1.5a3 3 0 0 0 3 3h5a3 3 0 0 0 3-3V7M12 11.5V17" />
+    </Svg>
+  );
+}

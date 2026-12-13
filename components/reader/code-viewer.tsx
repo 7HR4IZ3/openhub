@@ -1,14 +1,18 @@
 "use client";
 
-import { ChatBubbleIcon, Cross2Icon, ExternalLinkIcon, Link2Icon } from "@radix-ui/react-icons";
+import { ChatBubbleIcon, Cross2Icon, ExternalLinkIcon, Link2Icon, PlusIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useDraft } from "@/components/posts/draft";
 import {
+  composeSearch,
   encodePath,
+  formatSourceParam,
   formatLineHash,
   formatLineLabel,
   githubBlobUrl,
+  MAX_POST_SOURCES,
   MAX_SNIPPET_LINES,
   parseLineHash,
   readerBlobUrl,
@@ -47,6 +51,9 @@ export function CodeViewer({
   const [range, setRange] = useState<LineRange | null>(null);
   const [wrap, setWrap] = useState(false);
   const [copied, setCopied] = useState(false);
+  // A post being written in this tab, which the selection can be added to.
+  const saved = useDraft();
+  const draft = saved && saved.sourceCount > 0 && saved.sourceCount < MAX_POST_SOURCES ? saved : null;
   const gutterCh = String(lineCount).length;
 
   // Read the selection from the hash on load and on back/forward.
@@ -108,17 +115,12 @@ export function CodeViewer({
   };
 
   const tooMany = range ? range.end - range.start + 1 > MAX_SNIPPET_LINES : false;
-  const composeHref = range
-    ? `/compose?${new URLSearchParams({
-        owner,
-        repo,
-        sha,
-        ref: refName,
-        path,
-        start: String(range.start),
-        end: String(range.end),
-      })}`
-    : "#";
+  const selected = range ? { owner, repo, sha, ref: refName, path, start: range.start, end: range.end } : null;
+  const composeHref = selected ? `/compose?${composeSearch({ sources: [selected] })}` : "#";
+  const addHref =
+    selected && draft
+      ? `/compose?${draft.search}&${new URLSearchParams({ s: formatSourceParam(selected) })}`
+      : null;
 
   return (
     <div className="relative">
@@ -169,11 +171,21 @@ export function CodeViewer({
             {tooMany ? (
               <span className="px-2 text-[12px] text-ink-3">Select {MAX_SNIPPET_LINES} lines or fewer to discuss</span>
             ) : (
-              <Button asChild size="sm">
-                <Link href={composeHref}>
-                  <ChatBubbleIcon /> Discuss
-                </Link>
-              </Button>
+              <>
+                <Button asChild size="sm">
+                  <Link href={composeHref}>
+                    <ChatBubbleIcon /> Discuss
+                  </Link>
+                </Button>
+                {addHref && (
+                  <Button asChild size="sm" variant="outline" title="Add these lines to the post you're writing">
+                    <Link href={addHref}>
+                      <PlusIcon />
+                      <span className="max-sm:sr-only">Add to post</span>
+                    </Link>
+                  </Button>
+                )}
+              </>
             )}
             <Button
               size="sm"

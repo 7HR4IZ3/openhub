@@ -9,10 +9,17 @@ import { requireUser, requireWriter, requireWriterById } from "./guards";
 import { enforceLimit, isNewAccount } from "./limits";
 import { fetchSources } from "./quote";
 import { insertReport } from "./reports";
-import { cleanText, emptyReactionCounts, MAX_POST_CHARS, vPostView } from "./model";
+import { cleanText, emptyReactionCounts, MAX_POST_CHARS, vPostView, vSourceRef, type SourceRef } from "./model";
 import { vPostSource, type PostSource } from "./schema";
 import { canSee, toVisibleViews } from "./visibility";
-import { countLinks, repoKey } from "../lib/source";
+import {
+  countLinks,
+  MAX_POST_CODE_CHARS,
+  MAX_POST_LINES,
+  MAX_POST_SOURCES,
+  repoKey,
+  totalLines,
+} from "../lib/source";
 
 const vPage = paginationResultValidator(vPostView);
 
@@ -228,22 +235,65 @@ export const insertSourcePost = internalMutation({
   args: {
     authorId: v.id("users"),
     body: v.string(),
-    source: vPostSource,
+    sources: v.array(vPostSource),
     replyToId: v.union(v.id("posts"), v.null()),
     quoteOfId: v.union(v.id("posts"), v.null()),
   },
   returns: v.id("posts"),
-  handler: async (ctx, { authorId, body, source, replyToId, quoteOfId }) => {
+  handler: async (ctx, { authorId, body, sources, replyToId, quoteOfId }) => {
     const author = await requireWriterById(ctx, authorId);
-    return await insertPost(ctx, author, { body, sources: [source], replyToId, quoteOfId });
+    return await insertPost(ctx, author, { body, sources, replyToId, quoteOfId });
   },
 });
 
+/** Throws unless `refs` fit in one post: how many, and how many lines in total. */
+function checkPostRefs(refs: SourceRef[]): void {
+  if (refs.length === 0) throw new ConvexError("Add some code to post.");
+  if (refs.length > MAX_POST_SOURCES) throw new ConvexError(`A post can quote at most ${MAX_POST_SOURCES} pieces of code.`);
+  if (totalLines(refs) > MAX_POST_LINES) {
+    throw new ConvexError(`A post can quote at most ${MAX_POST_LINES} lines in total.`);
+  }
+}
+
+/** Throws unless the fetched code fits in one post. */
+function checkPostCode(sources: PostSource[]): void {
+  if (sources.reduce((n, s) => n + s.code.length, 0) > MAX_POST_CODE_CHARS) {
+    throw new ConvexError("That's too much code for one post. Quote fewer lines.");
+  }
+}
+
 /**
- * Publishes a post about a line range of a public GitHub file. The code is
- * fetched by `fetchSources`, at the exact commit, so a post can never
- * misquote its source and private code can never be published.
+ * Publishes a post about one or more line ranges of public GitHub files.
+ * The code is fetched by `fetchSources`, at each exact commit, so a post can
+ * never misquote its source and private code can never be published. If any
+ * range fails, nothing is published.
  */
+export const publish = action({
+  args: {
+    body: v.string(),
+    sources: v.array(vSourceRef),
+    replyToId: v.union(v.id("posts"), v.null()),
+    quoteOfId: v.union(v.id("posts"), v.null()),
+  },
+  returns: v.id("posts"),
+  handler: async (ctx, args): Promise<Id<"posts">> => {
+    const userId = await ctx.runQuery(internal.users.currentUserId, {});
+    if (userId === null) throw new ConvexError("Sign in to post.");
+    cleanText(args.body, MAX_POST_CHARS, "Post");
+    checkPostRefs(args.sources);
+    const sources = await fetchSources(ctx, userId, args.sources);
+    checkPostCode(sources);
+    return await ctx.runMutation(internal.posts.insertSourcePost, {
+      authorId: userId,
+      body: args.body,
+      replyToId: args.replyToId,
+      quoteOfId: args.quoteOfId,
+      sources,
+    });
+  },
+});
+
+/** One range, as pages loaded before `publish` existed send it. */
 export const publishWithSource = action({
   args: {
     body: v.string(),
@@ -271,7 +321,7 @@ export const publishWithSource = action({
       body: args.body,
       replyToId: args.replyToId,
       quoteOfId: args.quoteOfId ?? null,
-      source: source!,
+      sources: [source!],
     });
   },
 });

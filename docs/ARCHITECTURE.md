@@ -99,6 +99,18 @@ the SPDX license. Every excerpt is fetched by `fetchSources` in
 (one unit per distinct file, before GitHub is called, and refusing suspended
 accounts), then fetches each file and each repository's metadata once.
 
+A post holds up to four sources, 200 lines and 24,000 characters of code in
+total (`MAX_POST_*` in `lib/source.ts`), possibly from different
+repositories. `posts.publish` takes a list of refs; `publishWithSource` is the
+one-range form older pages call. The first source's repository is the
+post's `repoKey`, which decides the repository discussion it appears in and
+the repository fan-out. Write carries its sources in repeated `?s=`
+parameters (`formatSourceParam`, `parseSourceParam`, `composeSearch`), pinned
+to commits once the page has resolved them, and keeps the text in
+`sessionStorage` (`components/posts/draft.ts`) while code is added from the
+reader or by link. The previews on Write are fetched by the Next.js server
+for display only; publishing sends coordinates and Convex fetches again.
+
 ### Writes and triggers
 
 Every mutation is defined with `mutation` or `internalMutation` from
