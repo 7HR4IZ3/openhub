@@ -4,7 +4,11 @@
  */
 
 export const SITE_NAME = "OpenHub";
-export const SITE_TITLE = "OpenHub: read code together";
+export const SITE_TAGLINE = "Somebody should read the code.";
+export const SITE_TITLE = "OpenHub: somebody should read the code";
+/** For pages without a description of their own, and the installed app. */
+export const SITE_SUMMARY =
+  "Somebody should read the code. Read open source and talk about the lines with the people who wrote them.";
 export const SITE_DESCRIPTION =
   "A social network for reading code. Read any public repository, select the lines that matter, and talk about them with the people who wrote them.";
 

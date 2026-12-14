@@ -750,8 +750,8 @@ after a deploy that touches it.
 
 ### Search and link previews
 
-- [ ] `https://<site>/opengraph-image` shows the site card: "Read code
-      together." on the left, tempo's parse.ts with lines 14–18 in amber on
+- [ ] `https://<site>/opengraph-image` shows the site card: "Somebody
+      should read the code." on the left, tempo's parse.ts with lines 14–18 in amber on
       the right.
 - [ ] View the source of `https://<site>/` signed out: `og:image` and
       `twitter:image` point at `https://<site>/opengraph-image?…`, and

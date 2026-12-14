@@ -12,6 +12,7 @@ each working session.
   sitemap, canonical links, `noindex` for private pages and previews, and
   `WebSite` structured data (ARCHITECTURE, "Search and link previews";
   LAUNCH, "Search and link previews"). Share cards now use the current mark.
+  The tagline is now "Somebody should read the code." (`SITE_TAGLINE`).
 
 - Before that: a pre-launch security and UI pass, twice. Security pass 1 fixed
   an open redirect after sign-in (`safeNextPath`), tour steps from

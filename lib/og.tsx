@@ -9,6 +9,7 @@ import {
   codeImageRows,
   type CodeSpan,
 } from "@/lib/code-image";
+import { SITE_TAGLINE } from "@/lib/site";
 import { ORIGINAL_LABEL, parsePatch, segmentsOf, shortSha } from "@/lib/source";
 
 /*
@@ -341,7 +342,7 @@ export function PlainCardImage() {
     <Frame>
       <div style={{ display: "flex", flex: 1, flexDirection: "column", justifyContent: "center" }}>
         <div style={{ display: "flex", fontFamily: "Newsreader", fontSize: 64, lineHeight: 1.15, maxWidth: 900 }}>
-          Read open-source code and talk about it.
+          {SITE_TAGLINE}
         </div>
       </div>
     </Frame>
@@ -382,7 +383,7 @@ export function SiteCardImage({
           position: "absolute",
           left: 72,
           top: 64,
-          width: 500,
+          width: 540,
           display: "flex",
           flexDirection: "column",
         }}
@@ -398,15 +399,16 @@ export function SiteCardImage({
             flexDirection: "column",
             marginTop: 56,
             fontFamily: "Newsreader",
-            fontSize: 96,
-            lineHeight: 1,
-            letterSpacing: -3,
+            fontSize: 80,
+            lineHeight: 1.02,
+            letterSpacing: -2,
           }}
         >
-          <span>Read code</span>
-          <span>together.</span>
+          <span>Somebody</span>
+          <span>should</span>
+          <span>read the code.</span>
         </div>
-        <div style={{ display: "flex", marginTop: 32, fontSize: 29, lineHeight: 1.4, color: C.ink2 }}>
+        <div style={{ display: "flex", marginTop: 28, fontSize: 26, lineHeight: 1.4, color: C.ink2 }}>
           Select the lines that matter and talk about them with the people who wrote them.
         </div>
       </div>

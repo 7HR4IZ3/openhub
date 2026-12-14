@@ -4,7 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { ConvexAuthNextjsServerProvider } from "@/lib/convexAuth";
 import { ServerSession } from "@/components/data/server-session";
-import { isIndexable, SITE_NAME, siteOrigin } from "@/lib/site";
+import { isIndexable, SITE_NAME, SITE_SUMMARY, siteOrigin } from "@/lib/site";
 import "./globals.css";
 
 // Latin subsets: about a third of the full variable files the geist package
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   // Share images, canonical addresses and the sitemap are absolute on this origin.
   metadataBase: new URL(siteOrigin()),
   title: { default: SITE_NAME, template: "%s · OpenHub" },
-  description: "Read open-source code and talk about it with the people who build it.",
+  description: SITE_SUMMARY,
   applicationName: SITE_NAME,
   keywords: ["code reading", "open source", "source code", "code review", "GitHub", "developers", "social network"],
   // No title or description here: a page's own carry over to its link preview.

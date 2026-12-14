@@ -3,7 +3,7 @@ import { highlightSpans } from "@/lib/highlight";
 import { OG_SIZE, OG_TYPE, renderCard, SiteCardImage } from "@/lib/og";
 
 export const alt =
-  "OpenHub: read code together. A file from a repository with five lines selected, and a reply asking about them.";
+  "OpenHub: somebody should read the code. A file from a repository with five lines selected, and a reply asking about them.";
 export const size = OG_SIZE;
 export const contentType = OG_TYPE;
 

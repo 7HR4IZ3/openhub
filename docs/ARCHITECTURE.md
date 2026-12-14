@@ -832,6 +832,10 @@ only skips blocked pairs, to keep feeds dense.
   Vercel's production domain in production (`VERCEL_PROJECT_PRODUCTION_URL`)
   and the deployment's own address in previews (`VERCEL_URL`), else
   `http://localhost:3000`. The root layout sets it as `metadataBase`.
+- **Words.** `lib/site.ts` holds the tagline ("Somebody should read the
+  code.", `SITE_TAGLINE`), the landing page's title and description
+  (`SITE_TITLE`, `SITE_DESCRIPTION`), and the default description that the
+  root layout and the web app manifest share (`SITE_SUMMARY`).
 - **Site card.** `app/opengraph-image.tsx` is the share image for every
   page without one of its own, the landing page included: built at build
   time with `SiteCardImage` (`lib/og.tsx`) from tempo's `parse.ts`, coloured

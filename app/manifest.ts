@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_SUMMARY } from "@/lib/site";
 
 /**
  * Lets phones and desktops install OpenHub as an app: its own window, the
@@ -9,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "OpenHub",
     short_name: "OpenHub",
-    description: "Read open-source code and talk about it with the people who build it.",
+    description: SITE_SUMMARY,
     start_url: "/",
     scope: "/",
     display: "standalone",

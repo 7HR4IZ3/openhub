@@ -910,12 +910,14 @@ path:lines, or path +added −removed) over up to seven lines in Geist Mono
 and wordmark on the left and the repository in ink-3 on the right. Profile
 cards put the bio in the serif and the counts at the bottom; collection
 cards lead with "A collection by @login", the title at 64px and the
-description in Geist Sans. Anything not public shows the tagline alone.
+description in Geist Sans. Anything not public shows the tagline alone
+("Somebody should read the code.", `SITE_TAGLINE` in `lib/site.ts`).
 
 The site card (`SiteCardImage`, for the landing page and every page without
-its own card) puts the mark and wordmark at the top left, then "Read code
-together." in Newsreader at 96px and the line under it in Geist Sans 29px
-ink-2. On the right a code box runs off the edge: `ana/tempo / src/parse.ts`,
+its own card) puts the mark and wordmark at the top left, then the tagline,
+"Somebody should read the code.", in Newsreader at 80px on three lines
+(Somebody / should / read the code.), and the line under it in Geist Sans
+26px ink-2. On the right a code box runs off the edge: `ana/tempo / src/parse.ts`,
 lines 13–23 in Geist Mono 18px, lines 14–18 on a pale amber ground with a
 4px amber-deep edge, as on the landing page. Kenji Sato's "Why 64 and not
 100?" sits over its foot in a second box. The bottom left stays empty: X
