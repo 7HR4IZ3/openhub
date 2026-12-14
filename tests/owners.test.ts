@@ -381,3 +381,157 @@ function rawRepo(name: string) {
     fork: false,
   };
 }
+
+describe("Contributions (6.3)", () => {
+  /** Every date from `from` for `n` days, with `count(i)` contributions. */
+  async function days(from: string, n: number, count: (i: number) => number = () => 0) {
+    const { contributionStep } = await import("@/lib/owners");
+    const start = Date.parse(`${from}T00:00:00Z`);
+    return Array.from({ length: n }, (_, i) => {
+      const c = count(i);
+      return {
+        date: new Date(start + i * 86_400_000).toISOString().slice(0, 10),
+        count: c,
+        step: contributionStep(c, null, 10),
+      };
+    });
+  }
+
+  test("a year that starts mid-week pads the first column, Sunday on top", async () => {
+    const { layoutCalendar } = await import("@/lib/owners");
+    // 2025-12-17 is a Wednesday.
+    const layout = layoutCalendar(await days("2025-12-17", 365));
+    expect(layout.weeks[0]!.slice(0, 3)).toEqual([null, null, null]);
+    expect(layout.weeks[0]![3]!.date).toBe("2025-12-17");
+    expect(layout.weeks[1]![0]!.date).toBe("2025-12-21"); // a Sunday
+    expect(layout.weeks.every((w) => w.length === 7)).toBe(true);
+    expect(layout.weeks.flat().filter(Boolean)).toHaveLength(365);
+    expect(layout.weeks).toHaveLength(53);
+  });
+
+  test("a leap year has 366 days in 53 columns", async () => {
+    const { layoutCalendar } = await import("@/lib/owners");
+    // 2024-01-01 is a Monday; Dec 31 a Tuesday.
+    const layout = layoutCalendar(await days("2024-01-01", 366));
+    expect(layout.weeks).toHaveLength(53);
+    expect(layout.weeks[0]![0]).toBeNull();
+    expect(layout.weeks.flat().find((d) => d?.date === "2024-02-29")).toBeTruthy();
+    expect(layout.weeks.at(-1)!.slice(3)).toEqual([null, null, null, null]);
+  });
+
+  test("months are labelled where their first Sunday's column starts, and never crowd", async () => {
+    const { layoutCalendar } = await import("@/lib/owners");
+    const year = layoutCalendar(await days("2024-01-01", 366));
+    expect(year.months.map((m) => m.label)).toEqual([
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ]);
+    // March 2024 starts on a Friday; its first Sunday is March 3.
+    const march = year.months.find((m) => m.label === "Mar")!;
+    expect(year.weeks[march.week]![0]!.date).toBe("2024-03-03");
+    // A range starting late in a month drops that month's label (it would touch the next one).
+    const late = layoutCalendar(await days("2025-12-24", 60));
+    expect(late.months[0]!.label).toBe("Jan");
+    for (let i = 1; i < year.months.length; i++) {
+      expect(year.months[i]!.week - year.months[i - 1]!.week).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  test("colour steps: GitHub's quartile, else a quarter of the busiest day; none is always 0", async () => {
+    const { contributionStep } = await import("@/lib/owners");
+    expect(contributionStep(0, "FOURTH_QUARTILE", 10)).toBe(0);
+    expect(contributionStep(3, "SECOND_QUARTILE", 10)).toBe(2);
+    expect(contributionStep(1, "NONE", 10)).toBe(1);
+    expect(contributionStep(1, null, 40)).toBe(1);
+    expect(contributionStep(20, null, 40)).toBe(2);
+    expect(contributionStep(40, null, 40)).toBe(4);
+    expect(contributionStep(5, "SOMETHING_NEW", 0)).toBe(1);
+  });
+
+  test("labels and the screen-reader summary", async () => {
+    const { busiestMonth, dayLabel, yearRange } = await import("@/lib/owners");
+    expect(dayLabel({ date: "2026-03-03", count: 4, step: 2 })).toBe("4 contributions on Mar 3");
+    expect(dayLabel({ date: "2026-03-03", count: 1, step: 1 })).toBe("1 contribution on Mar 3");
+    expect(dayLabel({ date: "2026-03-03", count: 0, step: 0 })).toBe("No contributions on Mar 3");
+    expect(busiestMonth(await days("2026-01-30", 5, (i) => (i < 2 ? 5 : 1)))).toBe("January 2026");
+    expect(busiestMonth(await days("2026-01-30", 5))).toBeNull();
+    const now = new Date("2026-12-14T10:00:00Z");
+    expect(yearRange(null, now)).toBeNull();
+    expect(yearRange(2019, now)).toEqual({ from: "2019-01-01T00:00:00Z", to: "2019-12-31T23:59:59Z" });
+    expect(yearRange(2026, now)).toEqual({ from: "2026-01-01T00:00:00Z", to: "2026-12-14T10:00:00.000Z" });
+  });
+
+  test("the calendar comes from GraphQL with the server token; private repositories are dropped", async () => {
+    const { getContributions } = await import("@/lib/github");
+    const fetch = vi.fn(async () =>
+      Response.json({
+        data: {
+          user: {
+            contributionsCollection: {
+              contributionYears: [2026, 2025],
+              contributionCalendar: {
+                totalContributions: 7,
+                weeks: [
+                  {
+                    contributionDays: [
+                      { date: "2026-12-13", contributionCount: 0, contributionLevel: "NONE" },
+                      { date: "2026-12-14", contributionCount: 7, contributionLevel: "FOURTH_QUARTILE" },
+                    ],
+                  },
+                ],
+              },
+              commitContributionsByRepository: [
+                {
+                  repository: {
+                    name: "pub",
+                    owner: { login: "ana" },
+                    isPrivate: false,
+                    description: null,
+                    primaryLanguage: null,
+                  },
+                  contributions: { totalCount: 5 },
+                },
+                {
+                  repository: {
+                    name: "work",
+                    owner: { login: "acme" },
+                    isPrivate: true,
+                    description: "x",
+                    primaryLanguage: null,
+                  },
+                  contributions: { totalCount: 2 },
+                },
+              ],
+            },
+          },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    // No server token: GraphQL isn't asked at all.
+    expect(await getContributions("ana", null)).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+
+    vi.stubEnv("GITHUB_API_TOKEN", "server-token");
+    const c = await getContributions("ana", 2025);
+    expect(c).toMatchObject({ total: 7, years: [2026, 2025], topRepos: [{ owner: "ana", name: "pub", commits: 5 }] });
+    expect(c!.days.map((d) => d.step)).toEqual([0, 4]);
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer server-token");
+    expect(JSON.parse(String(init.body)).variables).toEqual({
+      login: "ana",
+      from: "2025-01-01T00:00:00Z",
+      to: "2025-12-31T23:59:59Z",
+    });
+  });
+});

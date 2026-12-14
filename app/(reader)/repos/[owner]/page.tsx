@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
+import { OwnerContributions } from "@/components/owners/owner-contributions";
 import { OwnerHeader } from "@/components/owners/owner-header";
 import { OwnerOverview } from "@/components/owners/owner-overview";
 import { OwnerRepos } from "@/components/owners/owner-repos";
@@ -25,7 +26,7 @@ type Props = {
 const loadOwner = cache(getOwner);
 
 /** The tabs built so far; the rest of F53 adds to this. */
-const BUILT: ReadonlySet<OwnerTab> = new Set(["overview", "repositories"]);
+const BUILT: ReadonlySet<OwnerTab> = new Set(["overview", "repositories", "contributions"]);
 const DEFAULT_TAB: OwnerTab = "overview";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -70,6 +71,7 @@ export default async function OwnerPage({ params, searchParams }: Props) {
       />
       {tab === "overview" && <OwnerOverview owner={owner} />}
       {tab === "repositories" && <OwnerRepos owner={owner} params={p} />}
+      {tab === "contributions" && <OwnerContributions owner={owner} params={p} />}
     </div>
   );
 }

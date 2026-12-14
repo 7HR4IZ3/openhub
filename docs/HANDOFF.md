@@ -83,8 +83,8 @@ each working session.
   F38 tours and F47 maintainer badges. The owner's picks are all done.
 - F53 GitHub owner pages (`docs/plans/github-owners.md`), in progress on
   the owner's request with the plan's recommended answers: 6.1 (the page
-  and Repositories) and 6.2 (Overview) are done; 6.3 Contributions and
-  6.4 People and On OpenHub follow. 6.5 Activity waits for the owner. After
+  and Repositories), 6.2 (Overview) and 6.3 (Contributions) are done;
+  6.4 People and On OpenHub follows. 6.5 Activity waits for the owner. After
   that, 5.0, F42, F7 and F48 are still waiting.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand

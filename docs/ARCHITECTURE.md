@@ -809,7 +809,13 @@ sorting by stars or finding by name. Pure helpers (`parseOwnerParams`,
 repository, checked public, then its README on the default branch) and
 `getShowcase`: GraphQL `pinnedItems` through `ownerGraph`, which uses only
 `GITHUB_API_TOKEN` and answers null without it, else the six most-starred
-sources from search (`choosePinned`). Both are cached for 6 hours. Whether the account is on OpenHub comes from
+sources from search (`choosePinned`). Both are cached for 6 hours.
+Contributions read GraphQL `contributionsCollection` (the last year, or
+`yearRange` for a calendar year) through `ownerGraph`: the calendar's days
+with GitHub's quartile per day (`contributionStep`), its years, and
+`commitContributionsByRepository` (5, private ones dropped). The days are
+laid out in week columns by `layoutCalendar` (`lib/owners.ts`); a small
+client component (`calendar-scroll.tsx`) only scrolls the grid to its end. Whether the account is on OpenHub comes from
 `users.member` (by `users.by_login_lower`), read in the browser so the
 Follow button reflects the viewer. `/repos/[owner]/loading.tsx` picks the
 owner's or a repository's skeleton by the path. The URL swap also sends a

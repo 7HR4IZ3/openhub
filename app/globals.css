@@ -540,3 +540,21 @@ tr[data-selected] td:first-child {
     inset 2px 0 0 var(--accent),
     1px 0 0 var(--line);
 }
+
+/* Contribution calendar (F53): five steps of the accent over the sunken tone. */
+.cal-day {
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 6%, transparent);
+}
+.cal-day[data-step="1"] {
+  background: color-mix(in oklab, var(--accent) 25%, var(--sunken));
+}
+.cal-day[data-step="2"] {
+  background: color-mix(in oklab, var(--accent) 50%, var(--sunken));
+}
+.cal-day[data-step="3"] {
+  background: color-mix(in oklab, var(--accent) 75%, var(--sunken));
+}
+.cal-day[data-step="4"] {
+  background: var(--accent);
+}

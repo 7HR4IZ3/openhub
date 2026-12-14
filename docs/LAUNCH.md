@@ -538,6 +538,11 @@ after a deploy that touches it.
       `.github/profile/README.md`. "Pinned" lists what they pinned on
       GitHub (needs `GITHUB_API_TOKEN`); without pins it reads "Popular
       repositories". A pinned private repository never shows.
+- [ ] Contributions (a person only): the calendar matches GitHub's for the
+      last year, its total too; on a phone it opens at the latest week and
+      scrolls sideways. The Year menu switches to a calendar year. Hovering
+      a square says "4 contributions on Mar 3". "Most commits" lists public
+      repositories only. An organization has no Contributions tab.
 - [ ] `/repos/<no-such-account>` is the not-found page.
 
 ### Phase 5: maintainer badges

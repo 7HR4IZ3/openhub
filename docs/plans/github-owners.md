@@ -150,6 +150,14 @@ date contributionCount contributionLevel } } }`, a year at a time. A
 colour step. The grid is checked at 390px scrolled to the end, and in dark
 mode.
 
+**As built:** the year picker lists GitHub's `contributionYears` (years
+with contributions), not every year since the account was created. A
+month is labelled over the first column whose Sunday falls in it, and a
+label under three columns from the next is dropped. The colour step is
+GitHub's own quartile. Without a server token the tab says so and links to
+GitHub. "Most commits" drops private repositories even though the server
+token can't see them.
+
 ### 6.4 People and On OpenHub — S
 
 - **People (organizations):** `/orgs/{org}/public_members`, 30 a page, as

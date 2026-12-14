@@ -742,7 +742,16 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   glyph, the name in accent semibold (`owner/name` for another owner's),
   Fork and Archived pills, two lines of description ("No description" in
   ink-3), and a language dot in GitHub's colour (neutral when unknown),
-  stars and forks.
+  stars and forks. Contributions (people only): "**1,234** contributions
+  in the last year" with a Year chip menu on the right; a bordered card
+  holding the calendar: 11px squares with 3px gaps and 2px corners, Sunday
+  on top, Mon/Wed/Fri labels that stay put while it scrolls, month labels
+  over the columns, and a "Less ▢▢▢▢▢ More" key. Colours are `.cal-day`
+  steps in `globals.css`: the sunken tone, then 25, 50, 75 and 100% of
+  the accent over it. On phones it scrolls sideways and opens at the
+  latest week. Each square's title reads "4 contributions on Mar 3". Then
+  "Most commits in the last year": rows of `owner/name` and a one-line
+  description, with "412 commits" on the right.
 
 ### Share cards
 

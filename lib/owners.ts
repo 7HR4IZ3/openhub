@@ -180,3 +180,115 @@ export function choosePinned<R extends ShowcaseRepoLike>(pinned: R[] | null, pop
   if (pinned && pinned.length > 0) return { title: "Pinned", repos: pinned.slice(0, 6) };
   return { title: "Popular repositories", repos: popular.slice(0, 6) };
 }
+
+/*
+ * Contributions (F53 6.3): GitHub's calendar laid out as week columns,
+ * Sunday at the top, as on GitHub.
+ */
+
+export type ContributionDay = { date: string; count: number; step: 0 | 1 | 2 | 3 | 4 };
+export type CalendarLayout = {
+  /** Week columns of 7 slots, Sunday first; null pads the first and last weeks. */
+  weeks: (ContributionDay | null)[][];
+  /** Month labels and the column each starts at. */
+  months: { label: string; week: number }[];
+  total: number;
+};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** The weekday (0 = Sunday) of a `YYYY-MM-DD` date, in UTC. */
+function weekday(date: string): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
+const STEPS: Record<string, ContributionDay["step"]> = {
+  NONE: 0,
+  FIRST_QUARTILE: 1,
+  SECOND_QUARTILE: 2,
+  THIRD_QUARTILE: 3,
+  FOURTH_QUARTILE: 4,
+};
+
+/**
+ * The colour step of a day: GitHub's own quartile when it gives one,
+ * otherwise a quarter of the busiest day each. No contributions is always 0.
+ */
+export function contributionStep(count: number, level: string | null, max: number): ContributionDay["step"] {
+  if (count <= 0) return 0;
+  if (level && level in STEPS) return Math.max(1, STEPS[level]!) as ContributionDay["step"];
+  if (max <= 0) return 1;
+  return Math.min(4, Math.max(1, Math.ceil((count / max) * 4))) as ContributionDay["step"];
+}
+
+/**
+ * Lays days (in date order, one per date) out in week columns. A month is
+ * labelled over the first column whose Sunday is in it; a label too close
+ * to the next one (under 3 columns) is dropped, so they never overlap.
+ */
+export function layoutCalendar(days: ContributionDay[]): CalendarLayout {
+  const weeks: (ContributionDay | null)[][] = [];
+  let column: (ContributionDay | null)[] = [];
+  for (const day of days) {
+    const w = weekday(day.date);
+    if (column.length === 0 && w > 0 && weeks.length === 0) column = Array(w).fill(null);
+    column.push(day);
+    if (column.length === 7) {
+      weeks.push(column);
+      column = [];
+    }
+  }
+  if (column.length > 0) weeks.push([...column, ...Array(7 - column.length).fill(null)]);
+
+  const starts: { label: string; week: number }[] = [];
+  let last = -1;
+  weeks.forEach((week, i) => {
+    const top = week.find((d) => d !== null);
+    if (!top) return;
+    const month = Number(top.date.slice(5, 7)) - 1;
+    if (month !== last) {
+      starts.push({ label: MONTHS[month]!, week: i });
+      last = month;
+    }
+  });
+  const months = starts.filter((m, i) => i === starts.length - 1 || starts[i + 1]!.week - m.week >= 3);
+  return { weeks, months, total: days.reduce((n, d) => n + d.count, 0) };
+}
+
+/** The month with the most contributions, for the screen-reader summary; null when there are none. */
+export function busiestMonth(days: ContributionDay[]): string | null {
+  const counts = new Map<string, number>();
+  for (const d of days) counts.set(d.date.slice(0, 7), (counts.get(d.date.slice(0, 7)) ?? 0) + d.count);
+  let best: [string, number] | null = null;
+  for (const entry of counts) if (entry[1] > 0 && (!best || entry[1] > best[1])) best = entry;
+  if (!best) return null;
+  return `${MONTH_NAMES[Number(best[0].slice(5, 7)) - 1]} ${best[0].slice(0, 4)}`;
+}
+
+/** "4 contributions on Mar 3", as each square's title. */
+export function dayLabel(day: ContributionDay): string {
+  const month = MONTHS[Number(day.date.slice(5, 7)) - 1];
+  const n = day.count === 0 ? "No" : day.count.toLocaleString("en");
+  return `${n} ${day.count === 1 ? "contribution" : "contributions"} on ${month} ${Number(day.date.slice(8, 10))}`;
+}
+
+/** The GraphQL range for a calendar year, or null for the last year (GitHub's default). */
+export function yearRange(year: number | null, now: Date): { from: string; to: string } | null {
+  if (year === null) return null;
+  const end = year === now.getUTCFullYear() ? now.toISOString() : `${year}-12-31T23:59:59Z`;
+  return { from: `${year}-01-01T00:00:00Z`, to: end };
+}

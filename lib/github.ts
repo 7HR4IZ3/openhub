@@ -20,6 +20,7 @@ import {
 } from "./history";
 import {
   choosePinned,
+  contributionStep,
   filterOwnerRepos,
   isGitHubLogin,
   needsSearch,
@@ -27,6 +28,8 @@ import {
   OWNER_REPO_PAGE,
   ownerSearchQuery,
   profileReadmeLocation,
+  yearRange,
+  type ContributionDay,
   type OwnerKind,
   type OwnerParams,
   type Showcase,
@@ -786,4 +789,98 @@ export async function getShowcase(owner: Pick<GitHubOwner, "login" | "kind">): P
     .then((d) => d.items.filter((r) => !r.private).map((r) => ({ ...toSummary(r), languageColor: null })))
     .catch(() => []);
   return choosePinned(pinned, popular);
+}
+
+const CONTRIBUTIONS_QUERY = `query($login: String!, $from: DateTime, $to: DateTime) {
+  user(login: $login) {
+    contributionsCollection(from: $from, to: $to) {
+      contributionYears
+      contributionCalendar {
+        totalContributions
+        weeks { contributionDays { date contributionCount contributionLevel } }
+      }
+      commitContributionsByRepository(maxRepositories: 5) {
+        repository {
+          name
+          owner { login }
+          isPrivate
+          description
+          primaryLanguage { name color }
+        }
+        contributions { totalCount }
+      }
+    }
+  }
+}`;
+
+type RawContributions = {
+  user: {
+    contributionsCollection: {
+      contributionYears: number[];
+      contributionCalendar: {
+        totalContributions: number;
+        weeks: { contributionDays: { date: string; contributionCount: number; contributionLevel: string }[] }[];
+      };
+      commitContributionsByRepository: {
+        repository: {
+          name: string;
+          owner: { login: string };
+          isPrivate: boolean;
+          description: string | null;
+          primaryLanguage: { name: string; color: string | null } | null;
+        };
+        contributions: { totalCount: number };
+      }[];
+    };
+  } | null;
+};
+
+export type Contributions = {
+  days: ContributionDay[];
+  /** GitHub's total, which counts private contributions only when the person chose to show them. */
+  total: number;
+  years: number[];
+  /** The public repositories they committed to most that year. */
+  topRepos: {
+    owner: string;
+    name: string;
+    description: string | null;
+    language: string | null;
+    languageColor: string | null;
+    commits: number;
+  }[];
+};
+
+/**
+ * A person's contribution calendar for the last year or one calendar year
+ * (GraphQL, server token only, cached 6 hours). Null without a server token
+ * or for an account GitHub doesn't return as a user.
+ */
+export async function getContributions(login: string, year: number | null): Promise<Contributions | null> {
+  if (!isGitHubLogin(login)) return null;
+  const range = yearRange(year, new Date());
+  const data = await ownerGraph<RawContributions>(CONTRIBUTIONS_QUERY, { login, ...(range ?? {}) }, 21_600);
+  const c = data?.user?.contributionsCollection;
+  if (!c) return null;
+  const raw = c.contributionCalendar.weeks.flatMap((w) => w.contributionDays);
+  const max = Math.max(0, ...raw.map((d) => d.contributionCount));
+  return {
+    days: raw.map((d) => ({
+      date: d.date,
+      count: d.contributionCount,
+      step: contributionStep(d.contributionCount, d.contributionLevel, max),
+    })),
+    total: c.contributionCalendar.totalContributions,
+    years: c.contributionYears,
+    topRepos: c.commitContributionsByRepository
+      .filter((r) => !r.repository.isPrivate)
+      .map((r) => ({
+        owner: r.repository.owner.login,
+        name: r.repository.name,
+        description: r.repository.description,
+        language: r.repository.primaryLanguage?.name ?? null,
+        languageColor: r.repository.primaryLanguage?.color ?? null,
+        commits: r.contributions.totalCount,
+      })),
+  };
 }
