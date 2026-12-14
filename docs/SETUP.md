@@ -89,6 +89,10 @@ plain `npm run build` against the `NEXT_PUBLIC_CONVEX_URL` set on the project.
    to the Convex `SITE_URL`.
 6. Optionally set `ADMIN_GITHUB_LOGINS` on the Convex deployment: GitHub
    logins, separated by commas, that become admins when they sign in.
+7. In Vercel → Analytics, enable **Web Analytics**. The root layout renders
+   `<Analytics />` from `@vercel/analytics/next`; until it is enabled, or
+   outside Vercel, the script sends nothing. In development it only logs to
+   the browser console.
 
 ### Data migrations
 

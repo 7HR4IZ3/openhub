@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { Suspense, type ReactNode } from "react";
+import { Analytics } from "@vercel/analytics/next";
 import { ConvexAuthNextjsServerProvider } from "@/lib/convexAuth";
 import { ServerSession } from "@/components/data/server-session";
 import "./globals.css";
@@ -60,6 +61,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <ServerSession>{children}</ServerSession>
           </ConvexAuthNextjsServerProvider>
         </Suspense>
+        {/* Vercel Web Analytics: page views only, no cookies. Inert outside Vercel. */}
+        <Analytics />
       </body>
     </html>
   );
