@@ -1682,3 +1682,23 @@ export function originalProblem(o: OriginalCode): string | null {
   if (n.code.length > MAX_POST_CODE_CHARS) return "That's too much code for one post.";
   return null;
 }
+
+/** The largest file "Your own" will read: a little over the post code limit, so its own check can explain. */
+export const MAX_ORIGINAL_FILE_BYTES = 256 * 1024;
+
+/**
+ * Your own code from an uploaded file: its name as the title (shortened to
+ * fit), its language from the name (else "text"), and its text. Returns a
+ * message instead when the file isn't text. The limits are checked like
+ * typed code, by `originalProblem`, so the editor can show what is over.
+ */
+export function originalFromFile(name: string, text: string): OriginalCode | { error: string } {
+  if (text.includes("\u0000")) return { error: "That file isn't text. Choose a code file." };
+  const base = name.split(/[\\/]/).pop() ?? name;
+  const language = languageFromPath(base);
+  return normalizeOriginal({
+    title: base.length > MAX_ORIGINAL_TITLE ? `${base.slice(0, MAX_ORIGINAL_TITLE - 1)}…` : base,
+    language: ORIGINAL_LANGUAGES.includes(language) ? language : "text",
+    code: text,
+  });
+}

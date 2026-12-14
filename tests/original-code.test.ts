@@ -5,6 +5,7 @@ import {
   MAX_ORIGINAL_TITLE,
   normalizeOriginal,
   ORIGINAL_LANGUAGES,
+  originalFromFile,
   originalProblem,
 } from "@/lib/source";
 import { asUser, drain, lines, makeUser, ref, setup, stubGitHub } from "./helpers";
@@ -34,6 +35,26 @@ describe("original code checks", () => {
     expect(originalProblem({ ...CODE, code: lines(MAX_ORIGINAL_LINES) })).toBeNull();
     expect(originalProblem({ ...CODE, code: lines(MAX_ORIGINAL_LINES + 1) })).toMatch(/lines/i);
     expect(originalProblem({ ...CODE, code: "x".repeat(100_000) })).not.toBeNull();
+  });
+});
+
+describe("original code from a file", () => {
+  it("takes the name as title and the language from the extension", () => {
+    expect(originalFromFile("retry.py", "def retry():\r\n    pass\r\n")).toEqual({
+      title: "retry.py",
+      language: "python",
+      code: "def retry():\n    pass",
+    });
+    expect(originalFromFile("C:\\work\\notes.unknownext", "hi")).toMatchObject({
+      title: "notes.unknownext",
+      language: "text",
+    });
+    const long = originalFromFile(`${"x".repeat(100)}.go`, "package x");
+    expect("title" in long && long.title!.length).toBe(MAX_ORIGINAL_TITLE);
+    expect(originalFromFile("logo.png", "PNG\u0000\u0001")).toEqual({ error: expect.stringMatching(/isn't text/) });
+    // Limits are checked as for typed code, so the field can say what is over.
+    const big = originalFromFile("big.ts", lines(MAX_ORIGINAL_LINES + 5));
+    expect("code" in big && originalProblem(big)).toMatch(/lines/);
   });
 });
 

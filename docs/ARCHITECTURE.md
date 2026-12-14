@@ -147,6 +147,10 @@ small, pinned code excerpts that posts quote.
   it creates no `codeRefs`, no repository tags and no `repoKey`; search
   indexes the title. Every renderer labels it "Not from a repository"
   (`ORIGINAL_LABEL`): the card, embeds, share images and the RSS feed.
+  An uploaded file is read in the browser (`originalFromFile`: name as
+  title, language from the extension, text only, 256 KB at most) and is
+  then the same typed text, checked by the same limits; nothing is stored
+  but the code.
   Write keeps it in the tab's draft (`sessionStorage`), not in the server
   draft, whose address holds coordinates only; scheduled posts carry it.
 - `drafts`: Write's drafts on the server (`by_user ["userId", "updatedAt"]`),

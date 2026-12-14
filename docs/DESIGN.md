@@ -206,7 +206,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   pill reading "Not from a repository"; lines and language are the meta.
   There is no commit, licence or reader link. Adding code in the composer
   or Write offers two tabs, "Repository" and "Your own"; the second has a
-  title field, a language select and the code editor, and is offered only
+  title field, a language select, an outline upload button (the same as
+  dropping a file on the field: its name becomes the title if none is typed,
+  its extension picks the language) and the code editor, and is offered only
   while the post quotes nothing from a repository. The card's pencil edits
   it in place; the cross removes it.
 

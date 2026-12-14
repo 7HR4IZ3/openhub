@@ -445,6 +445,10 @@ after a deploy that touches it.
       and the cross removes it. Publishing shows the same card on the
       post, its embed and its share image, and the post appears in no
       repository's discussion.
+- [ ] In "Your own", the upload button (or dropping a file on the field)
+      fills the title, language and code from a code file; an image or
+      other binary file says it isn't text; a file over 200 lines shows
+      the line limit and can't be added.
 - [ ] With a repository excerpt attached, "Your own" isn't offered; with
       your own code attached, "Add code" is hidden.
 - [ ] On Write, a thread part with your own code publishes and schedules

@@ -1,15 +1,17 @@
 "use client";
 
-import { Cross2Icon } from "@radix-ui/react-icons";
-import { useId, useState } from "react";
+import { Cross2Icon, UploadIcon } from "@radix-ui/react-icons";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CodeIcon, RepoIcon } from "@/components/ui/action-icons";
 import {
+  MAX_ORIGINAL_FILE_BYTES,
   MAX_ORIGINAL_LINES,
   MAX_ORIGINAL_TITLE,
   normalizeOriginal,
   ORIGINAL_LABEL,
   ORIGINAL_LANGUAGES,
+  originalFromFile,
   originalProblem,
   type OriginalCode,
 } from "@/lib/source";
@@ -38,12 +40,60 @@ export function OriginalField({
   const [title, setTitle] = useState(initial?.title ?? "");
   const [language, setLanguage] = useState(initial?.language ?? "typescript");
   const [code, setCode] = useState(initial?.code ?? "");
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [dropping, setDropping] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const draft = { title, language, code };
-  const problem = code.trim() === "" ? null : originalProblem(draft);
+  const problem = fileError ?? (code.trim() === "" ? null : originalProblem(draft));
   const lines = code === "" ? 0 : code.split("\n").length;
 
+  /** Fills the field from a file read in the browser; the server checks it like typed code. */
+  async function load(file: File | undefined) {
+    if (!file) return;
+    if (file.size > MAX_ORIGINAL_FILE_BYTES) {
+      setFileError("That file is too large. Your own code can be at most 200 lines.");
+      return;
+    }
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      setFileError("That file couldn't be read.");
+      return;
+    }
+    const read = originalFromFile(file.name, text);
+    if ("error" in read) {
+      setFileError(read.error);
+      return;
+    }
+    setFileError(null);
+    // A title already typed stays.
+    if (title.trim() === "") setTitle(read.title ?? "");
+    setLanguage(read.language);
+    setCode(read.code);
+  }
+
   return (
-    <div className={cn(!embedded && "rounded-xl border border-line bg-surface p-3")}>
+    <div
+      className={cn(
+        !embedded && "rounded-xl border border-line bg-surface p-3",
+        dropping && "rounded-xl outline-2 outline-offset-2 outline-accent outline-dashed",
+      )}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDropping(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        setDropping(false);
+        void load(e.dataTransfer.files[0]);
+      }}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={`${id}-title`} className="sr-only">
           Title
@@ -71,6 +121,27 @@ export function OriginalField({
             </option>
           ))}
         </select>
+        <input
+          ref={fileRef}
+          type="file"
+          className="hidden"
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => {
+            void load(e.target.files?.[0]);
+            // Choosing the same file again still loads it.
+            e.target.value = "";
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          aria-label="Upload a file"
+          title="Upload a file, or drop one here"
+          className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-bg text-ink-2 hover:bg-sunken hover:text-ink"
+        >
+          <UploadIcon />
+        </button>
       </div>
       <CodeEditor
         value={code}
@@ -79,7 +150,10 @@ export function OriginalField({
         startLine={1}
         path={null}
         label={ORIGINAL_LABEL}
-        onChange={setCode}
+        onChange={(next) => {
+          setFileError(null);
+          setCode(next);
+        }}
       />
       <div className="mt-2 flex items-center gap-2">
         <p
