@@ -33,7 +33,7 @@ small, pinned code excerpts that posts quote.
 | `app/api/repos/.../contents`     | Folder listings for the file tree (public repositories only)                                                                                                                                                                                                                                                                                                                                            |
 | `app/api/repos/.../files`        | Every file path at a commit, for Write's file picker (`getFileList`: the git trees API, recursive, at most 20,000)                                                                                                                                                                                                                                                                                      |
 | `app/api/repos/.../refs`         | Branches and tags of a public repository, for Compare suggestions and the reader's ref picker                                                                                                                                                                                                                                                                                                           |
-| `app/api/repos/.../lines`        | A tour step's lines (`?path&sha&start&end`, full SHA only) for unfolding it on the tour's page: private repositories refused, at most 200 lines of a range or the first 60 of a file (`stepExcerpt`), cached an hour                                                                                                                                                                                         |
+| `app/api/repos/.../lines`        | A tour step's lines (`?path&sha&start&end`) for unfolding it on the tour's page, or a pasted link's (`ref` instead of `sha`, resolved to its head, cached a minute) for "Add a step"'s preview: private repositories refused, at most 200 lines of a range or the first 60 of a file (`stepExcerpt`), cached an hour                                                                                                                                                                                         |
 | `app/api/repos/.../file`         | One file's text at a commit (`?path&ref`), for the composer's code field: private repositories refused, first 3,000 lines                                                                                                                                                                                                                                                                               |
 | `app/api/repo-search`            | Public repositories matching a typed name, for Compare and the file picker                                                                                                                                                                                                                                                                                                                              |
 | `app/auth/*`                     | Convex Auth route handlers (sign-in proxy, refresh, sign-out)                                                                                                                                                                                                                                                                                                                                           |
@@ -756,7 +756,24 @@ only skips blocked pairs, to keep feeds dense.
   at its SHA (the route calls `getRepo`, so a repository gone private is
   refused), keeps the promise per tab, and colours the code through
   `/api/highlight` like any excerpt. Snippet steps already fold through
-  `SourceCard`. `tours.forRepo` reads
+  `SourceCard`.
+  The owner's editing (`ItemList`, shared with collections): dragging the
+  handle uses pointer events with pointer capture and `touch-action: none`,
+  so it works with touch; rows' middles are measured in page coordinates
+  when the drag begins and `dropBefore` picks the landing place;
+  `isSameSpot` skips moves that change nothing. The arrow keys on a
+  focused handle and the menu's Move up/down do the same through
+  `collections.moveItem`, which checks ownership. The list shows a move at
+  once (`moveBefore`) until the query returns the new order, and announces
+  it in a polite live region. "Add a step" previews a pasted link through
+  the same `lines` route with `ref` instead of `sha` (the server resolves
+  the branch to its head; cached a minute). "Pick lines in the reader"
+  keeps the tour in `sessionStorage` (`components/tours/pick.ts`); the
+  reader's toolbar then offers "Add to tour" for a single range in the
+  tour's repository, which stores the reader's link for the tour's form and
+  returns to the tour. Nothing is added until the owner submits the form,
+  and `tours.addStep` checks the link as before. "Continue at step k" reads
+  the progress kept by the step reader. `tours.forRepo` reads
   `collections.by_tour_repo` (`isTour`, `tourRepo.repoKey`, `listed`), and
   `tours.staffPicks` reads `by_staff_pick` (`isTour`, `listed`,
   `staffPickAt`), newest pick first. `tours.setStaffPick` is admin-only and

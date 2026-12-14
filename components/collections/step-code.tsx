@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { CodeSnippet } from "@/components/posts/code-snippet";
 import { ChevronDownIcon } from "@/components/ui/action-icons";
-import { readerBlobUrl } from "@/lib/source";
-import type { StepExcerpt } from "@/lib/tours";
+import { isFullSha, readerBlobUrl } from "@/lib/source";
+import type { StepExcerpt, StepLink } from "@/lib/tours";
 import { cn } from "@/lib/utils";
 
 /** A file step's coordinates: where its lines are, pinned to a commit. */
@@ -18,7 +18,7 @@ export type StepCoords = {
   endLine: number | null;
 };
 
-type Lines = StepExcerpt & { language: string };
+type Lines = StepExcerpt & { language: string; commitSha: string };
 
 // Steps already loaded in this tab, by their coordinates.
 const loaded = new Map<string, Promise<Lines>>();
@@ -33,9 +33,28 @@ export function stepLinesUrl(s: StepCoords): string {
   return `/api/repos/${encodeURIComponent(s.owner)}/${encodeURIComponent(s.repo)}/lines?${q}`;
 }
 
+/** The address of a pasted link's lines: a branch or tag is resolved by the server to its head now. */
+export function linkLinesUrl(l: StepLink): string {
+  const q = new URLSearchParams({ path: l.path });
+  q.set(isFullSha(l.ref) ? "sha" : "ref", l.ref);
+  if (l.range) {
+    q.set("start", String(l.range.start));
+    q.set("end", String(l.range.end));
+  }
+  return `/api/repos/${encodeURIComponent(l.owner)}/${encodeURIComponent(l.repo)}/lines?${q}`;
+}
+
 /** Loads a step's lines once per tab; a failure is forgotten so the next try asks again. */
 export function loadStepLines(s: StepCoords): Promise<Lines> {
-  const key = stepLinesUrl(s);
+  return loadLines(stepLinesUrl(s));
+}
+
+/** Loads the lines of a link pasted into "Add a step", before it is added. */
+export function loadLinkLines(l: StepLink): Promise<Lines> {
+  return loadLines(linkLinesUrl(l));
+}
+
+function loadLines(key: string): Promise<Lines> {
   let p = loaded.get(key);
   if (!p) {
     p = fetch(key).then(async (res) => {

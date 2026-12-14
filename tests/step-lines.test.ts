@@ -12,7 +12,7 @@ const github = vi.hoisted(() => {
       super(message);
     }
   }
-  return { getRepo: vi.fn(), getContents: vi.fn(), GitHubError };
+  return { getRepo: vi.fn(), getContents: vi.fn(), resolveCommit: vi.fn(), GitHubError };
 });
 
 // The route's GitHub calls, without the session and token plumbing behind them.
@@ -73,6 +73,7 @@ describe("GET /api/repos/[owner]/[name]/lines", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       language: "typescript",
+      commitSha: SHA,
       start: 4,
       end: 6,
       lineCount: 30,
@@ -88,8 +89,24 @@ describe("GET /api/repos/[owner]/[name]/lines", () => {
     expect(await res.json()).toMatchObject({ start: 1, end: 30, more: 0 });
   });
 
-  test("only a full commit SHA, a safe path and a whole range; refused before calling GitHub", async () => {
+  test("a pasted link's branch is resolved to its head, and cached briefly", async () => {
+    const HEAD = "b".repeat(40);
+    github.resolveCommit.mockResolvedValue(HEAD);
+    const res = await get({ path: "src/x.ts", ref: "main", start: "2", end: "3" });
+    expect(await res.json()).toMatchObject({ commitSha: HEAD, start: 2, end: 3, code: "line 2\nline 3" });
+    expect(github.resolveCommit).toHaveBeenCalledWith("a", "b", "main");
+    expect(github.getContents).toHaveBeenCalledWith("a", "b", HEAD, "src/x.ts");
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=60");
+    // An empty ref is the default branch.
+    await get({ path: "src/x.ts", ref: "" });
+    expect(github.resolveCommit).toHaveBeenLastCalledWith("a", "b", "main");
+  });
+
+  test("only a full commit SHA or a ref, a safe path and a whole range; refused before calling GitHub", async () => {
     for (const q of <Record<string, string>[]>[
+      { path: "src/x.ts" },
+      { path: "src/x.ts", sha: SHA, ref: "main" },
+      { path: "src/x.ts", ref: "x".repeat(251) },
       { path: "src/x.ts", sha: "main" },
       { path: "src/x.ts", sha: SHA.slice(0, 7) },
       { path: "../x", sha: SHA },

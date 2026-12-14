@@ -668,6 +668,33 @@ export const MAX_COLLECTION_DESCRIPTION = 500;
 export const MAX_ITEM_NOTE = 500;
 const MAX_SLUG = 60;
 
+/**
+ * Where a dragged item lands in a list: the index of the item it goes
+ * before, from the middles of the rows (in page coordinates, as they were
+ * when the drag began) and the pointer's height. Null for the end.
+ */
+export function dropBefore(middles: readonly number[], y: number, from: number): number | null {
+  for (let i = 0; i < middles.length; i++) {
+    if (i !== from && y < middles[i]!) return i;
+  }
+  return null;
+}
+
+/** Whether dropping item `from` before `before` (null: the end) leaves the list as it was. */
+export function isSameSpot(from: number, before: number | null, length: number): boolean {
+  return before === null ? from === length - 1 : before === from || before === from + 1;
+}
+
+/** The list with one item moved before another (null: to the end), for showing a move before the server has it. */
+export function moveBefore<T>(list: readonly T[], id: string, beforeId: string | null, key: (t: T) => string): T[] {
+  const item = list.find((t) => key(t) === id);
+  if (item === undefined || id === beforeId) return [...list];
+  const rest = list.filter((t) => key(t) !== id);
+  const at = beforeId === null ? -1 : rest.findIndex((t) => key(t) === beforeId);
+  if (at < 0) return beforeId === null ? [...rest, item] : [...list];
+  return [...rest.slice(0, at), item, ...rest.slice(at)];
+}
+
 /** A URL-safe slug from a title: lowercase letters, digits and single hyphens. */
 export function slugify(title: string): string {
   const slug = title

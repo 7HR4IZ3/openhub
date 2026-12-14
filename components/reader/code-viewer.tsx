@@ -3,11 +3,21 @@
 import { ChatBubbleIcon, Cross2Icon, ExternalLinkIcon, FileTextIcon, Link2Icon, PlusIcon } from "@radix-ui/react-icons";
 import { useQuery } from "convex/react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDraft } from "@/components/posts/draft";
 import { api } from "@/convex/_generated/api";
-import { AddRangeIcon, HistoryIcon, OutlineIcon, PencilIcon, ReplyIcon, WrapIcon } from "@/components/ui/action-icons";
+import {
+  AddRangeIcon,
+  HistoryIcon,
+  OutlineIcon,
+  PencilIcon,
+  ReplyIcon,
+  TourIcon,
+  WrapIcon,
+} from "@/components/ui/action-icons";
+import { finishTourPick, useTourPick } from "@/components/tours/pick";
 import { HistoryPanel } from "./history-panel";
 import type { OutlineSymbol } from "@/lib/outline";
 import { OutlinePanel } from "./outline-panel";
@@ -209,6 +219,10 @@ export function CodeViewer({
         }
       : null;
   const composeHref = selected ? `/compose?${composeSearch({ parts: [[selected]] })}` : "#";
+  // A tour's owner picking lines for a step: the selection goes back to the tour's form.
+  const router = useRouter();
+  const pick = useTourPick();
+  const pickHere = !!pick && (pick.repo === null || pick.repo.toLowerCase() === `${owner}/${repo}`.toLowerCase());
   const addHref =
     selected && draft
       ? `/compose?${draft.search}${draft.search ? "&" : ""}${new URLSearchParams({ [partParam(lastPart)]: formatSourceParam(selected) })}`
@@ -425,6 +439,20 @@ export function CodeViewer({
                       end={range.end}
                     />
                   </>
+                )}
+                {pickHere && !several && range && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    title={`Add these lines to ${pick!.title}`}
+                    onClick={() => {
+                      finishTourPick(readerBlobUrl(owner, repo, sha, path, range));
+                      router.push(`${pick!.home}#add-step`);
+                    }}
+                  >
+                    <TourIcon className="size-4" />
+                    <span className="max-sm:sr-only">Add to tour</span>
+                  </Button>
                 )}
                 {addHref && (
                   <Button asChild size="sm" variant="outline" title="Add these lines to the post you're writing">

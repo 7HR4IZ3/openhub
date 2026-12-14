@@ -17,7 +17,7 @@ import {
 import { useAction, useConvexAuth, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { CollectionView as Collection, ItemView } from "@/convex/collections";
@@ -33,11 +33,22 @@ import { SaveSnippetIcon, TourIcon } from "@/components/ui/action-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
-import { MAX_ITEM_NOTE, readerBlobUrl, readerTreeUrl, shortSha } from "@/lib/source";
-import { MAX_TOUR_NOTE, tourStepUrl } from "@/lib/tours";
+import {
+  dropBefore,
+  isSameSpot,
+  MAX_ITEM_NOTE,
+  moveBefore,
+  readerBlobUrl,
+  readerTreeUrl,
+  shortSha,
+} from "@/lib/source";
+import { isPinned, MAX_TOUR_NOTE, parseStepLink, stepLabel, tourStepUrl, type StepLink } from "@/lib/tours";
 import { cn } from "@/lib/utils";
 import { CollectionDialog } from "./collection-dialog";
-import { StepCodeBody, StepCodeToggle, useStepCode } from "./step-code";
+import { linkLinesUrl, loadLinkLines, StepCodeBody, StepCodeToggle, useStepCode } from "./step-code";
+import { CodeSnippet } from "@/components/posts/code-snippet";
+import { clearPickedLink, startTourPick, usePickedLink } from "@/components/tours/pick";
+import { useTourProgress } from "@/components/tours/progress";
 import { useMentionPicker } from "@/components/posts/mention-picker";
 
 const PAGE = 50;
@@ -69,6 +80,9 @@ export function CollectionPage({ login, slug }: { login: string; slug: string })
 
 export function CollectionHeader({ collection }: { collection: Collection }) {
   const c = collection;
+  // Where this device left the tour: past step 1, reading carries on from there.
+  const progress = useTourProgress(c._id, c.itemCount);
+  const resume = c.isTour && progress.last !== null && progress.last > 1 ? progress.last : null;
   return (
     <section className="border-b border-line px-4 pt-5 pb-4">
       {c.removed && (
@@ -111,14 +125,32 @@ export function CollectionHeader({ collection }: { collection: Collection }) {
       {c.description && <PostBody text={c.description} className="mt-3 text-[17px]" />}
       {c.isTour && (
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-          {c.itemCount > 0 && (
-            <Link
-              href={tourStepUrl(c.owner.login, c.slug, 1)}
-              className="inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-semibold text-bg hover:opacity-90"
-            >
-              <TourIcon className="size-[17px]" />
-              Start the tour
-            </Link>
+          {resume !== null ? (
+            <>
+              <Link
+                href={tourStepUrl(c.owner.login, c.slug, resume)}
+                className="inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-semibold text-bg hover:opacity-90"
+              >
+                <TourIcon className="size-[17px]" />
+                Continue at step {resume}
+              </Link>
+              <Link
+                href={tourStepUrl(c.owner.login, c.slug, 1)}
+                className="inline-flex h-9 items-center rounded-full border border-line px-4 text-[14px] font-semibold hover:bg-sunken"
+              >
+                Start over
+              </Link>
+            </>
+          ) : (
+            c.itemCount > 0 && (
+              <Link
+                href={tourStepUrl(c.owner.login, c.slug, 1)}
+                className="inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-semibold text-bg hover:opacity-90"
+              >
+                <TourIcon className="size-[17px]" />
+                Start the tour
+              </Link>
+            )
           )}
           {c.tourRepo && (
             <span className="text-[14px] text-ink-3">
@@ -170,15 +202,24 @@ function CollectionBody({ collection }: { collection: Collection }) {
           collectionId={collection._id}
           tourRepo={collection.tourRepo}
           tagging={collection.visibility === "public"}
+          home={`/u/${encodeURIComponent(collection.owner.login)}/c/${encodeURIComponent(collection.slug)}`}
+          title={collection.title}
         />
       )}
     </>
   );
 }
 
-/** The items; the owner can reorder them with Move up/down, or by dragging the handle on desktop. */
+/** A drag in progress: which row, how far it has moved, and where it would land. */
+type Drag = { from: number; dy: number; before: number | null };
+
+/**
+ * The items. The owner reorders them by dragging the handle (mouse, pen or
+ * touch), with the arrow keys on the focused handle, or with Move up/down in
+ * the item's menu. A move shows at once and is kept by `moveItem`.
+ */
 export function ItemList({
-  items,
+  items: loaded,
   owner,
   tour = null,
   tagIn = null,
@@ -191,55 +232,134 @@ export function ItemList({
   tagIn?: Id<"collections"> | null;
 }) {
   const move = useMutation(api.collections.moveItem);
-  const [dragging, setDragging] = useState<number | null>(null);
-  const [over, setOver] = useState<number | null>(null);
-  // Where an item lands: before the target when moving up, after it when moving down.
-  const beforeFor = (from: number, to: number) => (from < to ? (items[to + 1]?._id ?? null) : items[to]!._id);
+  // A move the server hasn't sent back yet, shown meanwhile.
+  const [pending, setPending] = useState<{ id: Id<"collectionItems">; beforeId: Id<"collectionItems"> | null } | null>(
+    null,
+  );
+  const [seen, setSeen] = useState(loaded);
+  if (seen !== loaded) {
+    setSeen(loaded);
+    setPending(null);
+  }
+  const items = pending ? moveBefore(loaded, pending.id, pending.beforeId, (i) => i._id) : loaded;
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const start = useRef<{ from: number; y: number; middles: number[] } | null>(null);
+  const rows = useRef<(HTMLLIElement | null)[]>([]);
+  const [said, setSaid] = useState("");
+  // The handle that moved by keyboard keeps focus after the list reorders.
+  const refocus = useRef<Id<"collectionItems"> | null>(null);
+  useEffect(() => {
+    const id = refocus.current;
+    if (!id) return;
+    refocus.current = null;
+    document.querySelector<HTMLElement>(`[data-handle="${id}"]`)?.focus();
+  });
+
+  function moveTo(from: number, before: number | null) {
+    if (isSameSpot(from, before, items.length)) return;
+    const item = items[from]!;
+    const beforeId = before === null ? null : items[before]!._id;
+    setPending({ id: item._id, beforeId });
+    const to = before === null ? items.length : before > from ? before : before + 1;
+    setSaid(`Moved to position ${to} of ${items.length}.`);
+    void move({ itemId: item._id, beforeId }).catch(() => {
+      setPending(null);
+      setSaid("Couldn't move it. Try again.");
+    });
+  }
+
+  const pageY = (e: React.PointerEvent) => e.clientY + window.scrollY;
+
+  const handle = (i: number) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      // Row middles in page coordinates, so scrolling during the drag doesn't move them.
+      const middles = rows.current.slice(0, items.length).map((el) => {
+        const r = el?.getBoundingClientRect();
+        return r ? r.top + window.scrollY + r.height / 2 : 0;
+      });
+      start.current = { from: i, y: pageY(e), middles };
+      setDrag({ from: i, dy: 0, before: null });
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      const s = start.current;
+      if (!s) return;
+      // Near the top or bottom of the screen, the page scrolls along.
+      if (e.clientY < 72) window.scrollBy(0, -12);
+      else if (e.clientY > window.innerHeight - 72) window.scrollBy(0, 12);
+      const y = pageY(e);
+      setDrag({ from: s.from, dy: y - s.y, before: dropBefore(s.middles, y, s.from) });
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
+      const s = start.current;
+      start.current = null;
+      setDrag(null);
+      if (s) moveTo(s.from, dropBefore(s.middles, pageY(e), s.from));
+    },
+    onPointerCancel: () => {
+      start.current = null;
+      setDrag(null);
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      const up = e.key === "ArrowUp";
+      if (!up && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      if (up ? i === 0 : i === items.length - 1) return;
+      refocus.current = items[i]!._id;
+      moveTo(i, up ? i - 1 : i + 2 < items.length ? i + 2 : null);
+    },
+  });
+
+  // Where the dragged row would land, unless that is where it is.
+  const target = drag && !isSameSpot(drag.from, drag.before, items.length) ? drag.before : undefined;
   return (
-    <ol>
-      {items.map((item, i) => (
-        <li
-          key={item._id}
-          onDragOver={(e) => {
-            if (dragging === null) return;
-            e.preventDefault();
-            setOver(i);
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            if (dragging !== null && dragging !== i) {
-              void move({ itemId: items[dragging]!._id, beforeId: beforeFor(dragging, i) });
-            }
-            setDragging(null);
-            setOver(null);
-          }}
-          className={cn(
-            "border-b border-line transition-colors",
-            over === i && dragging !== null && dragging !== i && "bg-accent-soft/40",
-            dragging === i && "opacity-50",
-          )}
-        >
-          <Item
-            item={item}
-            index={i}
-            owner={owner}
-            stepHref={tour ? tourStepUrl(tour.login, tour.slug, i + 1) : null}
-            tagIn={tagIn}
-            onMoveUp={i > 0 ? () => void move({ itemId: item._id, beforeId: items[i - 1]!._id }) : null}
-            onMoveDown={
-              i < items.length - 1 ? () => void move({ itemId: item._id, beforeId: items[i + 2]?._id ?? null }) : null
-            }
-            onDragStart={() => setDragging(i)}
-            onDragEnd={() => {
-              setDragging(null);
-              setOver(null);
+    <>
+      <ol className="relative">
+        {items.map((item, i) => (
+          <li
+            key={item._id}
+            ref={(el) => {
+              rows.current[i] = el;
             }}
-          />
-        </li>
-      ))}
-    </ol>
+            style={drag?.from === i ? { transform: `translateY(${drag.dy}px)` } : undefined}
+            className={cn(
+              "relative border-b border-line bg-bg",
+              drag?.from === i && "z-10 rounded-lg border shadow-[0_12px_32px_rgba(0,0,0,0.18)]",
+              target === i &&
+                "before:absolute before:inset-x-0 before:-top-px before:z-20 before:h-0.5 before:bg-accent",
+            )}
+          >
+            <Item
+              item={item}
+              index={i}
+              owner={owner}
+              stepHref={tour ? tourStepUrl(tour.login, tour.slug, i + 1) : null}
+              tagIn={tagIn}
+              handle={owner ? handle(i) : null}
+              dragging={drag?.from === i}
+              onMoveUp={i > 0 ? () => moveTo(i, i - 1) : null}
+              onMoveDown={i < items.length - 1 ? () => moveTo(i, i + 2 < items.length ? i + 2 : null) : null}
+            />
+          </li>
+        ))}
+        {target === null && <li aria-hidden className="-mt-px h-0.5 bg-accent" />}
+      </ol>
+      <p role="status" aria-live="polite" className="sr-only">
+        {said}
+      </p>
+    </>
   );
 }
+
+type HandleProps = {
+  onPointerDown: (e: React.PointerEvent<HTMLElement>) => void;
+  onPointerMove: (e: React.PointerEvent<HTMLElement>) => void;
+  onPointerUp: (e: React.PointerEvent<HTMLElement>) => void;
+  onPointerCancel: () => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void;
+};
 
 function Item({
   item,
@@ -248,8 +368,8 @@ function Item({
   stepHref,
   onMoveUp,
   onMoveDown,
-  onDragStart,
-  onDragEnd,
+  handle,
+  dragging,
   tagIn,
 }: {
   item: ItemView;
@@ -259,11 +379,13 @@ function Item({
   tagIn: Id<"collections"> | null;
   onMoveUp: (() => void) | null;
   onMoveDown: (() => void) | null;
-  onDragStart: () => void;
-  onDragEnd: () => void;
+  /** The owner's drag handle, wired to the list. */
+  handle: HandleProps | null;
+  dragging: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const { entry } = item;
+  const label = stepHref ? "step" : "item";
   return (
     <div>
       <div className="flex min-h-10 items-center gap-1.5 px-4 pt-2 text-[13px] text-ink-3">
@@ -278,20 +400,21 @@ function Item({
         <div className="ml-auto flex items-center">
           {owner ? (
             <>
-              <span
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.effectAllowed = "move";
-                  e.dataTransfer.setData("text/plain", item._id);
-                  onDragStart();
-                }}
-                onDragEnd={onDragEnd}
-                title="Drag to reorder"
-                aria-hidden
-                className="hidden cursor-grab rounded-full p-1.5 text-ink-3 hover:bg-sunken hover:text-ink active:cursor-grabbing md:block"
-              >
-                <DragHandleDots2Icon />
-              </span>
+              {handle && (
+                <button
+                  type="button"
+                  {...handle}
+                  data-handle={item._id}
+                  aria-label={`Move ${label} ${index + 1}: drag, or use the up and down arrow keys`}
+                  title="Drag to reorder"
+                  className={cn(
+                    "flex size-9 touch-none items-center justify-center rounded-full text-ink-3 select-none hover:bg-sunken hover:text-ink",
+                    dragging ? "cursor-grabbing bg-sunken text-ink" : "cursor-grab",
+                  )}
+                >
+                  <DragHandleDots2Icon className="size-[17px]" />
+                </button>
+              )}
               <ItemMenu itemId={item._id} onMoveUp={onMoveUp} onMoveDown={onMoveDown} onEdit={() => setEditing(true)} />
             </>
           ) : (
@@ -306,6 +429,8 @@ function Item({
           tagIn={tagIn}
           onDone={() => setEditing(false)}
         />
+      ) : owner ? (
+        <EditableNote note={item.note} onEdit={() => setEditing(true)} />
       ) : (
         item.note && <PostBody text={item.note} className="px-4 pb-1 text-[17px]" />
       )}
@@ -326,6 +451,38 @@ function Item({
           This post is unavailable.
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * The owner's note, edited by clicking it (links in it still open; the
+ * keyboard has "Edit note" in the item's menu). Without a note, a quiet
+ * "Add a note".
+ */
+function EditableNote({ note, onEdit }: { note: string | null; onEdit: () => void }) {
+  if (!note) {
+    return (
+      <button
+        type="button"
+        onClick={onEdit}
+        className="mx-2 mb-1 flex h-8 items-center gap-1.5 rounded-md px-2 text-[14px] text-ink-3 hover:bg-sunken hover:text-ink-2"
+      >
+        <Pencil1Icon /> Add a note
+      </button>
+    );
+  }
+  return (
+    <div
+      title="Click to edit the note"
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("a, button")) return;
+        if (window.getSelection()?.toString()) return;
+        onEdit();
+      }}
+      className="mx-2 cursor-text rounded-md px-2 pb-1 transition-colors hover:bg-sunken/60"
+    >
+      <PostBody text={note} className="text-[17px]" />
     </div>
   );
 }
@@ -611,26 +768,73 @@ export function FileStepCard({ step, href }: { step: FileStep; href: string | nu
   );
 }
 
-/** The owner adds a file step by pasting a link; the server pins it to a commit and checks it is public. */
+/**
+ * The owner adds a file step by pasting a link, or by picking lines in the
+ * reader; the server pins it to a commit and checks it is public. The link's
+ * file and first lines show before it is added.
+ */
 function AddStepForm({
   collectionId,
   tourRepo,
   tagging,
+  home,
+  title,
 }: {
   collectionId: Id<"collections">;
   tourRepo: { owner: string; repo: string } | null;
   /** Whether the tour is public, so its notes can tag people (F54). */
   tagging: boolean;
+  /** The tour's page and title, for picking lines in the reader. */
+  home: string;
+  title: string;
 }) {
   const addStep = useAction(api.tours.addStep);
   const [link, setLink] = useState("");
+  const [shown, setShown] = useState("");
+  // Lines picked in the reader arrive here, once, after hydration.
+  const picked = usePickedLink();
+  const [took, setTook] = useState(false);
+  if (picked && !took) {
+    setTook(true);
+    setLink(picked);
+    setShown(picked);
+  }
   const [note, setNote] = useState("");
   const mention = useMentionPicker({ value: note, onChange: setNote, context: { collectionId }, enabled: tagging });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const noteField = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!picked) return;
+    clearPickedLink();
+    form.current?.scrollIntoView({ block: "center" });
+    noteField.current?.focus({ preventScroll: true });
+  }, [picked]);
+
+  // The preview follows the field after a pause in typing.
+  useEffect(() => {
+    const t = setTimeout(() => setShown(link), 350);
+    return () => clearTimeout(t);
+  }, [link]);
+  const parsed = parseStepLink(shown);
+  const repo = tourRepo ?? (parsed ? { owner: parsed.owner, repo: parsed.repo } : null);
+  const elsewhere =
+    !!parsed &&
+    !!tourRepo &&
+    `${parsed.owner}/${parsed.repo}`.toLowerCase() !== `${tourRepo.owner}/${tourRepo.repo}`.toLowerCase();
+  const pickHref = parsed
+    ? readerBlobUrl(parsed.owner, parsed.repo, parsed.ref, parsed.path, parsed.range)
+    : repo
+      ? readerTreeUrl(repo.owner, repo.repo)
+      : null;
+
   return (
     <form
-      className="border-b border-line px-4 py-4"
+      id="add-step"
+      ref={form}
+      className="scroll-mt-20 border-b border-line px-4 py-4"
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy || !link.trim()) return;
@@ -639,6 +843,7 @@ function AddStepForm({
         try {
           await addStep({ collectionId, link: link.trim(), note: note.trim() || null });
           setLink("");
+          setShown("");
           setNote("");
         } catch (err) {
           setError(errorMessage(err));
@@ -650,22 +855,47 @@ function AddStepForm({
       <h3 className="text-[15px] font-semibold">Add a step</h3>
       <p className="mt-0.5 text-[13px] text-ink-3">
         A file or lines in {tourRepo ? `${tourRepo.owner}/${tourRepo.repo}` : "a public repository"}: paste its link
-        from the reader or GitHub. Branches are pinned to their current commit.
+        from the reader or GitHub, or pick the lines in the reader. Branches are pinned to their current commit.
       </p>
-      <input
-        value={link}
-        onChange={(e) => setLink(e.target.value)}
-        placeholder="https://github.com/owner/repo/blob/main/src/file.ts#L10-L30"
-        aria-label="Link to a file"
-        inputMode="url"
-        className="mt-3 block h-10 w-full rounded-md border border-line bg-bg px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-accent focus:outline-none sm:text-[13px]"
-      />
+      <div className="mt-3 flex items-center gap-2">
+        <input
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          placeholder="https://github.com/owner/repo/blob/main/src/file.ts#L10-L30"
+          aria-label="Link to a file"
+          inputMode="url"
+          className="block h-10 min-w-0 flex-1 rounded-md border border-line bg-bg px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-accent focus:outline-none sm:text-[13px]"
+        />
+        {pickHref && (
+          <Link
+            href={pickHref}
+            onClick={() => startTourPick({ home, title, repo: repo ? `${repo.owner}/${repo.repo}` : null })}
+            title="Pick the lines in the reader, then choose Add to tour"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-line px-3 text-[13px] font-medium text-ink-2 hover:bg-sunken hover:text-ink"
+          >
+            <TourIcon className="size-4" />
+            <span className="max-sm:sr-only">Pick lines in the reader</span>
+          </Link>
+        )}
+      </div>
+      {shown.trim() && !parsed ? (
+        <p className="mt-2 text-[13px] text-ink-3">
+          That isn&apos;t a link to a file. Paste one from GitHub or the reader.
+        </p>
+      ) : elsewhere ? (
+        <p className="mt-2 text-[13px] text-danger">
+          Steps in this tour come from {tourRepo!.owner}/{tourRepo!.repo}.
+        </p>
+      ) : (
+        parsed && <LinkPreview key={linkLinesUrl(parsed)} link={parsed} />
+      )}
       <textarea
         value={note}
         rows={2}
         aria-label="Note"
         placeholder="What should readers notice here? (optional)"
         {...mention.fieldProps}
+        ref={noteField}
         onKeyDown={(e) => {
           mention.onKeyDown(e);
         }}
@@ -688,5 +918,59 @@ function AddStepForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** What a pasted link would add: its file, lines and commit, and the first of its lines. */
+function LinkPreview({ link }: { link: StepLink }) {
+  const [lines, setLines] = useState<Awaited<ReturnType<typeof loadLinkLines>> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadLinkLines(link)
+      .then((l) => live && setLines(l))
+      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : "Couldn't load that file."));
+    return () => {
+      live = false;
+    };
+  }, [link]);
+  return (
+    <div
+      aria-live="polite"
+      aria-busy={!lines && !error}
+      className="mt-2 overflow-hidden rounded-lg border border-line bg-surface"
+    >
+      <div className="flex items-center gap-3 px-3 py-2">
+        <FileTextIcon className="size-4 shrink-0 text-ink-3" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-mono text-[13px]">
+            {stepLabel({
+              path: link.path,
+              startLine: link.range?.start ?? null,
+              endLine: link.range?.end ?? null,
+            })}
+          </span>
+          <span className="block truncate font-mono text-[12px] text-ink-3">
+            {link.owner}/{link.repo} · {isPinned(link.ref) ? "" : `${link.ref} @ `}
+            {lines ? shortSha(lines.commitSha) : isPinned(link.ref) ? shortSha(link.ref) : "…"}
+          </span>
+        </span>
+      </div>
+      <div className="border-t border-line">
+        {lines ? (
+          <CodeSnippet code={lines.code} language={lines.language} startLine={lines.start} collapseAfter={8} />
+        ) : error ? (
+          <p role="alert" className="px-3 py-2.5 text-[13px] text-danger">
+            {error}
+          </p>
+        ) : (
+          <div className="space-y-2 px-3 py-3" aria-label="Loading the lines">
+            {[64, 48, 80].map((w) => (
+              <div key={w} className="h-3 animate-pulse rounded bg-sunken" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

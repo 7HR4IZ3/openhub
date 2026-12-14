@@ -526,6 +526,21 @@ after a deploy that touches it.
 - [ ] Select other lines on a file step, then "Show the lines" (the target
       icon on a phone): the step's own range is selected again and
       centred, and pulses briefly. With reduced motion on, no pulse.
+- [ ] As the tour's owner, drag a step by its handle with a mouse, and on a
+      phone with a finger: the row follows, an accent line shows where it
+      lands, and the order stays after a reload. Focus a handle and press
+      the down arrow: the step moves and keeps focus. Another account sees
+      no handles.
+- [ ] Click a step's note: the editor opens; a link in the note still
+      opens the link. A step without a note shows "Add a note".
+- [ ] In "Add a step", paste a GitHub link with a branch and lines: the
+      file, the branch's current commit and the lines show before Add. A
+      line of text says it isn't a file link; a link from another
+      repository is flagged. "Pick lines in the reader" opens the file;
+      select lines, choose "Add to tour": the tour's page opens with the
+      link filled in and the note focused.
+- [ ] Read a tour to step 4 and go back to its page: "Continue at step 4"
+      and "Start over".
 - [ ] On a tour's page, each file step's chevron unfolds its lines under
       the note with real line numbers and colour; folding and unfolding
       again doesn't refetch (Network tab). A whole-file step shows 60 lines

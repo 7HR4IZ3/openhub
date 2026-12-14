@@ -222,6 +222,28 @@ describe("tours", () => {
     expect(two?.outline).toHaveLength(two!.count);
   });
 
+  it("lets only the owner reorder steps or edit their notes", async () => {
+    const t = setup();
+    github();
+    const ana = await makeUser(t, { login: "ana" });
+    const ben = await makeUser(t, { login: "ben" });
+    const c = await tour(t, ana);
+    const first = await add(t, ana, c._id, "https://github.com/acme/lib/blob/main/src/a.ts#L3-L9", "One.");
+    const second = await add(t, ana, c._id, "https://github.com/acme/lib/blob/main/src/b.ts", "Two.");
+    await drain(t);
+    await expect(
+      asUser(t, ben).mutation(api.collections.moveItem, { itemId: second, beforeId: first }),
+    ).rejects.toThrow();
+    await expect(
+      asUser(t, ben).mutation(api.collections.setItemNote, { itemId: first, note: "Mine." }),
+    ).rejects.toThrow();
+    await asUser(t, ana).mutation(api.collections.moveItem, { itemId: second, beforeId: first });
+    await asUser(t, ana).mutation(api.collections.setItemNote, { itemId: first, note: "Now second." });
+    const one = await t.query(api.tours.step, { login: "ana", slug: c.slug, n: 1 });
+    expect(one?.item._id).toBe(second);
+    expect(one?.outline.map((o) => o.title)).toEqual(["Two.", "Now second."]);
+  });
+
   it("takes only existing files and lines of one public repository", async () => {
     const t = setup();
     github();

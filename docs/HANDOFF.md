@@ -5,15 +5,18 @@ each working session.
 
 ## Status (December 2026)
 
-- Newest: interactive tours, in three slices (the owner's request).
-  1. Done: a tour's page unfolds each file step's lines in place, fetched
-     once at the step's commit through `/api/repos/<o>/<r>/lines`
-     (ARCHITECTURE, "Tours"; DESIGN, "Tours"; LAUNCH, "Phase 5: tours").
-  2. Done: the step reader's progress strip, outline ("Step n of N"),
+- Newest: interactive tours, in three slices (the owner's request), all
+  done:
+  1. A tour's page unfolds each file step's lines in place, fetched once
+     at the step's commit through `/api/repos/<o>/<r>/lines`.
+  2. The step reader has a progress strip, an outline ("Step n of N"),
      read steps remembered per device, swipe on the phone sheet, "Show
-     the lines" and the arrival pulse (ARCHITECTURE and DESIGN, "Tours").
-  3. Next: the editor's touch reordering, notes edited in place, a
-     previewed "Add a step" and "Continue at step k".
+     the lines" and a pulse of the lines on arrival.
+  3. The owner drags steps (touch included) or uses the arrow keys, edits
+     notes by clicking them, previews a pasted link before adding it, and
+     can pick lines in the reader ("Add to tour"); readers get "Continue
+     at step k".
+  See ARCHITECTURE and DESIGN, "Tours", and LAUNCH, "Phase 5: tours".
 
 - Before that: embed links unfurl on X. An embed address shared as a link
   showed as bare text: robots.txt kept every crawler out of `/embed/` and

@@ -799,8 +799,24 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   lines; four pulsing bars while loading; the error with an accent "Try
   again" when it fails; and for a whole file the first 60 lines with an
   accent "Open in the reader" row and "340 more lines" in mono ink-3. Long
-  lines scroll sideways inside the card. Under the last step the owner gets "Add
-  a step": a mono link field, a Newsreader note and "Add step". The step
+  lines scroll sideways inside the card. The owner sees a drag handle (six
+  dots, 36px round) before each item's "…" on every width: dragging lifts
+  the row with a rounded border and a shadow and follows the pointer, a
+  2px accent line marks where it will land, and the page scrolls when the
+  pointer nears the top or bottom; the arrow keys move a focused handle's
+  item. A note turns faintly sunken on hover and opens its editor when
+  clicked; an item without one shows a quiet "✎ Add a note" in ink-3. Once
+  this device has read past step 1, "Start the tour" becomes "Continue at
+  step 4" (the same dark pill) with an outline "Start over" beside it.
+  Under the last step the owner gets "Add
+  a step": a mono link field with an outline "Pick lines in the reader"
+  button (the tour icon alone on phones), the pasted link's preview under it
+  (the file card with its path and lines, the repository and commit, and
+  its first lines in the code view, folded after 8), a quiet hint when the
+  text isn't a file link, a danger line when it is from another repository,
+  then a Newsreader note and "Add step". In the reader, while lines are
+  being picked for a tour, the selection toolbar adds an outline "Add to
+  tour" with the tour icon. The step
   page (`/u/<login>/c/<slug>/tour/<n>`) uses the reader's wide frame: a
   sticky bar with a close ×, the tour icon, the title and "Step 3 of 5"
   with a chevron (a rounded button that opens the outline). Under it a
