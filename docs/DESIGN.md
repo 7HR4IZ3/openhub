@@ -536,6 +536,12 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 - **Open an issue on GitHub** (F55, 8.4): a post-menu item with the GitHub
   mark, after "Copy embed code", on posts that quote a repository's code or
   a change. It opens GitHub in a new tab.
+- **New releases** (F55, 8.5, `components/repos/new-releases.tsx`): at the
+  top of the Following feed, "New releases" in 13px semibold ink-2, then a
+  row per release: a 36px outlined square with the tag glyph in accent,
+  `owner/repo` in mono ink-2 and the age, the tag in semibold with the
+  release title after a dot in ink-2 (both truncate) and an external-link
+  glyph to GitHub's notes, and a "Discuss" pill (reply glyph) on the right.
 - **Gist import** (F55, 8.6): in "your own code", a 36px link button after
   Upload (accent border while open) opens a row under the title: a mono
   "gist.github.com/you/…" field and an outline "Import" ("Importing…").

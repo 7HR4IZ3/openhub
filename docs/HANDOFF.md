@@ -6,12 +6,14 @@ each working session.
 ## Status (December 2026)
 
 - Newest: F55 GitHub integrations (`docs/plans/github-integrations.md`),
-  slice by slice. 8.1 brings your GitHub network over: `convex/network.ts`,
+  all seven slices built. 8.1 brings your GitHub network over: `convex/network.ts`,
   the home feed's card and the `joined` notification (ARCHITECTURE, "GitHub
   network"). 8.2 adds stars: a For you boost and starred repositories on
   the same card. 8.3 is the README badge (`/badge/<owner>/<repo>`). 8.4
   opens a prefilled GitHub issue from a post's menu. 8.6 imports your own
   public gists as your own code. 8.7 adds a Sponsor link on owner pages.
+  8.5 shows new releases of followed repositories atop the Following feed
+  (a daily cron, `convex/releases.ts`).
 
 - Before that: the landing page (`/welcome`, shown at `/` to signed-out
   visitors until they choose to browse), a new mark and app icons, and a

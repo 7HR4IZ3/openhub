@@ -44,6 +44,7 @@ import type * as privacy from "../privacy.js";
 import type * as quote from "../quote.js";
 import type * as ranking from "../ranking.js";
 import type * as reports from "../reports.js";
+import type * as releases from "../releases.js";
 import type * as repoStats from "../repoStats.js";
 import type * as repos from "../repos.js";
 import type * as roleWrite from "../roleWrite.js";
@@ -100,6 +101,7 @@ declare const fullApi: ApiFromModules<{
   quote: typeof quote;
   ranking: typeof ranking;
   reports: typeof reports;
+  releases: typeof releases;
   repoStats: typeof repoStats;
   repos: typeof repos;
   roleWrite: typeof roleWrite;

@@ -1,6 +1,7 @@
 "use client";
 
 import { WhoToRead } from "@/components/people/who-to-read";
+import { NewReleases } from "@/components/repos/new-releases";
 import Link from "next/link";
 import { SearchGlyph } from "@/components/ui/nav-icons";
 import { useEffect, useRef, useState } from "react";
@@ -73,7 +74,10 @@ export function HomeFeed({ bucket }: { bucket: number }) {
       {active === null ? (
         <PostSkeletons />
       ) : active === "following" ? (
-        <PostList source={{ kind: "following" }} empty={<FollowingEmpty />} />
+        <>
+          <NewReleases />
+          <PostList source={{ kind: "following" }} empty={<FollowingEmpty />} />
+        </>
       ) : (
         <ForYou bucket={bucket} />
       )}

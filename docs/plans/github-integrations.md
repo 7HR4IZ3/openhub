@@ -79,8 +79,10 @@ A daily job reads the latest release of each repository at least one
 member follows (`repoStats`) and keeps the newest per repository
 (`releases`: tag, name, date, link, and the tag before it). The Following
 feed opens with up to three releases from the past week of repositories
-you follow, each with "Discuss", which opens Write with the comparison
-between the previous tag and this one (a diff post, F12).
+you follow, each with "Discuss", which opens the reader's comparison
+between the previous tag and this one, where any file's change can be
+posted (a diff post, F12). _As built: the comparison rather than Write,
+since a release changes many files and a diff post holds one._
 
 ## 8.6 Import a gist as an original snippet
 

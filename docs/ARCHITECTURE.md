@@ -56,6 +56,9 @@ small, pinned code excerpts that posts quote.
   (`user | moderator | admin`), `suspendedAt`. Created by the Convex Auth
   GitHub method and refreshed on every sign-in. `githubFindable` (F55)
   opts out of being found by people who follow them on GitHub.
+- `releases` (F55): the latest stable release of each followed
+  repository (tag, name, link, date, previous tag) and when it was read.
+  Index `by_repo`.
 - `githubImports` (F55): per person, the members they follow on GitHub
   (`following`), the public repositories they starred (`starred`), when
   GitHub was read (`checkedAt`) and whether the home
@@ -930,6 +933,20 @@ replacement as a fenced block, or a diff post's compare or commit link.
 A body too long for a URL (7,500 characters) drops the suggestions, then
 everything but the post's address. Nothing is sent to GitHub by OpenHub,
 no scope is needed, and the person files the issue there themselves.
+
+## Releases (F55, 8.5)
+
+A daily cron runs `releases.run` (`convex/releases.ts`): it pages through
+`repoStats` for repositories with followers, sorts them by when their
+release was last read (never first), and reads
+`/repos/<o>/<r>/releases?per_page=10` for up to 400 of them with the
+server token. `latestRelease` (`lib/releases.ts`) keeps the newest
+published release that is neither a draft nor a prerelease, and the one
+before it; a 404 clears the row. Rows live in `releases` (`by_repo`, one
+per repository). `releases.forFollowing` reads the viewer's 200 newest
+repository follows and returns up to three releases from the past seven
+days, skipping muted repositories. "Discuss" opens `compareUrl(previous,
+tag)` in the reader, or the tag's files for a first release.
 
 ## Importing a gist (F55, 8.6)
 

@@ -914,6 +914,22 @@ export default defineSchema({
     dismissedAt: v.union(v.number(), v.null()),
   }).index("by_user", ["userId"]),
 
+  /**
+   * The latest stable release of each followed repository (F55, 8.5), read
+   * daily. `tag` is null when GitHub lists none (or the repository is gone).
+   */
+  releases: defineTable({
+    repoKey: v.string(),
+    owner: v.string(),
+    repo: v.string(),
+    tag: v.union(v.string(), v.null()),
+    name: v.union(v.string(), v.null()),
+    url: v.union(v.string(), v.null()),
+    publishedAt: v.union(v.number(), v.null()),
+    previousTag: v.union(v.string(), v.null()),
+    checkedAt: v.number(),
+  }).index("by_repo", ["repoKey"]),
+
   /** Each user's unread notification count, kept apart from `users` so a busy inbox doesn't re-run every query that shows the user. */
   inboxes: defineTable({
     userId: v.id("users"),

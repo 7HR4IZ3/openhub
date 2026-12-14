@@ -617,6 +617,16 @@ after a deploy that touches it.
       post's link. A suggested change appears as a code block, a diff
       post links the comparison. Posts without a repository have no item.
 
+### Releases (F55, 8.5)
+
+- [ ] No migration: `releases` is a new table. Deploy Convex with the code;
+      the "releases of followed repositories" cron runs daily at 08:29 UTC
+      (or run `releases:run` from the dashboard to fill it now).
+- [ ] Follow a repository that published a release this week: the
+      Following tab opens with "New releases" and it. The tag opens the
+      release notes on GitHub; "Discuss" opens the comparison with the
+      release before in the reader. Mute the repository: it goes.
+
 ### Importing a gist (F55, 8.6)
 
 - [ ] No migration. In Write, choose "Your own" code, press the link
