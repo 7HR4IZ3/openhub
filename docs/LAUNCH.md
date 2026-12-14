@@ -516,6 +516,16 @@ after a deploy that touches it.
       on Explore under Tours. The repository's page lists the tour above
       Discussion.
 
+- [ ] On a step, the strip under the bar has one segment per step; read
+      steps behind are pale accent, the current one solid. Tapping a
+      segment goes there. "Step 3 of 8" opens the outline (a sheet on a
+      phone) with titles and paths; Escape, a tap outside and choosing a
+      step close it. Leave and come back: read steps keep their checks
+      (same browser only). On a phone, swiping the note sheet left goes
+      to Next, right to Back; scrolling code sideways doesn't.
+- [ ] Select other lines on a file step, then "Show the lines" (the target
+      icon on a phone): the step's own range is selected again and
+      centred, and pulses briefly. With reduced motion on, no pulse.
 - [ ] On a tour's page, each file step's chevron unfolds its lines under
       the note with real line numbers and colour; folding and unfolding
       again doesn't refetch (Network tab). A whole-file step shows 60 lines

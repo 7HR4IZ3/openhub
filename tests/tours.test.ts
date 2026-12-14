@@ -1,7 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { isTourStepPath, parseStepLink, parseStepNumber, tourStepUrl } from "@/lib/tours";
+import {
+  decodeTourProgress,
+  encodeTourProgress,
+  isTourStepPath,
+  parseStepLink,
+  parseStepNumber,
+  segmentState,
+  STEP_TITLE_MAX,
+  stepLabel,
+  stepTitle,
+  swipeDirection,
+  tourStepUrl,
+} from "@/lib/tours";
 import { asUser, drain, lines, makeUser, SHA, setup, stubGitHub, type T } from "./helpers";
 
 beforeEach(() => {
@@ -81,6 +93,75 @@ describe("step links", () => {
   });
 });
 
+describe("step titles", () => {
+  it("takes the note's first sentence without markdown marks", () => {
+    expect(stepTitle(null)).toBeNull();
+    expect(stepTitle("   ")).toBeNull();
+    expect(stepTitle("The **main** loop. It dispatches each opcode.")).toBe("The main loop.");
+    expect(stepTitle("Why `luaV_execute` is _one_ big switch? Read on.")).toBe("Why luaV_execute is one big switch?");
+    expect(stepTitle("Names like lua_State and `__init__` keep their underscores")).toBe(
+      "Names like lua_State and __init__ keep their underscores",
+    );
+    expect(stepTitle("First paragraph\n\nSecond paragraph.")).toBe("First paragraph");
+    expect(stepTitle("A [link](https://example.com) here.")).toBe("A link here.");
+    expect(stepTitle("Version 2.0 is out")).toBe("Version 2.0 is out");
+  });
+
+  it("caps long sentences at a word, with an ellipsis", () => {
+    const long = stepTitle("word ".repeat(40))!;
+    expect(long.length).toBeLessThanOrEqual(STEP_TITLE_MAX);
+    expect(long.endsWith("word…")).toBe(true);
+    const unbroken = stepTitle("x".repeat(200))!;
+    expect(unbroken).toHaveLength(STEP_TITLE_MAX);
+  });
+
+  it("labels file steps by path and lines", () => {
+    expect(stepLabel({ path: "a.c", startLine: 3, endLine: 9 })).toBe("a.c:3–9");
+    expect(stepLabel({ path: "a.c", startLine: 4, endLine: 4 })).toBe("a.c:4");
+    expect(stepLabel({ path: "a.c", startLine: null, endLine: null })).toBe("a.c");
+  });
+});
+
+describe("tour progress", () => {
+  it("stores visited steps as runs and reads them back", () => {
+    const visited = new Set([1, 2, 3, 5, 9, 10]);
+    const raw = encodeTourProgress({ last: 5, visited });
+    expect(raw).toBe("5|1-3,5,9-10");
+    expect(decodeTourProgress(raw, 10)).toEqual({ last: 5, visited });
+    expect(encodeTourProgress({ last: null, visited: new Set() })).toBe("|");
+    expect(decodeTourProgress("|", 3)).toEqual({ last: null, visited: new Set() });
+  });
+
+  it("drops steps a tour no longer has and anything unreadable", () => {
+    expect(decodeTourProgress("9|1-3,8-12", 9)).toEqual({ last: 9, visited: new Set([1, 2, 3, 8, 9]) });
+    expect(decodeTourProgress("12|1-2", 5)).toEqual({ last: null, visited: new Set([1, 2]) });
+    expect(decodeTourProgress("x|a,-3,0-2,4", 5)).toEqual({ last: null, visited: new Set([1, 2, 4]) });
+    expect(decodeTourProgress(null, 5)).toEqual({ last: null, visited: new Set() });
+    expect(decodeTourProgress("{}", 5)).toEqual({ last: null, visited: new Set() });
+  });
+
+  it("reads a sideways swipe as Next or Back, and anything else as nothing", () => {
+    expect(swipeDirection(-80, 10)).toBe(-1);
+    expect(swipeDirection(90, -20)).toBe(1);
+    expect(swipeDirection(-60, 0)).toBe(0);
+    expect(swipeDirection(-100, 70)).toBe(0);
+    expect(swipeDirection(5, 200)).toBe(0);
+  });
+
+  it("tells done, current, visited and ahead steps apart", () => {
+    const visited = new Set([1, 2, 6]);
+    expect([1, 2, 3, 4, 5, 6, 7].map((k) => segmentState(k, 4, visited))).toEqual([
+      "done",
+      "done",
+      "ahead",
+      "current",
+      "ahead",
+      "visited",
+      "ahead",
+    ]);
+  });
+});
+
 describe("tours", () => {
   it("pins file steps to a commit and keeps them in order", async () => {
     const t = setup();
@@ -120,6 +201,25 @@ describe("tours", () => {
     await asUser(t, ana).mutation(api.collections.moveItem, { itemId: first, beforeId: null });
     const moved = await t.query(api.tours.step, { login: "ana", slug: c.slug, n: 2 });
     expect(moved?.item._id).toBe(first);
+  });
+
+  it("returns an outline of every step with its file and a title from its note", async () => {
+    const t = setup();
+    github();
+    const ana = await makeUser(t, { login: "ana" });
+    const c = await tour(t, ana);
+    await add(t, ana, c._id, "https://github.com/acme/lib/blob/main/src/a.ts#L3-L9", "Start *here*. Then read on.");
+    await add(t, ana, c._id, `/repos/acme/lib/blob/${SHA}/src/b.ts`);
+    await add(t, ana, c._id, "https://github.com/acme/lib/blob/main/src/a.ts#L7", "The `lua_State` struct");
+    await drain(t);
+
+    const two = await t.query(api.tours.step, { login: "ana", slug: c.slug, n: 2 });
+    expect(two?.outline).toEqual([
+      { kind: "file", label: "src/a.ts:3–9", title: "Start here." },
+      { kind: "file", label: "src/b.ts", title: null },
+      { kind: "file", label: "src/a.ts:7", title: "The lua_State struct" },
+    ]);
+    expect(two?.outline).toHaveLength(two!.count);
   });
 
   it("takes only existing files and lines of one public repository", async () => {

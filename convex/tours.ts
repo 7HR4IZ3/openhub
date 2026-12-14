@@ -24,7 +24,16 @@ import { vFileStep } from "./schema";
 import { canSeeCollection } from "./visibility";
 import { ownerKeyRange } from "../lib/owners";
 import { isGitHubLogin, MAX_COLLECTION_ITEMS, repoKey, splitLines } from "../lib/source";
-import { isPinned, isTourArea, MAX_REPO_TOURS, MAX_STAFF_PICKS, MAX_TOUR_NOTE, parseStepLink } from "../lib/tours";
+import {
+  isPinned,
+  isTourArea,
+  MAX_REPO_TOURS,
+  MAX_STAFF_PICKS,
+  MAX_TOUR_NOTE,
+  parseStepLink,
+  stepLabel,
+  stepTitle,
+} from "../lib/tours";
 
 /*
  * Tours (F38). A tour is a collection read one step at a time in the
@@ -158,22 +167,39 @@ export const insertStep = internalMutation({
  * Null when there is no such step, it isn't a tour, or the viewer can't
  * see it (private, held or removed except to its owner, a block).
  */
+/** One row of a tour's outline: what kind of step it is, its file and lines, and a title from its note. */
+const vOutlineEntry = v.object({
+  kind: v.union(v.literal("file"), v.literal("snippet"), v.literal("post")),
+  /** `path:start–end` for a file step; null for snippets and posts, so no other document is read. */
+  label: v.union(v.string(), v.null()),
+  title: v.union(v.string(), v.null()),
+});
+
 export const step = query({
   args: { login: v.string(), slug: v.string(), n: v.number() },
-  returns: v.union(v.object({ tour: vCollectionView, count: v.number(), item: vItemView }), v.null()),
+  returns: v.union(
+    v.object({ tour: vCollectionView, count: v.number(), item: vItemView, outline: v.array(vOutlineEntry) }),
+    v.null(),
+  ),
   handler: async (ctx, { login, slug, n }) => {
     if (!Number.isInteger(n) || n < 1 || n > MAX_COLLECTION_ITEMS) return null;
     const viewerId = await getAuthUserId(ctx);
     const collection = await findCollection(ctx, login, slug);
     if (collection === null || !collection.isTour || !(await canSeeCollection(ctx, viewerId, collection))) return null;
+    // Every step, for the outline; a tour holds at most MAX_COLLECTION_ITEMS.
     const rows = await ctx.db
       .query("collectionItems")
       .withIndex("by_collection_position", (q) => q.eq("collectionId", collection._id))
-      .take(n);
+      .take(MAX_COLLECTION_ITEMS);
     const row = rows[n - 1];
     const tour = await toCollectionView(ctx, viewerId, collection);
     if (row === undefined || tour === null) return null;
-    return { tour, count: collection.itemCount, item: await toItemView(ctx, viewerId, row) };
+    const outline = rows.map((r) => ({
+      kind: r.item.kind,
+      label: r.item.kind === "file" ? stepLabel(r.item.step) : null,
+      title: stepTitle(r.note),
+    }));
+    return { tour, count: collection.itemCount, item: await toItemView(ctx, viewerId, row), outline };
   },
 });
 

@@ -9,9 +9,10 @@ each working session.
   1. Done: a tour's page unfolds each file step's lines in place, fetched
      once at the step's commit through `/api/repos/<o>/<r>/lines`
      (ARCHITECTURE, "Tours"; DESIGN, "Tours"; LAUNCH, "Phase 5: tours").
-  2. Next: the step reader's outline, progress strip, visited steps,
-     swipe, "Show the lines" and arrival pulse.
-  3. Then: the editor's touch reordering, notes edited in place, a
+  2. Done: the step reader's progress strip, outline ("Step n of N"),
+     read steps remembered per device, swipe on the phone sheet, "Show
+     the lines" and the arrival pulse (ARCHITECTURE and DESIGN, "Tours").
+  3. Next: the editor's touch reordering, notes edited in place, a
      previewed "Add a step" and "Continue at step k".
 
 - Before that: embed links unfurl on X. An embed address shared as a link

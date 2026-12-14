@@ -115,3 +115,110 @@ export function isTourArea(value: unknown): value is TourArea {
 export function tourAreaLabel(slug: string | null): string | null {
   return TOUR_AREAS.find((a) => a.slug === slug)?.label ?? null;
 }
+
+/** A step's title in the outline is at most this long. */
+export const STEP_TITLE_MAX = 80;
+
+/**
+ * A step's title for the outline: the first sentence of its note, without
+ * markdown emphasis or code marks, capped at `STEP_TITLE_MAX` characters
+ * with an ellipsis. Null without a note.
+ */
+export function stepTitle(note: string | null): string | null {
+  if (!note) return null;
+  const paragraph = note.trim().split(/\n\s*\n|\n(?=\s*(?:[-*+>#]|\d+\.)\s)/)[0] ?? "";
+  // Code spans keep their text; only their backticks go. Elsewhere emphasis marks go,
+  // but not the underscores inside names like lua_State.
+  const plain = paragraph
+    .split(/(`+[^`]*`+)/)
+    .map((part, i) =>
+      i % 2 === 1
+        ? part.replace(/`/g, "")
+        : part
+            .replace(/\*+/g, "")
+            .replace(/(^|[^\p{L}\p{N}])_+(?=\S)/gu, "$1")
+            .replace(/(\S)_+(?=[^\p{L}\p{N}_]|$)/gu, "$1")
+            .replace(/`/g, "")
+            .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1"),
+    )
+    .join("")
+    .replace(/^\s*(#+|>|[-+]|\d+\.)\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!plain) return null;
+  // The first sentence: up to a full stop, question or exclamation mark followed by a space.
+  const end = plain.search(/[.!?](\s|$)/);
+  const sentence = end >= 0 ? plain.slice(0, end + 1) : plain;
+  if (sentence.length <= STEP_TITLE_MAX) return sentence;
+  const cut = sentence.slice(0, STEP_TITLE_MAX - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > STEP_TITLE_MAX / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, "")}…`;
+}
+
+/** Where a reader has been in a tour: the steps opened, and the last one. */
+export type TourProgress = { last: number | null; visited: Set<number> };
+
+/** The localStorage key of a tour's progress on this device. */
+export function tourProgressKey(tourId: string): string {
+  return `openhub:tour:${tourId}`;
+}
+
+/** Stores progress compactly: `<last>|<ranges>`, e.g. `5|1-3,5`. */
+export function encodeTourProgress(p: TourProgress): string {
+  const steps = [...p.visited].filter((n) => Number.isInteger(n) && n >= 1).sort((a, b) => a - b);
+  const runs: string[] = [];
+  for (let i = 0; i < steps.length; i++) {
+    const start = steps[i]!;
+    while (i + 1 < steps.length && steps[i + 1]! <= steps[i]! + 1) i++;
+    runs.push(start === steps[i] ? String(start) : `${start}-${steps[i]}`);
+  }
+  return `${p.last ?? ""}|${[...new Set(runs)].join(",")}`;
+}
+
+/**
+ * Reads stored progress, keeping only steps from 1 to `count` (a tour can
+ * lose steps). Anything unreadable is no progress.
+ */
+export function decodeTourProgress(raw: string | null, count: number): TourProgress {
+  const none: TourProgress = { last: null, visited: new Set() };
+  if (!raw || raw.length > 4000) return none;
+  const [lastPart, runs = ""] = raw.split("|");
+  const visited = new Set<number>();
+  for (const run of runs.split(",")) {
+    const m = /^(\d{1,4})(?:-(\d{1,4}))?$/.exec(run);
+    if (!m) continue;
+    const a = Number(m[1]);
+    const b = Math.min(Number(m[2] ?? m[1]), count);
+    for (let n = Math.max(a, 1); n <= b; n++) visited.add(n);
+  }
+  const last = /^\d{1,4}$/.test(lastPart ?? "") ? Number(lastPart) : null;
+  return { last: last !== null && last >= 1 && last <= count ? last : null, visited };
+}
+
+/** How a step's segment in the progress strip looks, seen from step `current`. */
+export type SegmentState = "done" | "current" | "visited" | "ahead";
+
+export function segmentState(k: number, current: number, visited: ReadonlySet<number>): SegmentState {
+  if (k === current) return "current";
+  if (!visited.has(k)) return "ahead";
+  return k < current ? "done" : "visited";
+}
+
+/** Above this many steps the strip becomes a plain progress bar. */
+export const MAX_STRIP_SEGMENTS = 40;
+
+/** A file step's label: `path:start–end`, `path:7` for one line, or the path for a whole file. */
+export function stepLabel(step: { path: string; startLine: number | null; endLine: number | null }): string {
+  if (step.startLine === null || step.endLine === null) return step.path;
+  return `${step.path}:${step.startLine === step.endLine ? step.startLine : `${step.startLine}–${step.endLine}`}`;
+}
+
+/** A swipe counts when it moves this far sideways, and clearly more sideways than up or down. */
+const SWIPE_MIN = 60;
+const SWIPE_RATIO = 1.5;
+
+/** Whether a touch's movement is a sideways swipe: -1 to the left (Next), 1 to the right (Back), 0 otherwise. */
+export function swipeDirection(dx: number, dy: number): -1 | 0 | 1 {
+  if (Math.abs(dx) <= SWIPE_MIN || Math.abs(dx) <= SWIPE_RATIO * Math.abs(dy)) return 0;
+  return dx < 0 ? -1 : 1;
+}

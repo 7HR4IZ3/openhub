@@ -802,13 +802,31 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   lines scroll sideways inside the card. Under the last step the owner gets "Add
   a step": a mono link field, a Newsreader note and "Add step". The step
   page (`/u/<login>/c/<slug>/tour/<n>`) uses the reader's wide frame: a
-  sticky bar with a close ×, the tour icon, the title and "Step 3 of 5";
+  sticky bar with a close ×, the tour icon, the title and "Step 3 of 5"
+  with a chevron (a rounded button that opens the outline). Under it a
+  progress strip: one segment per step, 14px tall to tap with a 3px rounded
+  bar inside (5px for the current step and on hover), accent for the
+  current step, accent at 45% for read steps behind it, ink-3 at 60% for
+  read steps ahead, line-strong for unread ones, each with "Step 4: <title>"
+  as its tooltip. Past 40 steps the strip is one 3px bar filled in accent to
+  the current step. The outline lists every step: the number in ink-3
+  (accent and bold for the current step, on an accent-soft row), the title
+  (the note's first sentence, else the path, else "A post" / "A snippet")
+  and the path and lines in mono ink-3, with an accent check at the right of
+  read steps. From 768px it drops down under the button as a 400px rounded
+  card with a shadow; on phones it is a sheet from the bottom with a grab
+  bar, "Steps" and a close ×, over a dimmed page. The step's selected
+  lines pulse twice (an amber wash over the mark) on arrival and on "Show
+  the lines", not under reduced motion;
   the file in the reader's code view with the step's lines selected; and
   from 1024px a 360px panel on the right with "Step 3", the path, the note
-  in Newsreader and Back (outline) / Next (dark) pills, with "[ and ] move
+  in Newsreader and Back (outline) / Next (dark) pills, an accent "◎ Show
+  the lines" under the path for a file step with lines, with "[ and ] move
   between steps" under them. Below 1024px the note is a sheet above the tab
   bar: two lines of the note (tap to open to half the screen) and Back /
-  Next; the reader's selection toolbar sits above it. The last step's Next
+  Next with the target icon ("Show the lines") centred between them;
+  swiping the sheet left or right goes to Next or Back. The reader's
+  selection toolbar sits above it. The last step's Next
   reads Finish. Explore lists staff picks under "Tours" after Good first
   reads, and a repository's page lists its public tours above Discussion;
   each row has the tour icon, the title in Newsreader, two lines of

@@ -7,8 +7,8 @@ import { getContents, getRepo, GitHubError } from "@/lib/github";
 import { highlightFile } from "@/lib/highlight";
 import { outlineSymbols } from "@/lib/outline";
 import { githubBlobUrl, languageFromPath, splitLines } from "@/lib/source";
-import { tourStepUrl } from "@/lib/tours";
-import { TourBar, TourKeys, TourPanel, TourSheet, type TourNav } from "./tour-chrome";
+import { stepLabel, tourStepUrl } from "@/lib/tours";
+import { TourArrival, TourBar, TourKeys, TourPanel, TourSheet, type TourInfo, type TourNav } from "./tour-chrome";
 
 export type TourStepData = NonNullable<FunctionReturnType<typeof api.tours.step>>;
 type FileStep = Extract<TourStepData["item"]["entry"], { kind: "file" }>["step"];
@@ -19,7 +19,7 @@ type FileStep = Extract<TourStepData["item"]["entry"], { kind: "file" }>["step"]
  * note, beside it from 1024px and in a sheet below that. A server component.
  */
 export function TourStep({ step, n }: { step: TourStepData; n: number }) {
-  const { tour, count, item } = step;
+  const { tour, count, item, outline } = step;
   const at = (k: number) => tourStepUrl(tour.owner.login, tour.slug, k);
   const nav: TourNav = {
     home: `/u/${tour.owner.login}/c/${tour.slug}`,
@@ -28,20 +28,23 @@ export function TourStep({ step, n }: { step: TourStepData; n: number }) {
     n,
     count,
   };
+  const info: TourInfo = { id: tour._id, login: tour.owner.login, slug: tour.slug, outline };
   const entry = item.entry;
   const label =
     entry.kind === "file"
-      ? `${entry.step.path}${entry.step.startLine !== null ? `:${entry.step.startLine}–${entry.step.endLine}` : ""}`
+      ? stepLabel(entry.step)
       : entry.kind === "snippet"
-        ? `${entry.source.path}:${entry.source.startLine}–${entry.source.endLine}`
+        ? stepLabel({ path: entry.source.path, startLine: entry.source.startLine, endLine: entry.source.endLine })
         : null;
+  // "Show the lines" brings a file step's range back into view.
+  const lines = entry.kind === "file" ? entry.step.startLine : null;
 
   return (
     <div>
-      <TourBar title={tour.title} nav={nav} />
+      <TourBar title={tour.title} nav={nav} tour={info} />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* Room under the content for the phone sheet. */}
-        <div className="min-w-0 pb-[calc(var(--bottom-sheet,0px)+1rem)] lg:pb-0">
+        <div data-tour-step className="min-w-0 pb-[calc(var(--bottom-sheet,0px)+1rem)] lg:pb-0">
           {entry.kind === "file" ? (
             <FileStepView step={entry.step} key={n} />
           ) : entry.kind === "snippet" ? (
@@ -59,13 +62,14 @@ export function TourStep({ step, n }: { step: TourStepData; n: number }) {
           )}
         </div>
         <aside aria-label="Note" className="hidden border-l border-line lg:block">
-          <div className="sticky top-11">
-            <TourPanel label={label} note={item.note} nav={nav} />
+          <div className="sticky top-[3.75rem]">
+            <TourPanel label={label} note={item.note} nav={nav} lines={lines} />
           </div>
         </aside>
       </div>
-      <TourSheet label={label} note={item.note} nav={nav} />
+      <TourSheet label={label} note={item.note} nav={nav} lines={lines} />
       <TourKeys prev={nav.prev} next={nav.next} />
+      {lines !== null && <TourArrival key={n} />}
     </div>
   );
 }

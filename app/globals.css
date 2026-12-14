@@ -246,6 +246,25 @@
     1px 0 0 var(--line);
 }
 
+/* A tour step's lines pulse on arrival and on "Show the lines" (the step sets data-pulse for 1.5s).
+   An inset shadow, since the selection's background is !important and animations can't override it. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-pulse] .code-lines .line[data-selected] {
+    animation: step-pulse 1.4s ease-in-out;
+  }
+}
+@keyframes step-pulse {
+  0%,
+  50%,
+  100% {
+    box-shadow: inset 0 0 0 999px transparent;
+  }
+  25%,
+  75% {
+    box-shadow: inset 0 0 0 999px color-mix(in oklab, var(--mark-edge) 30%, transparent);
+  }
+}
+
 /* Wrapped mode: the number hangs in the gutter of each logical line. */
 .code-wrap .shiki {
   display: block;

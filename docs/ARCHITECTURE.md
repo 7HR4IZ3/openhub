@@ -733,7 +733,24 @@ only skips blocked pairs, to keep feeds dense.
   (`app/(reader)/u/[login]/c/[slug]/tour/[n]`, `components/tours/tour-step.tsx`)
   is a server component in the reader's wide frame: a file step is fetched
   at its SHA through `lib/github.ts` and shown in `CodeViewer` with its lines
-  selected (`initialRanges`). On the tour's own page a file step's card
+  selected (`initialRanges`). `tours.step` also returns `outline`, one
+  entry per step from the same `by_collection_position` read
+  (`.take(MAX_COLLECTION_ITEMS)`): its kind, `stepLabel` for a file step
+  (null for snippets and posts, so no other document is read) and
+  `stepTitle(note)`, the note's first sentence without markdown marks,
+  80 characters at most. The bar (`components/tours/tour-chrome.tsx`)
+  draws the progress strip and the outline from it. Read steps are kept on
+  the device only, in localStorage under `openhub:tour:<tourId>` as
+  `<last>|<runs>` (`encodeTourProgress`/`decodeTourProgress`, which drop
+  steps a tour no longer has); `useTourProgress` marks the open step.
+  Swipes on the phone sheet go through `swipeDirection` (more than 60px
+  sideways and 1.5 times the vertical movement); the code scrolls sideways
+  under it, so only the sheet listens. "Show the lines" clears the address
+  hash with `history.replaceState` and dispatches `hashchange`, so
+  `CodeViewer` falls back to `initialRanges`, then centres the first line;
+  the step's wrapper (`[data-tour-step]`) gets `data-pulse` for 1.5s, which
+  `globals.css` turns into an inset-shadow pulse on the selected lines
+  (the selection's background is `!important`, so it can't animate). On the tour's own page a file step's card
   unfolds its lines in place (`components/collections/step-code.tsx`): the
   first unfold asks `/api/repos/<owner>/<repo>/lines` for the step's range
   at its SHA (the route calls `getRepo`, so a repository gone private is
