@@ -15,6 +15,7 @@ lives next to this file:
 | 5. Depth and retention       | [`phase-5.md`](phase-5.md)                               | Planned           |
 | GitHub owner pages (F53)     | [`github-owners.md`](github-owners.md)                   | Done              |
 | Tagging people (F54)         | [`tagging.md`](tagging.md)                               | Done (7.3 waits)  |
+| GitHub integrations (F55)    | [`github-integrations.md`](github-integrations.md)       | In progress       |
 
 Each phase ends in a working, deployed product. Within a phase, every issue is
 a vertical slice: schema, Convex functions, UI, tests, docs, with typecheck,

@@ -135,6 +135,18 @@ Plan: [`plans/tagging.md`](plans/tagging.md). Owner's answers: members only, no 
 
 - [x] **Landing page, mark and README.** Signed-out visitors meet `/welcome` at `/` until they choose to look around. A new mark (a highlighted line that becomes a speech bubble) for the icon, wordmark and app icons; a README with screenshots.
 
+### GitHub integrations
+
+Plan: [`plans/github-integrations.md`](plans/github-integrations.md). Owner's answers: all four, and the first three smaller ideas (no browser extension).
+
+- [ ] **8.1 Bring your GitHub network.** People you follow on GitHub who are here, to follow in one tap; people who follow you on GitHub hear that you joined.
+- [ ] **8.2 Stars shape your feed.** Posts about repositories you starred rank higher in For you; starred repositories with discussion are suggested.
+- [ ] **8.3 "Discuss on OpenHub" badge.** An SVG badge for a repository's README.
+- [ ] **8.4 Open a GitHub issue from a discussion.** Prefilled with the post's link and the quoted lines' permalink.
+- [ ] **8.5 Releases in the Following feed.** New releases of repositories you follow, with "Discuss".
+- [ ] **8.6 Import a gist** as an original snippet (your own public gists).
+- [ ] **8.7 Sponsor link** on owner pages with a GitHub Sponsors listing.
+
 ## Carried over
 
 - **AI explanations.** Explain a selection or a file with cited lines, using
