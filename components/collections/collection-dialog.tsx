@@ -13,6 +13,7 @@ export type CollectionFields = {
   title: string;
   description: string | null;
   visibility: "private" | "public";
+  isTour?: boolean;
 };
 
 /**
@@ -37,6 +38,7 @@ export function CollectionDialog({
   const [title, setTitle] = useState(editing?.title ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
   const [isPublic, setPublic] = useState(editing ? editing.visibility === "public" : true);
+  const [isTour, setTour] = useState(editing?.isTour ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,6 +63,7 @@ export function CollectionDialog({
       title: title.trim(),
       description: description.trim() || null,
       visibility: isPublic ? ("public" as const) : ("private" as const),
+      isTour,
     };
     try {
       if (editing) await edit({ collectionId: editing._id, ...fields });
@@ -90,7 +93,7 @@ export function CollectionDialog({
         }}
       >
         <h2 id="collection-title" className="font-serif text-xl font-semibold">
-          {editing ? "Edit collection" : "New collection"}
+          {editing ? (editing.isTour ? "Edit tour" : "Edit collection") : "New collection"}
         </h2>
         <input
           value={title}
@@ -126,6 +129,21 @@ export function CollectionDialog({
             Public
             <span className="block text-[13px] text-ink-3">
               Anyone can see it, its notes and its code. Your snippets&apos; own notes stay private.
+            </span>
+          </span>
+        </label>
+        <label className="mt-1 flex cursor-pointer items-start gap-3 rounded-md py-1 text-[14px]">
+          <input
+            type="checkbox"
+            checked={isTour}
+            onChange={(e) => setTour(e.target.checked)}
+            className="mt-0.5 size-4 accent-[var(--accent)]"
+          />
+          <span>
+            Tour
+            <span className="block text-[13px] text-ink-3">
+              Read one step at a time in the reader, with your notes beside the code. Steps can be files from one
+              repository.
             </span>
           </span>
         </label>

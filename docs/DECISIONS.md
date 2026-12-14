@@ -74,6 +74,7 @@ The roadmap grows to 52 features (F1–F52) in five phases; see
 
 | Decision | Why |
 | --- | --- |
+| **Tours read files where they live (F38)** | A tour's file step stores only where the lines are (repository, full SHA, path, range), checked public when it is added; the step page fetches the file at that commit like the reader does. Storing whole files would copy code into OpenHub that GitHub already serves at a permanent address. A tour has one repository, set by its first file step, so it can be listed on that repository's page with one index. |
 | **View counts in a sharded counter (F25)** | A popular post's view count is written by every reader at once, so one number per post in a table would make those writes conflict and retry. `@convex-dev/sharded-counter` spreads each post's count over four documents and runs inside Convex, so no counter service, cache or analytics product is added. Views are batched in the browser (50 ids, one call per 10 seconds) and rate limited per person, or per hashed address for signed-out readers; the address itself never reaches Convex. Only the author sees the number. |
 
 ## Open questions

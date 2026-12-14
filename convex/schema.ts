@@ -30,6 +30,20 @@ export const vSource = v.object(sourceFields);
  * commit. `proposed` makes it a suggested change: the author's replacement
  * for those lines, shown as a diff and labelled as a suggestion.
  */
+/** A tour's file step: where it is, pinned to a full commit SHA. Its lines are read in the reader, not stored. */
+export const vFileStep = v.object({
+  provider: v.literal("github"),
+  owner: v.string(),
+  repo: v.string(),
+  commitSha: v.string(),
+  /** The branch or tag it was added from, for display. */
+  ref: v.union(v.string(), v.null()),
+  path: v.string(),
+  /** Null for the whole file. */
+  startLine: v.union(v.number(), v.null()),
+  endLine: v.union(v.number(), v.null()),
+});
+
 export const vPostSource = v.object({
   kind: v.literal("lines"),
   ...sourceFields,
@@ -780,10 +794,21 @@ export default defineSchema({
     /** A new account's link-heavy collection waits for a moderator. */
     heldAt: v.union(v.number(), v.null()),
     listed: v.boolean(),
+    /**
+     * A tour (F38): read one step at a time in the reader. Absent on
+     * collections made before tours, which are not tours.
+     */
+    isTour: v.optional(v.boolean()),
+    /** The one public repository a tour's file steps come from, set by its first file step. */
+    tourRepo: v.optional(v.union(v.object({ owner: v.string(), repo: v.string(), repoKey: v.string() }), v.null())),
+    /** When an admin made this tour a staff pick, shown on Explore; null or absent otherwise. */
+    staffPickAt: v.optional(v.union(v.number(), v.null())),
   })
     .index("by_owner", ["ownerId"])
     .index("by_owner_slug", ["ownerId", "slug"])
-    .index("by_owner_listed", ["ownerId", "listed"]),
+    .index("by_owner_listed", ["ownerId", "listed"])
+    .index("by_tour_repo", ["isTour", "tourRepo.repoKey", "listed"])
+    .index("by_staff_pick", ["isTour", "listed", "staffPickAt"]),
 
   /** One entry of a collection, ordered by `position` (midpoints on a move). */
   collectionItems: defineTable({
@@ -791,6 +816,8 @@ export default defineSchema({
     item: v.union(
       v.object({ kind: v.literal("snippet"), id: v.id("snippets") }),
       v.object({ kind: v.literal("post"), id: v.id("posts") }),
+      /** A tour's file step (F38): a whole file or a range of it, pinned to a commit, read in the reader. */
+      v.object({ kind: v.literal("file"), step: vFileStep }),
     ),
     /** Public, unlike a snippet's own note. */
     note: v.union(v.string(), v.null()),

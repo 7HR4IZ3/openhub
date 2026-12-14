@@ -79,7 +79,8 @@ each working session.
   F30 original snippets (with file upload), F29 change alerts,
   F50 watch alerts and digest, F25 view counts (with a phone fix for the
   action row: tighter buttons, and reaction counts fold to icons when a
-  row still can't fit).
+  row still can't fit), README tables that stay readable on phones, and
+  F38 tours. F47 maintainer badges is next.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

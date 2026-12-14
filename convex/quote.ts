@@ -86,7 +86,8 @@ export const spendFetch = internalMutation({
   },
 });
 
-async function fetchFile(owner: string, repo: string, sha: string, path: string): Promise<string> {
+/** A public file at a commit, from raw.githubusercontent.com without a token. */
+export async function fetchFile(owner: string, repo: string, sha: string, path: string): Promise<string> {
   const encodedPath = path.split("/").map(encodeURIComponent).join("/");
   const raw = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${encodedPath}`);
   if (raw.status === 404) {

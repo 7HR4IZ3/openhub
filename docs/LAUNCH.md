@@ -490,6 +490,25 @@ after a deploy that touches it.
 - [ ] Settings → Alerts turns each off; signed out, `/digest/...` asks you
       to sign in.
 
+### Phase 5: tours
+
+- [ ] No migration: `isTour`, `tourRepo` and `staffPickAt` are optional,
+      and older collections are not tours.
+- [ ] New collection → tick Tour. On its page, paste a GitHub link with
+      `#L10-L20` and a note: a "Step 1" card appears with the path, lines and
+      the branch's current short commit. A private repository's link, a
+      missing file or lines past the end are refused with a message; a file
+      from a second repository is refused once the first is set.
+- [ ] "Start the tour" opens step 1 in the reader frame with the lines
+      selected and the note on the right (a sheet on a phone). `]` and `[`
+      move between steps; the last step's Finish returns to the tour.
+      Selecting lines shows the reader's toolbar above the sheet.
+- [ ] Made private, the tour's steps say "isn't available" to another
+      account and in a private window; held by a moderator, the same.
+- [ ] As an admin, the tour's "…" menu has "Make a staff pick"; it appears
+      on Explore under Tours. The repository's page lists the tour above
+      Discussion.
+
 ### Phase 5: view counts
 
 - [ ] The first deploy after F25 installs the `shardedCounter` component

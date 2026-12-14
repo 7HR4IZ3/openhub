@@ -674,6 +674,25 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   watch alert (F50) is the repository icon in accent with "5 new posts
   about tokio-rs/tokio" and "A repository you follow" in ink-3; the digest
   is the book icon with "Your week in what you follow" and the dates.
+- **Tours** (F38): a tour's page is a collection page titled "Tour", with
+  "5 steps", an accent "☆ Staff pick" when chosen, a dark "Start the tour"
+  pill with the tour icon (a winding path between two points) and "Through
+  `owner/repo`". Each item is headed by an accent "Step 2" link; a file step
+  is a bordered card with the path and lines in mono and the repository,
+  branch and short commit in ink-3. Under the last step the owner gets "Add
+  a step": a mono link field, a Newsreader note and "Add step". The step
+  page (`/u/<login>/c/<slug>/tour/<n>`) uses the reader's wide frame: a
+  sticky bar with a close ×, the tour icon, the title and "Step 3 of 5";
+  the file in the reader's code view with the step's lines selected; and
+  from 1024px a 360px panel on the right with "Step 3", the path, the note
+  in Newsreader and Back (outline) / Next (dark) pills, with "[ and ] move
+  between steps" under them. Below 1024px the note is a sheet above the tab
+  bar: two lines of the note (tap to open to half the screen) and Back /
+  Next; the reader's selection toolbar sits above it. The last step's Next
+  reads Finish. Explore lists staff picks under "Tours" after Good first
+  reads, and a repository's page lists its public tours above Discussion;
+  each row has the tour icon, the title in Newsreader, two lines of
+  description, and the author, steps and (on Explore) the repository.
 - **Your week** (F50, `components/digest/digest-view.tsx`,
   `/digest/<2026-W50>`): the header reads "Your week" over the dates
   ("Dec 7 – 13"). Each followed repository, then each followed topic or

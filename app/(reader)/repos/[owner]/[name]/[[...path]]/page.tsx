@@ -7,6 +7,7 @@ import { CodeViewer } from "@/components/reader/code-viewer";
 import { FileList } from "@/components/reader/file-list";
 import { MarkdownDoc } from "@/components/reader/markdown-doc";
 import { RepoDiscussion } from "@/components/reader/repo-discussion";
+import { RepoTours } from "@/components/tours/tour-list";
 import { FilesButton } from "@/components/reader/repo-tree";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
 import {
@@ -204,6 +205,7 @@ async function TreeView({ repo, sha, refName, dir }: { repo: RepoSummary; sha: s
         )}
       </div>
       <aside aria-label="Discussion" className="border-t border-line xl:border-t-0">
+        {dir === "" && <RepoTours owner={repo.owner} repo={repo.name} />}
         <RepoDiscussion owner={repo.owner} repo={repo.name} />
       </aside>
     </div>

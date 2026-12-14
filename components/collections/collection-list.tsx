@@ -7,6 +7,7 @@ import Link from "next/link";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PostSkeletons } from "@/components/posts/post-list";
+import { TourIcon } from "@/components/ui/action-icons";
 
 const PAGE = 20;
 
@@ -19,6 +20,7 @@ export type CollectionSummary = {
   itemCount: number;
   held: boolean;
   removed: boolean;
+  isTour?: boolean;
 };
 
 /** A person's collections, newest first: all of them for the owner, the public ones for anyone else. */
@@ -53,10 +55,16 @@ export function CollectionRows({ collections, login }: { collections: Collection
         <li key={c._id} className="border-b border-line">
           <Link href={`/u/${login}/c/${c.slug}`} className="block px-4 py-3.5 hover:bg-sunken/50">
             <span className="flex items-center gap-2">
+              {c.isTour && (
+                <span className="shrink-0 text-accent" title="Tour">
+                  <TourIcon className="size-[18px]" />
+                  <span className="sr-only">Tour:</span>
+                </span>
+              )}
               <span className="min-w-0 truncate font-serif text-[19px] leading-snug font-semibold">{c.title}</span>
               {c.visibility === "private" && <LockClosedIcon className="shrink-0 text-ink-3" aria-label="Private" />}
               <span className="ml-auto shrink-0 text-[13px] text-ink-3 tabular-nums">
-                {c.itemCount} {c.itemCount === 1 ? "item" : "items"}
+                {c.itemCount} {c.isTour ? (c.itemCount === 1 ? "step" : "steps") : c.itemCount === 1 ? "item" : "items"}
               </span>
             </span>
             {(c.removed || c.held) && (

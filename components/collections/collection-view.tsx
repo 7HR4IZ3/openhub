@@ -8,11 +8,13 @@ import {
   DotsHorizontalIcon,
   DragHandleDots2Icon,
   ExclamationTriangleIcon,
+  FileTextIcon,
   LockClosedIcon,
   Pencil1Icon,
+  StarIcon,
   TrashIcon,
 } from "@radix-ui/react-icons";
-import { useConvexAuth, useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { useAction, useConvexAuth, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -27,11 +29,12 @@ import { PostSkeletons } from "@/components/posts/post-list";
 import { SourceCard } from "@/components/posts/source-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { CreditLine } from "@/components/snippets/snippet-card";
-import { SaveSnippetIcon } from "@/components/ui/action-icons";
+import { SaveSnippetIcon, TourIcon } from "@/components/ui/action-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
-import { MAX_ITEM_NOTE } from "@/lib/source";
+import { MAX_ITEM_NOTE, readerBlobUrl, readerTreeUrl, shortSha } from "@/lib/source";
+import { MAX_TOUR_NOTE, tourStepUrl } from "@/lib/tours";
 import { cn } from "@/lib/utils";
 import { CollectionDialog } from "./collection-dialog";
 
@@ -43,7 +46,7 @@ export function CollectionPage({ login, slug }: { login: string; slug: string })
   return (
     <>
       <PageHeader
-        title="Collection"
+        title={collection?.isTour ? "Tour" : "Collection"}
         subtitle={`@${collection?.owner.login ?? login}`}
         back={`/u/${encodeURIComponent(login)}/collections`}
         actions={collection && <CollectionMenu collection={collection} />}
@@ -84,8 +87,16 @@ export function CollectionHeader({ collection }: { collection: Collection }) {
         </Link>
         <span aria-hidden>·</span>
         <span className="tabular-nums">
-          {c.itemCount} {c.itemCount === 1 ? "item" : "items"}
+          {c.itemCount} {c.isTour ? (c.itemCount === 1 ? "step" : "steps") : c.itemCount === 1 ? "item" : "items"}
         </span>
+        {c.staffPick && (
+          <>
+            <span aria-hidden>·</span>
+            <span className="flex items-center gap-1 text-accent">
+              <StarIcon /> Staff pick
+            </span>
+          </>
+        )}
         {c.visibility === "private" && (
           <>
             <span aria-hidden>·</span>
@@ -96,6 +107,30 @@ export function CollectionHeader({ collection }: { collection: Collection }) {
         )}
       </p>
       {c.description && <PostBody text={c.description} className="mt-3 text-[17px]" />}
+      {c.isTour && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          {c.itemCount > 0 && (
+            <Link
+              href={tourStepUrl(c.owner.login, c.slug, 1)}
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-semibold text-bg hover:opacity-90"
+            >
+              <TourIcon className="size-[17px]" />
+              Start the tour
+            </Link>
+          )}
+          {c.tourRepo && (
+            <span className="text-[14px] text-ink-3">
+              Through{" "}
+              <Link
+                href={readerTreeUrl(c.tourRepo.owner, c.tourRepo.repo)}
+                className="font-mono text-[13px] text-ink-2 hover:text-ink hover:underline"
+              >
+                {c.tourRepo.owner}/{c.tourRepo.repo}
+              </Link>
+            </span>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -114,19 +149,37 @@ function CollectionBody({ collection }: { collection: Collection }) {
       ) : results.length === 0 ? (
         <p className="px-6 py-14 text-center text-sm text-ink-2">
           {collection.viewerIsOwner
-            ? "Add snippets from your library, or posts, from their “…” menus."
+            ? collection.isTour
+              ? "Paste a link to a file below. Snippets and posts can be steps too, from their “…” menus."
+              : "Add snippets from your library, or posts, from their “…” menus."
             : "Nothing here yet."}
         </p>
       ) : (
-        <ItemList items={results} owner={collection.viewerIsOwner} />
+        <ItemList
+          items={results}
+          owner={collection.viewerIsOwner}
+          tour={collection.isTour ? { login: collection.owner.login, slug: collection.slug } : null}
+        />
       )}
       {status === "CanLoadMore" && <ShowMore onClick={() => loadMore(PAGE)} />}
+      {collection.isTour && collection.viewerIsOwner && status === "Exhausted" && (
+        <AddStepForm collectionId={collection._id} tourRepo={collection.tourRepo} />
+      )}
     </>
   );
 }
 
 /** The items; the owner can reorder them with Move up/down, or by dragging the handle on desktop. */
-export function ItemList({ items, owner }: { items: ItemView[]; owner: boolean }) {
+export function ItemList({
+  items,
+  owner,
+  tour = null,
+}: {
+  items: ItemView[];
+  owner: boolean;
+  /** A tour's owner and slug: each item links to its step. */
+  tour?: { login: string; slug: string } | null;
+}) {
   const move = useMutation(api.collections.moveItem);
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
@@ -160,6 +213,7 @@ export function ItemList({ items, owner }: { items: ItemView[]; owner: boolean }
             item={item}
             index={i}
             owner={owner}
+            stepHref={tour ? tourStepUrl(tour.login, tour.slug, i + 1) : null}
             onMoveUp={i > 0 ? () => void move({ itemId: item._id, beforeId: items[i - 1]!._id }) : null}
             onMoveDown={
               i < items.length - 1 ? () => void move({ itemId: item._id, beforeId: items[i + 2]?._id ?? null }) : null
@@ -180,6 +234,7 @@ function Item({
   item,
   index,
   owner,
+  stepHref,
   onMoveUp,
   onMoveDown,
   onDragStart,
@@ -188,6 +243,7 @@ function Item({
   item: ItemView;
   index: number;
   owner: boolean;
+  stepHref: string | null;
   onMoveUp: (() => void) | null;
   onMoveDown: (() => void) | null;
   onDragStart: () => void;
@@ -198,7 +254,13 @@ function Item({
   return (
     <div>
       <div className="flex min-h-10 items-center gap-1.5 px-4 pt-2 text-[13px] text-ink-3">
-        <span className="font-mono tabular-nums">{index + 1}.</span>
+        {stepHref ? (
+          <Link href={stepHref} className="flex items-center gap-1 font-medium text-accent hover:underline">
+            Step {index + 1}
+          </Link>
+        ) : (
+          <span className="font-mono tabular-nums">{index + 1}.</span>
+        )}
         {entry.kind === "snippet" && entry.credit && <CreditLine credit={entry.credit} />}
         <div className="ml-auto flex items-center">
           {owner ? (
@@ -225,13 +287,17 @@ function Item({
         </div>
       </div>
       {editing ? (
-        <ItemNoteEditor item={item} onDone={() => setEditing(false)} />
+        <ItemNoteEditor item={item} max={stepHref ? MAX_TOUR_NOTE : MAX_ITEM_NOTE} onDone={() => setEditing(false)} />
       ) : (
         item.note && <PostBody text={item.note} className="px-4 pb-1 text-[17px]" />
       )}
       {entry.kind === "snippet" ? (
         <div className="px-4 pt-2 pb-4">
           <SourceCard source={entry.source} />
+        </div>
+      ) : entry.kind === "file" ? (
+        <div className="px-4 pt-2 pb-4">
+          <FileStepCard step={entry.step} href={stepHref} />
         </div>
       ) : entry.kind === "post" ? (
         <div className="[&>article]:border-b-0">
@@ -323,7 +389,7 @@ function ItemMenu({
   );
 }
 
-function ItemNoteEditor({ item, onDone }: { item: ItemView; onDone: () => void }) {
+function ItemNoteEditor({ item, max, onDone }: { item: ItemView; max: number; onDone: () => void }) {
   const setNote = useMutation(api.collections.setItemNote);
   const [text, setText] = useState(item.note ?? "");
   const [busy, setBusy] = useState(false);
@@ -365,11 +431,11 @@ function ItemNoteEditor({ item, onDone }: { item: ItemView; onDone: () => void }
         </p>
       )}
       <div className="mt-2 flex items-center justify-end gap-2">
-        <Remaining length={text.length} max={MAX_ITEM_NOTE} />
+        <Remaining length={text.length} max={max} />
         <Button type="button" size="sm" variant="ghost" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={busy || text.length > MAX_ITEM_NOTE}>
+        <Button type="submit" size="sm" disabled={busy || text.length > max}>
           Save
         </Button>
       </div>
@@ -381,11 +447,15 @@ function ItemNoteEditor({ item, onDone }: { item: ItemView; onDone: () => void }
 function CollectionMenu({ collection }: { collection: Collection }) {
   const { isAuthenticated } = useConvexAuth();
   const remove = useMutation(api.collections.remove);
+  const setStaffPick = useMutation(api.tours.setStaffPick);
+  const viewer = useQuery(api.users.viewer, isAuthenticated ? {} : "skip");
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const toDialog = useRef(false);
   if (!collection.viewerIsOwner && !isAuthenticated) return null;
+  // Admins choose public tours for Explore.
+  const canPick = viewer?.role === "admin" && collection.isTour && collection.visibility === "public";
   return (
     <>
       <Menu.Root>
@@ -405,6 +475,14 @@ function CollectionMenu({ collection }: { collection: Collection }) {
               toDialog.current = false;
             }}
           >
+            {canPick && (
+              <Menu.Item
+                onSelect={() => void setStaffPick({ collectionId: collection._id, picked: !collection.staffPick })}
+                className={MENU_ITEM}
+              >
+                <StarIcon /> {collection.staffPick ? "Remove from staff picks" : "Make a staff pick"}
+              </Menu.Item>
+            )}
             {collection.viewerIsOwner ? (
               <>
                 <Menu.Item
@@ -414,7 +492,7 @@ function CollectionMenu({ collection }: { collection: Collection }) {
                   }}
                   className={MENU_ITEM}
                 >
-                  <Pencil1Icon /> Edit collection
+                  <Pencil1Icon /> {collection.isTour ? "Edit tour" : "Edit collection"}
                 </Menu.Item>
                 <Menu.Item
                   onSelect={async () => {
@@ -452,5 +530,106 @@ function CollectionMenu({ collection }: { collection: Collection }) {
         />
       )}
     </>
+  );
+}
+
+type FileStep = Extract<ItemView["entry"], { kind: "file" }>["step"];
+
+/** A tour's file step: where it is and its commit. Its lines are read in the tour itself. */
+export function FileStepCard({ step, href }: { step: FileStep; href: string | null }) {
+  const range = step.startLine !== null && step.endLine !== null ? { start: step.startLine, end: step.endLine } : null;
+  const target = href ?? readerBlobUrl(step.owner, step.repo, step.commitSha, step.path, range);
+  return (
+    <Link
+      href={target}
+      className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5 hover:border-line-strong"
+    >
+      <FileTextIcon className="size-4 shrink-0 text-ink-3" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-mono text-[13px]">
+          {step.path}
+          {range && (
+            <span className="text-ink-3">
+              :{range.start === range.end ? range.start : `${range.start}–${range.end}`}
+            </span>
+          )}
+        </span>
+        <span className="block truncate font-mono text-[12px] text-ink-3">
+          {step.owner}/{step.repo} · {step.ref ? `${step.ref} @ ` : ""}
+          {shortSha(step.commitSha)}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/** The owner adds a file step by pasting a link; the server pins it to a commit and checks it is public. */
+function AddStepForm({
+  collectionId,
+  tourRepo,
+}: {
+  collectionId: Id<"collections">;
+  tourRepo: { owner: string; repo: string } | null;
+}) {
+  const addStep = useAction(api.tours.addStep);
+  const [link, setLink] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      className="border-b border-line px-4 py-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (busy || !link.trim()) return;
+        setBusy(true);
+        setError(null);
+        try {
+          await addStep({ collectionId, link: link.trim(), note: note.trim() || null });
+          setLink("");
+          setNote("");
+        } catch (err) {
+          setError(errorMessage(err));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <h3 className="text-[15px] font-semibold">Add a step</h3>
+      <p className="mt-0.5 text-[13px] text-ink-3">
+        A file or lines in {tourRepo ? `${tourRepo.owner}/${tourRepo.repo}` : "a public repository"}: paste its link
+        from the reader or GitHub. Branches are pinned to their current commit.
+      </p>
+      <input
+        value={link}
+        onChange={(e) => setLink(e.target.value)}
+        placeholder="https://github.com/owner/repo/blob/main/src/file.ts#L10-L30"
+        aria-label="Link to a file"
+        inputMode="url"
+        className="mt-3 block h-10 w-full rounded-md border border-line bg-bg px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]"
+      />
+      <textarea
+        value={note}
+        rows={2}
+        aria-label="Note"
+        placeholder="What should readers notice here? (optional)"
+        onChange={(e) => {
+          setNote(e.target.value);
+          autoGrow(e.target);
+        }}
+        className="mt-2 block w-full resize-none rounded-md border border-line bg-bg px-3 py-2 font-serif text-[17px] leading-relaxed placeholder:text-ink-3 focus:border-line-strong focus:outline-none"
+      />
+      {error && (
+        <p role="alert" className="mt-2 text-[13px] text-danger">
+          {error}
+        </p>
+      )}
+      <div className="mt-2 flex items-center justify-end gap-2">
+        <Remaining length={note.length} max={MAX_TOUR_NOTE} />
+        <Button type="submit" size="sm" disabled={busy || !link.trim() || note.length > MAX_TOUR_NOTE}>
+          {busy ? "Adding…" : "Add step"}
+        </Button>
+      </div>
+    </form>
   );
 }

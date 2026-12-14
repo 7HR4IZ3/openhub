@@ -11,7 +11,7 @@ import { toPublicUser, vPostView, vPublicUser } from "./model";
 import { fanoutPool } from "./pools";
 import { MAX_LINKS_NEW_ACCOUNT } from "./posts";
 import { insertReport } from "./reports";
-import { vPostSource } from "./schema";
+import { vFileStep, vPostSource } from "./schema";
 import { creditOf, vCredit } from "./snippets";
 import { blockedPair, canSee, canSeeCollection, isListed, toVisibleViews } from "./visibility";
 import {
@@ -23,6 +23,7 @@ import {
   MAX_ITEM_NOTE,
   slugify,
 } from "../lib/source";
+import { MAX_TOUR_NOTE } from "../lib/tours";
 
 /** The gap between neighbours when items are appended or renumbered. */
 const STEP = 1024;
@@ -49,6 +50,12 @@ export const vCollectionView = v.object({
   held: v.boolean(),
   /** Removed by moderators (owner only). */
   removed: v.boolean(),
+  /** A tour (F38), read one step at a time. */
+  isTour: v.boolean(),
+  /** The repository a tour's file steps come from, once it has one. */
+  tourRepo: v.union(v.object({ owner: v.string(), repo: v.string() }), v.null()),
+  /** Chosen by an admin for Explore. */
+  staffPick: v.boolean(),
 });
 export type CollectionView = Infer<typeof vCollectionView>;
 
@@ -64,6 +71,7 @@ export const vItemView = v.object({
       credit: v.union(vCredit, v.null()),
     }),
     v.object({ kind: v.literal("post"), post: vPostView }),
+    v.object({ kind: v.literal("file"), step: vFileStep }),
     v.object({ kind: v.literal("unavailable") }),
   ),
 });
@@ -80,13 +88,13 @@ function cleanTitle(input: string): string {
   return title;
 }
 
-function cleanText(input: string | null, max: number, what: string): string | null {
+export function cleanText(input: string | null, max: number, what: string): string | null {
   const text = input?.trim() ?? "";
   if (text.length > max) throw new ConvexError(`${what} can be at most ${max} characters.`);
   return text.length > 0 ? text : null;
 }
 
-async function ownCollection(ctx: QueryCtx, userId: Id<"users">, collectionId: Id<"collections">) {
+export async function ownCollection(ctx: QueryCtx, userId: Id<"users">, collectionId: Id<"collections">) {
   const collection = await ctx.db.get(collectionId);
   if (collection === null || collection.ownerId !== userId) throw new ConvexError("That collection doesn't exist.");
   return collection;
@@ -131,7 +139,7 @@ async function applyHold(ctx: MutationCtx, owner: Doc<"users">, collection: Doc<
   await ctx.db.patch(collection._id, { heldAt, listed: isListed({ ...collection, heldAt }) });
 }
 
-async function toCollectionView(ctx: QueryCtx, viewerId: Id<"users"> | null, c: Doc<"collections">) {
+export async function toCollectionView(ctx: QueryCtx, viewerId: Id<"users"> | null, c: Doc<"collections">) {
   const owner = await ctx.db.get(c.ownerId);
   if (owner === null) return null;
   const mine = viewerId === c.ownerId;
@@ -146,6 +154,9 @@ async function toCollectionView(ctx: QueryCtx, viewerId: Id<"users"> | null, c: 
     viewerIsOwner: mine,
     held: mine && !!c.heldAt,
     removed: mine && !!c.removedAt,
+    isTour: !!c.isTour,
+    tourRepo: c.tourRepo ? { owner: c.tourRepo.owner, repo: c.tourRepo.repo } : null,
+    staffPick: !!c.isTour && !!c.staffPickAt,
   };
 }
 
@@ -157,6 +168,11 @@ async function renumber(ctx: MutationCtx, collectionId: Id<"collections">) {
   for (const [i, item] of items.entries()) await ctx.db.patch(item._id, { position: (i + 1) * STEP });
 }
 
+/** Where a new last item goes. */
+export async function appendPosition(ctx: QueryCtx, collectionId: Id<"collections">): Promise<number> {
+  return ((await lastItem(ctx, collectionId))?.position ?? 0) + STEP;
+}
+
 async function lastItem(ctx: QueryCtx, collectionId: Id<"collections">) {
   return await ctx.db
     .query("collectionItems")
@@ -165,10 +181,24 @@ async function lastItem(ctx: QueryCtx, collectionId: Id<"collections">) {
     .first();
 }
 
+async function hasFileStep(ctx: QueryCtx, collectionId: Id<"collections">): Promise<boolean> {
+  const rows = await ctx.db
+    .query("collectionItems")
+    .withIndex("by_collection_position", (q) => q.eq("collectionId", collectionId))
+    .take(MAX_COLLECTION_ITEMS);
+  return rows.some((r) => r.item.kind === "file");
+}
+
 // ---------------------------------------------------------------- collections
 
 export const create = mutation({
-  args: { title: v.string(), description: v.union(v.string(), v.null()), visibility: vVisibility },
+  args: {
+    title: v.string(),
+    description: v.union(v.string(), v.null()),
+    visibility: vVisibility,
+    /** A tour (F38); false when left out. */
+    isTour: v.optional(v.boolean()),
+  },
   returns: v.object({ _id: v.id("collections"), slug: v.string() }),
   handler: async (ctx, args) => {
     const user = await requireWriter(ctx, "make collections");
@@ -188,6 +218,9 @@ export const create = mutation({
       slug,
       itemCount: 0,
       listed: isListed(fields),
+      isTour: args.isTour ?? false,
+      tourRepo: null,
+      staffPickAt: null,
       ...fields,
     });
     await applyHold(ctx, user, (await ctx.db.get(id))!);
@@ -202,15 +235,24 @@ export const edit = mutation({
     title: v.string(),
     description: v.union(v.string(), v.null()),
     visibility: vVisibility,
+    /** Left out, it stays as it is. */
+    isTour: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
     const user = await requireWriter(ctx, "edit collections");
-    await ownCollection(ctx, user._id, args.collectionId);
+    const collection = await ownCollection(ctx, user._id, args.collectionId);
+    const isTour = args.isTour ?? !!collection.isTour;
+    if (!isTour && collection.isTour && (await hasFileStep(ctx, collection._id))) {
+      throw new ConvexError("Remove its file steps first: only a tour can hold them.");
+    }
     await ctx.db.patch(args.collectionId, {
       title: cleanTitle(args.title),
       description: cleanText(args.description, MAX_COLLECTION_DESCRIPTION, "Descriptions"),
       visibility: args.visibility,
+      isTour,
+      // A staff pick is a tour; it stops being one with it.
+      ...(isTour ? {} : { staffPickAt: null }),
     });
     await applyHold(ctx, user, (await ctx.db.get(args.collectionId))!);
     return null;
@@ -290,8 +332,12 @@ export const removeItem = mutation({
   returns: v.null(),
   handler: async (ctx, { itemId }) => {
     const user = await requireUser(ctx, "edit collections");
-    await ownItem(ctx, user._id, itemId);
+    const { item, collection } = await ownItem(ctx, user._id, itemId);
     await ctx.db.delete(itemId);
+    // A tour without file steps may be about another repository next.
+    if (item.item.kind === "file" && !(await hasFileStep(ctx, collection._id))) {
+      await ctx.db.patch(collection._id, { tourRepo: null });
+    }
     return null;
   },
 });
@@ -302,8 +348,9 @@ export const setItemNote = mutation({
   returns: v.null(),
   handler: async (ctx, { itemId, note }) => {
     const user = await requireWriter(ctx, "edit collections");
-    await ownItem(ctx, user._id, itemId);
-    await ctx.db.patch(itemId, { note: cleanText(note, MAX_ITEM_NOTE, "Notes") });
+    const { collection } = await ownItem(ctx, user._id, itemId);
+    // A tour's notes are its prose, so they may be longer.
+    await ctx.db.patch(itemId, { note: cleanText(note, collection.isTour ? MAX_TOUR_NOTE : MAX_ITEM_NOTE, "Notes") });
     return null;
   },
 });
@@ -351,7 +398,7 @@ export const moveItem = mutation({
 
 // ---------------------------------------------------------------- reading
 
-async function findCollection(ctx: QueryCtx, login: string, slug: string) {
+export async function findCollection(ctx: QueryCtx, login: string, slug: string) {
   const owner =
     (await ctx.db
       .query("users")
@@ -399,28 +446,37 @@ export const items = query({
       .withIndex("by_collection_position", (q) => q.eq("collectionId", collectionId))
       .paginate(paginationOpts);
     const out: ItemView[] = [];
-    for (const row of page.page) {
-      let entry: ItemView["entry"] = { kind: "unavailable" };
-      if (row.item.kind === "snippet") {
-        const snippet = await ctx.db.get(row.item.id);
-        if (snippet) {
-          entry = {
-            kind: "snippet",
-            snippetId: snippet._id,
-            source: snippet.source,
-            credit: await creditOf(ctx, viewerId, snippet.forkOf),
-          };
-        }
-      } else {
-        const post = await ctx.db.get(row.item.id);
-        const [view] = post && !post.heldAt ? await toVisibleViews(ctx, viewerId, [post], { tombstones: false }) : [];
-        if (view) entry = { kind: "post", post: view };
-      }
-      out.push({ _id: row._id, position: row.position, note: row.note, entry });
-    }
+    for (const row of page.page) out.push(await toItemView(ctx, viewerId, row));
     return { ...page, page: out };
   },
 });
+
+/** One item as a viewer sees it. Posts they can't see, and deleted snippets, are "unavailable". */
+export async function toItemView(
+  ctx: QueryCtx,
+  viewerId: Id<"users"> | null,
+  row: Doc<"collectionItems">,
+): Promise<ItemView> {
+  let entry: ItemView["entry"] = { kind: "unavailable" };
+  if (row.item.kind === "file") {
+    entry = { kind: "file", step: row.item.step };
+  } else if (row.item.kind === "snippet") {
+    const snippet = await ctx.db.get(row.item.id);
+    if (snippet) {
+      entry = {
+        kind: "snippet",
+        snippetId: snippet._id,
+        source: snippet.source,
+        credit: await creditOf(ctx, viewerId, snippet.forkOf),
+      };
+    }
+  } else {
+    const post = await ctx.db.get(row.item.id);
+    const [view] = post && !post.heldAt ? await toVisibleViews(ctx, viewerId, [post], { tombstones: false }) : [];
+    if (view) entry = { kind: "post", post: view };
+  }
+  return { _id: row._id, position: row.position, note: row.note, entry };
+}
 
 const vSummary = v.object({
   _id: v.id("collections"),
@@ -431,6 +487,7 @@ const vSummary = v.object({
   itemCount: v.number(),
   held: v.boolean(),
   removed: v.boolean(),
+  isTour: v.boolean(),
 });
 
 /** A person's collections: all of them for the owner, the listed ones for anyone else. */
@@ -460,6 +517,7 @@ export const byOwner = query({
         itemCount: c.itemCount,
         held: mine && !!c.heldAt,
         removed: mine && !!c.removedAt,
+        isTour: !!c.isTour,
       })),
     };
   },

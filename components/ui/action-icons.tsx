@@ -278,6 +278,17 @@ export function BookIcon(p: IconProps) {
   );
 }
 
+/** A tour (F38): a winding path from a start to an end point. */
+export function TourIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="5.5" cy="5" r="2" />
+      <path d="M7.5 5h8a3.5 3.5 0 0 1 0 7h-7a3.5 3.5 0 0 0 0 7H16" />
+      <circle cx="18" cy="19" r="2" />
+    </Svg>
+  );
+}
+
 export function FolderIcon(p: IconProps) {
   return (
     <Svg {...p}>

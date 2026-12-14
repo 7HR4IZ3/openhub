@@ -48,6 +48,7 @@ import type * as snippets from "../snippets.js";
 import type * as social from "../social.js";
 import type * as tagWrite from "../tagWrite.js";
 import type * as tags from "../tags.js";
+import type * as tours from "../tours.js";
 import type * as trending from "../trending.js";
 import type * as triggers from "../triggers.js";
 import type * as users from "../users.js";
@@ -97,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   social: typeof social;
   tagWrite: typeof tagWrite;
   tags: typeof tags;
+  tours: typeof tours;
   trending: typeof trending;
   triggers: typeof triggers;
   users: typeof users;

@@ -190,6 +190,15 @@ code, and that every renderer shows the label.
 **Done when:** tests cover ordering, public-only files, held collections,
 and staff picks. The tour mode is checked at 390, 768 and 1440px.
 
+**As built:** collections live at `/u/<login>/c/<slug>`, so a step is
+`/u/<login>/c/<slug>/tour/<n>`. A tour has one repository (`tourRepo`), set
+by its first file step; later file steps must come from it, and the
+repository's page lists the tour. Steps are added on the tour's page by
+pasting a GitHub or reader link (a branch is pinned to its current commit);
+an "Add to tour" button in the reader is left for later. Nothing of a file
+step's code is stored: the step page fetches it at the pinned commit. The
+note sheet on phones also covers tablets up to 1024px.
+
 ### 5.6 Reader tools (F42–F44) — L
 
 - **F42 File finder:** press `t` in the reader for the ⌘K picker's

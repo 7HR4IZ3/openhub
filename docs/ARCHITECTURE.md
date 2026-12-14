@@ -681,6 +681,29 @@ only skips blocked pairs, to keep feeds dense.
   hour (10 for accounts under a week old); reactions, bookmarks and reposts
   share 300 an hour.
 
+- **Tours (F38).** A tour is a collection with `isTour` (absent on older
+  collections). Its items can also be file steps: `collectionItems.item`
+  `{ kind: "file", step }` with the repository, a full commit SHA, the
+  branch it came from, the path and an optional line range (`vFileStep`).
+  `tours.addStep` (an action) reads a GitHub or reader link
+  (`parseStepLink`, `lib/tours.ts`), spends the `fetch` limit, asks GitHub
+  whether the repository is public, pins a branch or tag to its head, and
+  fetches the file anonymously from raw.githubusercontent.com to prove it
+  and the range exist; `tours.insertStep` then appends it. The first file
+  step sets `tourRepo` (cleared when the last one is removed); others from
+  another repository are refused. A tour's notes can be 2,000 characters.
+  `tours.step` returns step _n_ in position order with the tour, or null if
+  the viewer can't see it (`canSeeCollection`: private, held and removed
+  tours are their owner's only). The page
+  (`app/(reader)/u/[login]/c/[slug]/tour/[n]`, `components/tours/tour-step.tsx`)
+  is a server component in the reader's wide frame: a file step is fetched
+  at its SHA through `lib/github.ts` and shown in `CodeViewer` with its lines
+  selected (`initialRanges`). `tours.forRepo` reads
+  `collections.by_tour_repo` (`isTour`, `tourRepo.repoKey`, `listed`), and
+  `tours.staffPicks` reads `by_staff_pick` (`isTour`, `listed`,
+  `staffPickAt`), newest pick first. `tours.setStaffPick` is admin-only and
+  takes only listed tours; a pick that is made private leaves Explore and
+  comes back if it is made public again.
 - **View counts (F25).** `components/posts/view-tracking.ts` watches each
   post card that isn't the reader's own: once it is at least half visible
   (or fills half the screen) for a second, its id joins a queue, once per

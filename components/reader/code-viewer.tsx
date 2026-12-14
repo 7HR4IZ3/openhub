@@ -50,8 +50,11 @@ export function CodeViewer({
   size,
   language,
   symbols = [],
+  initialRanges = null,
 }: {
   html: string;
+  /** Lines selected when the address has none, such as a tour step's (F38). */
+  initialRanges?: LineRange[] | null;
   /** The file's outline (F43), from `outlineSymbols` on the server; empty when the language has none. */
   symbols?: OutlineSymbol[];
   lineCount: number;
@@ -88,7 +91,8 @@ export function CodeViewer({
   // Read the selection from the hash on load and on back/forward.
   useEffect(() => {
     const read = (scroll: boolean) => {
-      const read = (parseLineHashes(window.location.hash) ?? [])
+      const fromHash = parseLineHashes(window.location.hash);
+      const read = (fromHash && fromHash.length > 0 ? fromHash : (initialRanges ?? []))
         .filter((r) => r.start <= lineCount)
         .map((r) => ({ start: r.start, end: Math.min(r.end, lineCount) }))
         .slice(0, MAX_RANGES);
@@ -106,7 +110,7 @@ export function CodeViewer({
     const onHash = () => read(false);
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
-  }, [lineCount]);
+  }, [lineCount, initialRanges]);
 
   // Paint the selection onto the server-rendered lines.
   useEffect(() => {
@@ -324,7 +328,7 @@ export function CodeViewer({
         />
       )}
       {first && lastRange && (
-        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex flex-col items-center px-3 pb-1 md:bottom-4 md:pb-3">
+        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom)+var(--bottom-sheet,0px))] z-10 flex flex-col items-center px-3 pb-1 md:bottom-[calc(1rem+var(--bottom-sheet,0px))] md:pb-3">
           {(!range || (touch && range.start === range.end)) && (
             <p
               aria-live="polite"

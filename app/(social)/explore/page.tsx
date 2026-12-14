@@ -12,6 +12,7 @@ import { StartingPoints } from "@/components/discovery/starting-points";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
 import { PeopleResults, PostResults } from "@/components/discovery/search-results";
 import { Trending } from "@/components/discovery/trending";
+import { StaffPickTours } from "@/components/tours/tour-list";
 import { Seeded } from "@/components/data/seeded";
 import { seedQuery } from "@/lib/seed";
 import { RepoIcon, SparkleIcon } from "@/components/ui/action-icons";
@@ -141,6 +142,7 @@ export default async function ExplorePage({
         </Seeded>
       )}
       {!q && <ReadablePicks limit={5} more />}
+      {!q && <StaffPickTours />}
 
       {/* From 1024px the right rail shows these instead. */}
       {!q && <FollowedTags className="lg:hidden" />}
