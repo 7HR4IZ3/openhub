@@ -203,7 +203,7 @@ function PickList({
                 }
                 className="size-[18px] shrink-0 cursor-pointer accent-accent"
               />
-              <Link href={item.href} className="shrink-0" tabIndex={-1}>
+              <Link href={item.href} className="shrink-0" tabIndex={-1} aria-hidden="true">
                 {item.icon}
               </Link>
               <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">

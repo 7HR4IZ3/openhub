@@ -83,7 +83,8 @@ export function UrlSwap() {
           <i />
           <i />
         </span>
-        <p className="wl-swap-url" aria-label={`${parts.before}${host}${parts.rest}`}>
+        <p className="wl-swap-url">
+          <span className="sr-only">{`${parts.before}${host}${parts.rest}`}</span>
           <span className="wl-swap-scheme" aria-hidden>
             {parts.before}
           </span>

@@ -741,6 +741,18 @@ after a deploy that touches it.
       The reader's routes call GitHub with `GITHUB_API_TOKEN` for signed-out
       visitors, so a scraper could spend that token's hourly limit.
 
+### UI pass
+
+- [ ] Light and dark: grey metadata (times, handles, counts) is a shade
+      darker in light and lighter in dark than before, and still clearly
+      quieter than body text.
+- [ ] With a keyboard on a post with a long code line: Tab reaches the code,
+      and the arrow keys scroll it sideways. Tab skips the avatar and goes
+      to the author's name.
+- [ ] VoiceOver or TalkBack in Write: typing `@an` announces the suggested
+      people, and ↑/↓ read the highlighted one.
+- [ ] A repository's README: links are underlined.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

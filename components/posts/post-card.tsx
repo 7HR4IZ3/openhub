@@ -88,7 +88,12 @@ export function PostCard({
   if (post.removed) return <Tombstone post={post} threaded={threaded} />;
 
   const timeLink = (
-    <Link href={href} className="shrink-0 text-ink-3 hover:underline" title={new Date(post.createdAt).toLocaleString()}>
+    <Link
+      href={href}
+      // A 24px hit area without moving the text.
+      className="-mx-1 -my-0.5 shrink-0 px-1 py-0.5 text-ink-3 hover:underline"
+      title={new Date(post.createdAt).toLocaleString()}
+    >
       <time dateTime={new Date(post.createdAt).toISOString()} suppressHydrationWarning>
         {timeAgo(post.createdAt)}
       </time>
@@ -185,7 +190,7 @@ export function PostCard({
         <>
           <header className="flex items-center gap-3">
             {author ? (
-              <Link href={`/u/${author.login}`} className="shrink-0">
+              <Link href={`/u/${author.login}`} className="shrink-0" tabIndex={-1} aria-hidden="true">
                 <Avatar src={author.avatarUrl} name={author.login} size={44} />
               </Link>
             ) : (
@@ -222,7 +227,7 @@ export function PostCard({
         <div className="flex gap-3">
           <div className="flex shrink-0 flex-col items-center">
             {author ? (
-              <Link href={`/u/${author.login}`} className="shrink-0">
+              <Link href={`/u/${author.login}`} className="shrink-0" tabIndex={-1} aria-hidden="true">
                 <Avatar src={author.avatarUrl} name={author.login} size={40} />
               </Link>
             ) : (

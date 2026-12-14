@@ -32,7 +32,8 @@
 
 .wl {
   --amber: #f2c14e;
-  --amber-deep: #c98a12;
+  /* Section numbers are small text: 4.5:1 on the light page. */
+  --amber-deep: #94620a;
   --hl: color-mix(in oklab, var(--amber) 55%, transparent);
   --serif: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
   --mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
@@ -41,6 +42,7 @@
 }
 @media (prefers-color-scheme: dark) {
   .wl {
+    --amber-deep: #c98a12;
     --hl: color-mix(in oklab, var(--amber) 34%, transparent);
   }
 }
@@ -595,7 +597,7 @@
   max-width: 40ch;
 }
 .wl-spell[data-live] .wl-steps li {
-  opacity: 0.32;
+  opacity: 0.5;
 }
 .wl-spell[data-step="0"] .wl-steps li[data-i="0"],
 .wl-spell[data-step="1"] .wl-steps li[data-i="1"],
@@ -1691,6 +1693,9 @@
   margin-top: 36px;
   font-size: 14px;
   color: var(--ink-3);
+}
+.wl-foot a {
+  padding-block: 4px;
 }
 .wl-foot a:hover {
   color: var(--ink);

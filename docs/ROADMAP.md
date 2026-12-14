@@ -150,6 +150,7 @@ Plan: [`plans/github-integrations.md`](plans/github-integrations.md). Owner's an
 ### Launch readiness
 
 - [x] **Security pass 1.** Open redirect after sign-in, tour steps from repositories gone private, reactor lists on hidden posts, security headers.
+- [x] **UI pass 1.** AA contrast for `ink-3`, link names, keyboard-scrollable code, landmarks, 24px targets, the @ picker's ARIA, underlined README links.
 
 ## Carried over
 

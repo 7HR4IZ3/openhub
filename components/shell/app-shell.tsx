@@ -6,15 +6,7 @@ import { MobileTabBar, SideNav } from "./nav";
  * Three-column app frame: navigation, a reading column, and an optional rail.
  * `wide` drops the rail and lets the main column grow (the code reader).
  */
-export function AppShell({
-  children,
-  rail,
-  wide = false,
-}: {
-  children: ReactNode;
-  rail?: ReactNode;
-  wide?: boolean;
-}) {
+export function AppShell({ children, rail, wide = false }: { children: ReactNode; rail?: ReactNode; wide?: boolean }) {
   return (
     <div className="min-h-dvh">
       <a
@@ -24,7 +16,7 @@ export function AppShell({
         Skip to content
       </a>
       <div className={cn("mx-auto flex w-full md:px-3", wide ? "max-w-[1680px]" : "max-w-[1265px]")}>
-        <aside className={cn("hidden w-[76px] shrink-0 md:block", !wide && "xl:w-[260px]")}>
+        <aside aria-label="Navigation" className={cn("hidden w-[76px] shrink-0 md:block", !wide && "xl:w-[260px]")}>
           <SideNav compact={wide} />
         </aside>
         <main
@@ -37,7 +29,7 @@ export function AppShell({
           {children}
         </main>
         {rail && !wide && (
-          <aside className="hidden w-[350px] shrink-0 pl-7 lg:block">
+          <aside aria-label="Discover" className="hidden w-[350px] shrink-0 pl-7 lg:block">
             <div className="sticky top-0 flex max-h-dvh flex-col gap-5 overflow-y-auto py-3 [scrollbar-width:none]">
               {rail}
             </div>

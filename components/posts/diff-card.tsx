@@ -92,7 +92,7 @@ export function DiffCard({
           href={githubChangeUrl(diff)}
           target="_blank"
           rel="noopener noreferrer"
-          className="shrink-0 rounded p-1 text-ink-3 hover:bg-sunken hover:text-ink"
+          className="inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded p-1 text-ink-3 hover:bg-sunken hover:text-ink"
           aria-label="Open the change on GitHub"
           title="Open on GitHub"
         >
@@ -100,7 +100,7 @@ export function DiffCard({
         </a>
         <CardActions>{actions}</CardActions>
       </figcaption>
-      <div className="overflow-x-auto font-mono text-[13px] leading-[1.6]">
+      <div tabIndex={0} className="overflow-x-auto font-mono text-[13px] leading-[1.6]">
         <table className="w-full border-collapse">
           <tbody
             onPointerDown={(e) => {

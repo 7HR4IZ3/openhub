@@ -27,7 +27,7 @@ const C = {
   sunken: "#f3f1ec",
   ink: "#1f1e1c",
   ink2: "#57534e",
-  ink3: "#8a857d",
+  ink3: "#716c64",
   line: "#e8e5df",
   accent: "#1f4fd1",
   added: "#e3f4e8",

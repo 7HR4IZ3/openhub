@@ -38,7 +38,7 @@ for concentrating, so it is quiet and dense.
 | `bg`                      | `#faf9f6`                                                            | `#151412`                                    | Page (warm paper)                                        |
 | `surface`                 | `#ffffff`                                                            | `#1b1a18`                                    | Cards, inputs, menus                                     |
 | `sunken`                  | `#f3f1ec`                                                            | `#100f0e`                                    | Hover, inline code, skeletons                            |
-| `ink` / `ink-2` / `ink-3` | `#1f1e1c` / `#57534e` / `#8a857d`                                    | `#ecebe6` / `#b6b1a8` / `#847f78`            | Text levels                                              |
+| `ink` / `ink-2` / `ink-3` | `#1f1e1c` / `#57534e` / `#716c64`                                    | `#ecebe6` / `#b6b1a8` / `#938e86`            | Text levels                                              |
 | `line` / `line-strong`    | `#e8e5df` / `#d6d2ca`                                                | `#2a2825` / `#3a3733`                        | Rules and borders                                        |
 | `accent`                  | `#1f4fd1`                                                            | `#8aa7ff`                                    | Links, focus                                             |
 | `like`                    | `#d0335e`                                                            | `#f0608a`                                    | Like reaction                                            |
@@ -51,6 +51,27 @@ for concentrating, so it is quiet and dense.
 | `avatar-1`…`avatar-6`     | soft blue, rose, amber, green, teal, violet, each with a deep `-ink` | the same hues, deep, each with a pale `-ink` | Avatars without a photo                                  |
 
 The theme follows the system setting (`prefers-color-scheme`).
+
+`ink-3` meets WCAG AA (4.5:1) for small text on `bg`, `surface` and
+`sunken` in both themes: it was `#8a857d` / `#847f78` (3.5:1 and 4.4:1)
+until the launch pass. Keep any new text colour at 4.5:1 on the surfaces it
+sits on; check with axe (`color-contrast`).
+
+## Accessibility
+
+- Every link and button has a name. An avatar link that repeats the name
+  link beside it is `aria-hidden` and `tabIndex={-1}`; an avatar that is the
+  only link to a person carries `aria-label="@login"`.
+- Targets are at least 24×24px (WCAG 2.5.8). Small inline targets, such as
+  a post's time, get padding with a matching negative margin so the text
+  doesn't move.
+- Code that scrolls sideways (excerpts, suggestions, diffs, the reader) is
+  focusable (`tabIndex={0}`), so a keyboard can scroll it.
+- The two side columns are labelled landmarks: "Navigation" and "Discover".
+- README links are underlined, not only coloured (`.prose-doc a`).
+- On the landing page, `--amber-deep` is `#94620a` in light (4.5:1 for the
+  section numbers) and stays `#c98a12` in dark. Inactive steps in "Select,
+  pin, discuss" dim to 50%, not 32%.
 
 ## Type
 
@@ -867,7 +888,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   Rows have a 28px avatar, the name in 14px semibold, the maintainer
   shield when they maintain the repository being discussed, and `@login`
   in 13px ink-3. The highlighted row is `sunken`. ↑ and ↓ move, Enter or
-  Tab inserts `@login `, and Escape closes only the list. Past ten tags,
+  Tab inserts `@login `, and Escape closes only the list. The textarea keeps
+  its textbox role and points at the highlighted row with
+  `aria-activedescendant` (ARIA allows no combobox role on a textarea). Past ten tags,
   a 12px ink-3 line under the field reads "Only the first 10 people tagged
   are notified." A mention in a collection reads "Ana mentioned you in a
   tour" in Notifications, with the collection's title in Newsreader below.

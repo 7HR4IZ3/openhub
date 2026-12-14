@@ -100,7 +100,7 @@ export function SourceCard({
           href={githubBlobUrl(source.owner, source.repo, source.commitSha, source.path, range)}
           target="_blank"
           rel="noopener noreferrer"
-          className="shrink-0 rounded p-1 text-ink-3 hover:bg-sunken hover:text-ink"
+          className="inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded p-1 text-ink-3 hover:bg-sunken hover:text-ink"
           aria-label="Open on GitHub"
           title="Open on GitHub"
         >

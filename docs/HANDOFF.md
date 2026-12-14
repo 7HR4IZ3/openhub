@@ -10,6 +10,10 @@ each working session.
   repositories that later went private, reactor lists on posts the viewer
   can't see, and added HSTS, nosniff, Referrer-Policy and Permissions-Policy
   (ARCHITECTURE, "Headers and redirects"; LAUNCH, "Security pass").
+  UI pass 1 made `ink-3` meet AA contrast, named or hid avatar-only links,
+  made sideways-scrolling code focusable, labelled the side columns, gave
+  small targets 24px, fixed the @ picker's ARIA, and underlined README links
+  (DESIGN, "Accessibility").
 
 - Before that: F55 GitHub integrations (`docs/plans/github-integrations.md`),
   all seven slices built. 8.1 brings your GitHub network over: `convex/network.ts`,

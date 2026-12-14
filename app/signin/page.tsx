@@ -21,7 +21,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       </p>
       <SignInPanel next={next ?? null} />
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load, so the proxy can set the browse cookie */}
-      <a href="/?browse" className="mt-8 text-sm text-ink-3 hover:text-ink">
+      <a href="/?browse" className="mt-7 py-1 text-sm text-ink-3 hover:text-ink">
         Keep browsing without an account
       </a>
     </main>

@@ -127,6 +127,8 @@ export function CodeSnippet({
               }
             : undefined
         }
+        // Focusable, so a keyboard can scroll long lines sideways.
+        tabIndex={0}
         className={cn(
           "code-lines overflow-x-auto py-2",
           onLineClick && "is-selectable",

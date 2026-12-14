@@ -41,7 +41,7 @@ export function WhoToRead({
       <ul className={rail ? "-mx-2" : ""}>
         {people.map((s) => (
           <li key={s.user._id} className={cn("flex items-center gap-3 py-2.5", rail ? "px-2" : "px-4")}>
-            <Link href={`/u/${s.user.login}`} className="shrink-0">
+            <Link href={`/u/${s.user.login}`} className="shrink-0" tabIndex={-1} aria-hidden="true">
               <Avatar src={s.user.avatarUrl} name={s.user.login} size={40} />
             </Link>
             <Link href={`/u/${s.user.login}`} className="min-w-0 flex-1">

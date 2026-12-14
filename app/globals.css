@@ -8,7 +8,7 @@
   --sunken: #f3f1ec;
   --ink: #1f1e1c;
   --ink-2: #57534e;
-  --ink-3: #8a857d;
+  --ink-3: #716c64;
   --line: #e8e5df;
   --line-strong: #d6d2ca;
   --accent: #1f4fd1;
@@ -46,7 +46,7 @@
     --sunken: #100f0e;
     --ink: #ecebe6;
     --ink-2: #b6b1a8;
-    --ink-3: #847f78;
+    --ink-3: #938e86;
     --line: #2a2825;
     --line-strong: #3a3733;
     --accent: #8aa7ff;
@@ -433,12 +433,15 @@ tr[data-selected] td:first-child {
 .prose-doc > :first-child {
   margin-top: 0;
 }
+/* Underlined, so a link in a paragraph doesn't rely on colour alone. */
 .prose-doc a {
   color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
 .prose-doc a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 .prose-doc ul {
   list-style: disc;

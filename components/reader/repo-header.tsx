@@ -54,10 +54,12 @@ export function RepoHeader({ repo }: { repo: RepoSummary }) {
         </div>
       </div>
       <dl className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-3">
-        <div className="flex items-center gap-1">
-          <StarIcon />
+        <div>
           <dt className="sr-only">Stars</dt>
-          <dd>{formatCount(repo.stars)}</dd>
+          <dd className="flex items-center gap-1">
+            <StarIcon />
+            {formatCount(repo.stars)}
+          </dd>
         </div>
         {repo.language && (
           <div>

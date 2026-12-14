@@ -304,9 +304,9 @@ const SCRIPT = `(function(){function s(){parent.postMessage({type:${JSON.stringi
 )},height:Math.ceil(document.body.getBoundingClientRect().height)},"*")}if(window.ResizeObserver)new ResizeObserver(s).observe(document.body);addEventListener("load",s);s()})();`;
 
 const LIGHT =
-  "--bg:#faf9f6;--surface:#fff;--sunken:#f3f1ec;--ink:#1f1e1c;--ink2:#57534e;--ink3:#8a857d;--line:#e8e5df;--accent:#1f4fd1;--added:#e3f4e8;--removed:#fbe9e7;--addink:#2f855a;--delink:#b42318";
+  "--bg:#faf9f6;--surface:#fff;--sunken:#f3f1ec;--ink:#1f1e1c;--ink2:#57534e;--ink3:#716c64;--line:#e8e5df;--accent:#1f4fd1;--added:#e3f4e8;--removed:#fbe9e7;--addink:#2f855a;--delink:#b42318";
 const DARK =
-  "--bg:#151412;--surface:#1b1a18;--sunken:#100f0e;--ink:#ecebe6;--ink2:#b6b1a8;--ink3:#847f78;--line:#2a2825;--accent:#8aa7ff;--added:#15301f;--removed:#3a1c19;--addink:#5fcf8f;--delink:#f08a80";
+  "--bg:#151412;--surface:#1b1a18;--sunken:#100f0e;--ink:#ecebe6;--ink2:#b6b1a8;--ink3:#938e86;--line:#2a2825;--accent:#8aa7ff;--added:#15301f;--removed:#3a1c19;--addink:#5fcf8f;--delink:#f08a80";
 
 const CSS = `:root{${LIGHT};color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not(.light){${DARK};color-scheme:dark}:root:not(.light) .shiki span{color:var(--shiki-dark)!important}}

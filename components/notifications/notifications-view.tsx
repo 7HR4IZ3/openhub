@@ -215,7 +215,13 @@ function NotificationRow({ n }: { n: Row }) {
       <div className="min-w-0 flex-1">
         <div className="flex -space-x-1.5">
           {n.actors.map((a) => (
-            <Link key={a._id} href={`/u/${a.login}`} className="rounded-full ring-2 ring-bg" title={`@${a.login}`}>
+            <Link
+              key={a._id}
+              href={`/u/${a.login}`}
+              className="rounded-full ring-2 ring-bg"
+              title={`@${a.login}`}
+              aria-label={`@${a.login}`}
+            >
               <Avatar src={a.avatarUrl} name={a.login} size={30} />
             </Link>
           ))}

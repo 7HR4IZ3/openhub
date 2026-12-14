@@ -23,7 +23,7 @@ export function BadgeCopy({ owner, repo }: { owner: string; repo: string }) {
         }
       }}
       title="Copy the Markdown for a “Discuss on OpenHub” badge"
-      className="flex items-center gap-1 hover:text-accent"
+      className="flex min-h-6 items-center gap-1 hover:text-accent"
     >
       {copied ? <CheckIcon className="size-[14px] text-accent" /> : <EmbedIcon className="size-[14px]" />}
       <span aria-live="polite">{copied ? "Copied" : "README badge"}</span>

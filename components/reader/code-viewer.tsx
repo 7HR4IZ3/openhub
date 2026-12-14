@@ -290,6 +290,7 @@ export function CodeViewer({
           pointer.current = e.pointerType;
         }}
         onClick={onClick}
+        tabIndex={0}
         className={cn("code-lines is-selectable overflow-x-auto py-2", wrap && "code-wrap")}
         style={{ "--gutter": `${gutterCh}ch` } as React.CSSProperties}
         dangerouslySetInnerHTML={{ __html: html }}

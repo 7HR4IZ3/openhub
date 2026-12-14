@@ -159,11 +159,10 @@ export function useMentionPicker({
     return false;
   }
 
+  // A textarea keeps its own textbox role: ARIA allows neither "combobox" nor
+  // "aria-expanded" on it. The list is announced through aria-activedescendant.
   const fieldProps = {
-    role: "combobox" as const,
-    "aria-multiline": true,
     "aria-autocomplete": "list" as const,
-    "aria-expanded": open,
     "aria-controls": open ? listId : undefined,
     "aria-activedescendant": open ? `${listId}-${current}` : undefined,
     onSelect: (e: React.SyntheticEvent<HTMLTextAreaElement>) => sync(e.currentTarget),
