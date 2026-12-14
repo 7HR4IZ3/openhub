@@ -264,7 +264,7 @@ function TreeItem({ entry, depth }: { entry: TreeEntry; depth: number }) {
               if (isDir) tree.open(entry.path);
               tree.setDrawerOpen(false);
             }}
-            className="flex h-full min-w-0 flex-1 items-center gap-2 outline-none focus-visible:underline"
+            className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-sm focus-visible:outline-offset-[-2px]"
           >
             {isDir ? <FolderGlyph className="shrink-0 text-ink-2" /> : <EntryIcon entry={entry} />}
             <span className="min-w-0 flex-1 truncate">{entry.name}</span>

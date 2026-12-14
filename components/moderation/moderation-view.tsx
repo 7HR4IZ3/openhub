@@ -235,7 +235,7 @@ function QueueCard({ item }: { item: QueueItem }) {
           onChange={(e) => setNote(e.target.value)}
           maxLength={500}
           placeholder="Note for the log (optional)"
-          className="h-8 min-w-0 flex-1 basis-full rounded-md border border-line bg-surface px-2.5 text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:basis-0 sm:text-[13px]"
+          className="h-8 min-w-0 flex-1 basis-full rounded-md border border-line bg-surface px-2.5 text-[16px] placeholder:text-ink-3 focus:border-accent focus:outline-none sm:basis-0 sm:text-[13px]"
         />
         <Button size="sm" variant="outline" disabled={pending} onClick={() => say("dismiss")}>
           Dismiss

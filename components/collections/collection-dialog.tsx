@@ -109,7 +109,7 @@ export function CollectionDialog({
           placeholder="Title"
           aria-label="Title"
           autoFocus
-          className="mt-3 block h-10 w-full rounded-md border border-line bg-bg px-3 text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[14px]"
+          className="mt-3 block h-10 w-full rounded-md border border-line bg-bg px-3 text-[16px] placeholder:text-ink-3 focus:border-accent focus:outline-none sm:text-[14px]"
         />
         <textarea
           value={description}
@@ -124,7 +124,7 @@ export function CollectionDialog({
           rows={3}
           placeholder="What ties these together? (optional)"
           aria-label="Description"
-          className="mt-2 block max-h-60 w-full resize-none rounded-md border border-line bg-bg px-3 py-2 text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[14px]"
+          className="mt-2 block max-h-60 w-full resize-none rounded-md border border-line bg-bg px-3 py-2 text-[16px] placeholder:text-ink-3 focus:border-accent focus:outline-none sm:text-[14px]"
         />
         {mention.popover}
         <div className="mt-1 flex justify-end">

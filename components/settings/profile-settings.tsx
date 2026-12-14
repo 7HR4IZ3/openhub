@@ -24,7 +24,7 @@ import { MAX_BIO, MAX_WEBSITE } from "@/lib/source";
 import { cn } from "@/lib/utils";
 
 const FIELD =
-  "block w-full rounded-lg border border-line bg-surface px-3 text-[16px] transition-colors focus:border-line-strong focus:outline-none sm:text-[15px]";
+  "block w-full rounded-lg border border-line bg-surface px-3 text-[16px] transition-colors focus:border-accent focus:outline-none sm:text-[15px]";
 
 type Draft = { bio: string; website: string; likesPublic: boolean; showLanguages: boolean; githubFindable: boolean };
 

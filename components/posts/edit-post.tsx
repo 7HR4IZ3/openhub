@@ -12,6 +12,7 @@ import { cn, timeAgo } from "@/lib/utils";
 import { autoGrow, errorMessage, MAX_BODY, Remaining } from "./composer";
 import { PostBody } from "./post-body";
 import { TagLimitNote, useMentionPicker } from "./mention-picker";
+import { useHydrated } from "@/lib/use-hydrated";
 
 /** Whether the viewer may still edit a post, at `now` (read in an event handler, not while rendering). */
 export function canEdit(post: PostView, now: number) {
@@ -108,7 +109,8 @@ export function PostEditor({ post, onDone, className }: { post: PostView; onDone
  * page it is a button that shows the earlier versions.
  */
 export function EditedMark({ editedAt, open, onToggle }: { editedAt: number; open?: boolean; onToggle?: () => void }) {
-  const label = `Edited ${new Date(editedAt).toLocaleString()}`;
+  const hydrated = useHydrated();
+  const label = hydrated ? `Edited ${new Date(editedAt).toLocaleString()}` : "Edited";
   const icon = <HistoryIcon active={open} className="size-3.5" />;
   if (!onToggle)
     return (

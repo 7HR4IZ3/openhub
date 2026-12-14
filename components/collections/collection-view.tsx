@@ -460,7 +460,7 @@ function ItemNoteEditor({
           setText(e.target.value);
           autoGrow(e.target);
         }}
-        className="block w-full resize-none rounded-md border border-line bg-bg px-3 py-2 font-serif text-[17px] leading-relaxed placeholder:text-ink-3 focus:border-line-strong focus:outline-none"
+        className="block w-full resize-none rounded-md border border-line bg-bg px-3 py-2 font-serif text-[17px] leading-relaxed placeholder:text-ink-3 focus:border-accent focus:outline-none"
       />
       {mention.popover}
       {error && (
@@ -648,7 +648,7 @@ function AddStepForm({
         placeholder="https://github.com/owner/repo/blob/main/src/file.ts#L10-L30"
         aria-label="Link to a file"
         inputMode="url"
-        className="mt-3 block h-10 w-full rounded-md border border-line bg-bg px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]"
+        className="mt-3 block h-10 w-full rounded-md border border-line bg-bg px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-accent focus:outline-none sm:text-[13px]"
       />
       <textarea
         value={note}
@@ -663,7 +663,7 @@ function AddStepForm({
           setNote(e.target.value);
           autoGrow(e.target);
         }}
-        className="mt-2 block w-full resize-none rounded-md border border-line bg-bg px-3 py-2 font-serif text-[17px] leading-relaxed placeholder:text-ink-3 focus:border-line-strong focus:outline-none"
+        className="mt-2 block w-full resize-none rounded-md border border-line bg-bg px-3 py-2 font-serif text-[17px] leading-relaxed placeholder:text-ink-3 focus:border-accent focus:outline-none"
       />
       {mention.popover}
       {error && (

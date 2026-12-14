@@ -123,7 +123,7 @@ export function ReportDialog({
             maxLength={MAX_NOTE}
             onChange={(e) => setNote(e.target.value)}
             rows={3}
-            className="mt-1 block w-full resize-none rounded-md border border-line bg-bg px-3 py-2 text-[16px] focus:border-line-strong focus:outline-none sm:text-[14px]"
+            className="mt-1 block w-full resize-none rounded-md border border-line bg-bg px-3 py-2 text-[16px] focus:border-accent focus:outline-none sm:text-[14px]"
           />
           {error && (
             <p role="alert" className="mt-2 text-[13px] text-danger">

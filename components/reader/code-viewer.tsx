@@ -212,7 +212,7 @@ export function CodeViewer({
     <div className="relative">
       <div className="flex h-10 items-center justify-between gap-3 border-b border-line px-3 text-[12px] text-ink-3 md:px-4">
         <p className="min-w-0 truncate">
-          {lineCount.toLocaleString()} {lineCount === 1 ? "line" : "lines"}
+          {lineCount.toLocaleString("en-US")} {lineCount === 1 ? "line" : "lines"}
           <span aria-hidden> · </span>
           {formatBytes(size)}
           {language && (

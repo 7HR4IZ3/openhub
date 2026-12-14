@@ -30,6 +30,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { DeferredMenu } from "@/components/ui/deferred-menu";
 import { MENU_TRIGGER } from "@/components/ui/menu";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
+import { useHydrated } from "@/lib/use-hydrated";
 import { errorMessage } from "./composer";
 import { useViewTracking } from "./view-tracking";
 import { PostBody } from "./post-body";
@@ -82,6 +83,7 @@ export function PostCard({
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
+  const hydrated = useHydrated();
   // Your own posts don't count their views (F25); the server checks again.
   useViewTracking(cardRef, post._id, !post.viewerIsAuthor && !post.removed);
 
@@ -92,7 +94,7 @@ export function PostCard({
       href={href}
       // A 24px hit area without moving the text.
       className="-mx-1 -my-0.5 shrink-0 px-1 py-0.5 text-ink-3 hover:underline"
-      title={new Date(post.createdAt).toLocaleString()}
+      title={hydrated ? new Date(post.createdAt).toLocaleString() : undefined}
     >
       <time dateTime={new Date(post.createdAt).toISOString()} suppressHydrationWarning>
         {timeAgo(post.createdAt)}

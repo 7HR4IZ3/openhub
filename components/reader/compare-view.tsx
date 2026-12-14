@@ -24,7 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const INPUT =
-  "h-9 w-full min-w-0 rounded-md border border-line bg-surface px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]";
+  "h-9 w-full min-w-0 rounded-md border border-line bg-surface px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-accent focus:outline-none sm:text-[13px]";
 
 /** The two ends of a comparison, each suggesting branches and tags; the head also a fork's (`owner:branch`). */
 export function CompareForm({

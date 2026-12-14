@@ -682,7 +682,7 @@ function LinkForm() {
         type="url"
         required
         placeholder="https://github.com/owner/repo/blob/main/src/file.ts#L10-L24"
-        className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]"
+        className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-accent focus:outline-none sm:text-[13px]"
       />
       <button
         type="submit"

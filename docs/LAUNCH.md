@@ -756,6 +756,11 @@ after a deploy that touches it.
 - [ ] VoiceOver or TalkBack in Write: typing `@an` announces the suggested
       people, and ↑/↓ read the highlighted one.
 - [ ] A repository's README: links are underlined.
+- [ ] In a time zone other than UTC, open a post's own page and hover its
+      time: the tooltip shows your local time, and the console has no
+      hydration warning.
+- [ ] Tab through the reader's file tree: each row shows the focus ring.
+      Tab into the report dialog's note: its border turns blue.
 
 ## Known gaps
 

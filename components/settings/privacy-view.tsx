@@ -186,7 +186,7 @@ function AddWord() {
           maxLength={MAX_MUTE_WORD_CHARS}
           placeholder="Word or phrase"
           autoComplete="off"
-          className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[14px]"
+          className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-[16px] placeholder:text-ink-3 focus:border-accent focus:outline-none sm:text-[14px]"
         />
         <Button type="submit" disabled={!word.trim() || pending} className="h-10">
           Mute

@@ -1049,6 +1049,12 @@ listing it has loaded for as long as the repository stays open.
   browser, and these pages are rendered per request and never cached as
   shared. A failed seed loads nothing and the view loads in the browser as
   before.
+- Seeded views render on a server in UTC with its own locale, so anything in
+  the reader's time zone or locale waits for hydration: tooltips with a local
+  date (a post's time, a quoted post's, "Edited …") use `useHydrated`
+  (`lib/use-hydrated.ts`), and counts are formatted as `en-US`. React keeps a
+  server attribute that differs on hydration, so the tooltip would otherwise
+  show UTC.
 - The root layout's `ServerSession` (`components/data/server-session.tsx`)
   reads who is signed in from the session cookie (and their `users.viewer`
   row) and `useViewer` uses it until the browser's own session check

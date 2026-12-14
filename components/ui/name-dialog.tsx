@@ -82,7 +82,7 @@ export function NameDialog({
           maxLength={maxLength}
           aria-label="Name"
           autoFocus
-          className="mt-3 block h-10 w-full rounded-md border border-line bg-bg px-3 text-[16px] focus:border-line-strong focus:outline-none sm:text-[14px]"
+          className="mt-3 block h-10 w-full rounded-md border border-line bg-bg px-3 text-[16px] focus:border-accent focus:outline-none sm:text-[14px]"
         />
         {error && (
           <p role="alert" className="mt-2 text-[13px] text-danger">

@@ -10,6 +10,7 @@ import { segmentsOf } from "@/lib/source";
 import { cn, timeAgo } from "@/lib/utils";
 import { CodeSnippet } from "./code-snippet";
 import { PostBody } from "./post-body";
+import { useHydrated } from "@/lib/use-hydrated";
 
 /** Code in a quoted post shows this many lines; the rest is on the original. */
 export const QUOTED_CODE_LINES = 6;
@@ -19,6 +20,7 @@ export const QUOTED_CODE_LINES = 6;
  * Only its first excerpt shows, cut to six lines.
  */
 export function QuotedPost({ quoted, className }: { quoted: QuotedPostView; className?: string }) {
+  const hydrated = useHydrated();
   const router = useRouter();
   if (!quoted.available) {
     return (
@@ -55,7 +57,7 @@ export function QuotedPost({ quoted, className }: { quoted: QuotedPostView; clas
           <Link
             href={href}
             className="shrink-0 text-ink-3 hover:underline"
-            title={new Date(quoted.createdAt).toLocaleString()}
+            title={hydrated ? new Date(quoted.createdAt).toLocaleString() : undefined}
           >
             <span className="sr-only">Quoted post, </span>
             <time dateTime={new Date(quoted.createdAt).toISOString()} suppressHydrationWarning>

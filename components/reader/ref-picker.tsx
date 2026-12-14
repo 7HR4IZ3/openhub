@@ -124,7 +124,7 @@ export function RefPicker({
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              className="h-9 w-full rounded-lg border border-line bg-bg px-3 font-mono text-[16px] placeholder:font-sans placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]"
+              className="h-9 w-full rounded-lg border border-line bg-bg px-3 font-mono text-[16px] placeholder:font-sans placeholder:text-ink-3 focus:border-accent focus:outline-none sm:text-[13px]"
             />
           </div>
           <ul role="listbox" aria-label="Branches and tags" className="max-h-72 overflow-y-auto py-1">

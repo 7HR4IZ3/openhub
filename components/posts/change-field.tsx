@@ -12,7 +12,7 @@ import { useRefSuggestions, useRepoSuggestions } from "./github-suggest";
 import type { SourceRef } from "./source-card";
 
 const INPUT =
-  "h-9 w-full min-w-0 rounded-md border border-line bg-surface px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[13px]";
+  "h-9 w-full min-w-0 rounded-md border border-line bg-surface px-3 font-mono text-[16px] placeholder:text-ink-3 focus:border-accent focus:outline-none sm:text-[13px]";
 
 /**
  * Write's change panel. Compare: a repository, a base and a head (a branch,

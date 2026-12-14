@@ -211,7 +211,7 @@ function NoteEditor({ snippet, onDone }: { snippet: SnippetView; onDone: () => v
           setText(e.target.value);
           autoGrow(e.target);
         }}
-        className="block w-full resize-none rounded-md border border-line bg-bg px-3 py-2 font-serif text-[17px] leading-relaxed placeholder:text-ink-3 focus:border-line-strong focus:outline-none"
+        className="block w-full resize-none rounded-md border border-line bg-bg px-3 py-2 font-serif text-[17px] leading-relaxed placeholder:text-ink-3 focus:border-accent focus:outline-none"
       />
       {error && (
         <p role="alert" className="mt-2 text-[13px] text-danger">
@@ -234,7 +234,7 @@ function LinesEditor({ snippet, onDone }: { snippet: SnippetView; onDone: () => 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input =
-    "h-8 w-20 rounded-md border border-line bg-bg px-2 font-mono text-[16px] tabular-nums focus:border-line-strong focus:outline-none sm:text-[13px]";
+    "h-8 w-20 rounded-md border border-line bg-bg px-2 font-mono text-[16px] tabular-nums focus:border-accent focus:outline-none sm:text-[13px]";
   const valid = Number(start) >= 1 && Number(end) >= Number(start);
   return (
     <form

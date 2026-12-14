@@ -69,6 +69,9 @@ sits on; check with axe (`color-contrast`).
   focusable (`tabIndex={0}`), so a keyboard can scroll it.
 - The two side columns are labelled landmarks: "Navigation" and "Discover".
 - README links are underlined, not only coloured (`.prose-doc a`).
+- Focus is always visible: the global `:focus-visible` ring, inset by 2px
+  in the file tree; bordered text fields turn their border `accent` on focus
+  (never only `line-strong`).
 - On the landing page, `--amber-deep` is `#94620a` in light (4.5:1 for the
   section numbers) and stays `#c98a12` in dark. Inactive steps in "Select,
   pin, discuss" dim to 50%, not 32%.

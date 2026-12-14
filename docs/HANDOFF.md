@@ -15,7 +15,9 @@ each working session.
   small targets 24px, fixed the @ picker's ARIA, and underlined README links
   (DESIGN, "Accessibility"). Security pass 2 refused dot segments in GitHub
   API paths, put gist imports under the fetch limit, and made `/api/views`
-  ignore a malformed Origin.
+  ignore a malformed Origin. UI pass 2 made focus visible in the file tree
+  and every bordered field, and moved local-time tooltips after hydration
+  (`useHydrated`) so seeded pages show the reader's time, not UTC.
 
 - Before that: F55 GitHub integrations (`docs/plans/github-integrations.md`),
   all seven slices built. 8.1 brings your GitHub network over: `convex/network.ts`,
