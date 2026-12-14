@@ -931,6 +931,17 @@ A body too long for a URL (7,500 characters) drops the suggestions, then
 everything but the post's address. Nothing is sent to GitHub by OpenHub,
 no scope is needed, and the person files the issue there themselves.
 
+## Importing a gist (F55, 8.6)
+
+`gists.importGist` (a Convex action) takes a gist link, finds its id
+(`parseGistId`, `lib/gists.ts`), reads `GET /gists/<id>` through
+`githubApi` with the person's own token when one is kept, and answers the
+first text file as `{ title, language, code }` via `originalFromFile`,
+only when the gist is public and its owner's GitHub id is the signed-in
+person's (`users.githubId`). Secret gists, other people's gists and
+truncated files are refused with a message. It only fills Write's field:
+the post is checked like typed code when it is published (F30).
+
 ## Sponsor link (F55, 8.7)
 
 The owner page asks `hasSponsors` (`lib/github.ts`) alongside the

@@ -617,6 +617,13 @@ after a deploy that touches it.
       post's link. A suggested change appears as a code block, a diff
       post links the comparison. Posts without a repository have no item.
 
+### Importing a gist (F55, 8.6)
+
+- [ ] No migration. In Write, choose "Your own" code, press the link
+      button and paste one of your public gists: the title, language and
+      code fill in. A secret gist, someone else's gist or a non-gist link
+      says why it can't be imported.
+
 ### Sponsor link (F55, 8.7)
 
 - [ ] Needs `GITHUB_API_TOKEN` on the Next.js deployment (GraphQL refuses

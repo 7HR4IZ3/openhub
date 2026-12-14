@@ -18,6 +18,7 @@ import type * as fanout from "../fanout.js";
 import type * as feedWrite from "../feedWrite.js";
 import type * as feeds from "../feeds.js";
 import type * as functions from "../functions.js";
+import type * as gists from "../gists.js";
 import type * as github from "../github.js";
 import type * as githubTokens from "../githubTokens.js";
 import type * as guards from "../guards.js";
@@ -73,6 +74,7 @@ declare const fullApi: ApiFromModules<{
   feedWrite: typeof feedWrite;
   feeds: typeof feeds;
   functions: typeof functions;
+  gists: typeof gists;
   github: typeof github;
   githubTokens: typeof githubTokens;
   guards: typeof guards;

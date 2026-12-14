@@ -536,6 +536,10 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 - **Open an issue on GitHub** (F55, 8.4): a post-menu item with the GitHub
   mark, after "Copy embed code", on posts that quote a repository's code or
   a change. It opens GitHub in a new tab.
+- **Gist import** (F55, 8.6): in "your own code", a 36px link button after
+  Upload (accent border while open) opens a row under the title: a mono
+  "gist.github.com/you/…" field and an outline "Import" ("Importing…").
+  Enter imports. Problems show in the field's red status line.
 - **Sponsor link** (F55, 8.7): on an owner page with a GitHub Sponsors
   listing, a pill before the GitHub button: the outline heart in the like
   colour and "Sponsor"; on phones the heart alone in a 36px circle.

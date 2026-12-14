@@ -1,9 +1,11 @@
 "use client";
 
 import { Cross2Icon, UploadIcon } from "@radix-ui/react-icons";
+import { useAction } from "convex/react";
 import { useId, useRef, useState } from "react";
+import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
-import { CodeIcon, RepoIcon } from "@/components/ui/action-icons";
+import { CodeIcon, LinkIcon, RepoIcon } from "@/components/ui/action-icons";
 import {
   MAX_ORIGINAL_FILE_BYTES,
   MAX_ORIGINAL_LINES,
@@ -16,6 +18,7 @@ import {
   type OriginalCode,
 } from "@/lib/source";
 import { cn } from "@/lib/utils";
+import { errorMessage } from "./composer";
 import { CodeEditor } from "./code-editor";
 import { CodeField } from "./code-field";
 import type { SourceRef } from "./source-card";
@@ -43,6 +46,10 @@ export function OriginalField({
   const [fileError, setFileError] = useState<string | null>(null);
   const [dropping, setDropping] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const importGist = useAction(api.gists.importGist);
+  const [gistOpen, setGistOpen] = useState(false);
+  const [gistLink, setGistLink] = useState("");
+  const [gistBusy, setGistBusy] = useState(false);
   const draft = { title, language, code };
   const problem = fileError ?? (code.trim() === "" ? null : originalProblem(draft));
   const lines = code === "" ? 0 : code.split("\n").length;
@@ -71,6 +78,25 @@ export function OriginalField({
     if (title.trim() === "") setTitle(read.title ?? "");
     setLanguage(read.language);
     setCode(read.code);
+  }
+
+  /** Fills the field from one of your own public gists (F55), read by the server. */
+  async function fromGist() {
+    if (gistBusy || gistLink.trim() === "") return;
+    setGistBusy(true);
+    try {
+      const read = await importGist({ link: gistLink });
+      setFileError(null);
+      if (title.trim() === "") setTitle(read.title ?? "");
+      setLanguage(read.language);
+      setCode(read.code);
+      setGistOpen(false);
+      setGistLink("");
+    } catch (e) {
+      setFileError(errorMessage(e));
+    } finally {
+      setGistBusy(false);
+    }
   }
 
   return (
@@ -142,7 +168,52 @@ export function OriginalField({
         >
           <UploadIcon />
         </button>
+        <button
+          type="button"
+          onClick={() => setGistOpen((o) => !o)}
+          aria-label="Import one of your gists"
+          aria-expanded={gistOpen}
+          title="Import one of your public gists"
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-bg text-ink-2 hover:bg-sunken hover:text-ink",
+            gistOpen && "border-accent text-accent",
+          )}
+        >
+          <LinkIcon className="size-4" />
+        </button>
       </div>
+      {gistOpen && (
+        // Not a form: this field sits inside the composer's.
+        <div className="mt-2 flex items-center gap-2">
+          <label htmlFor={`${id}-gist`} className="sr-only">
+            Gist link
+          </label>
+          <input
+            id={`${id}-gist`}
+            value={gistLink}
+            onChange={(e) => setGistLink(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              void fromGist();
+            }}
+            placeholder="gist.github.com/you/…"
+            inputMode="url"
+            autoComplete="off"
+            autoFocus
+            className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 font-mono text-[13px] outline-none placeholder:text-ink-3 focus:border-accent max-sm:text-[16px]"
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void fromGist()}
+            disabled={gistBusy || gistLink.trim() === ""}
+          >
+            {gistBusy ? "Importing…" : "Import"}
+          </Button>
+        </div>
+      )}
       <CodeEditor
         value={code}
         original={null}
