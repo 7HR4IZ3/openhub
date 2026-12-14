@@ -816,6 +816,13 @@ with GitHub's quartile per day (`contributionStep`), its years, and
 `commitContributionsByRepository` (5, private ones dropped). The days are
 laid out in week columns by `layoutCalendar` (`lib/owners.ts`); a small
 client component (`calendar-scroll.tsx`) only scrolls the grid to its end.
+Activity reads `/users/<login>/events/public` (`getOwnerEvents`, 100 a
+page while pages are full, up to GitHub's 300, dropping any event not
+public); `groupActivity` keeps pushes, pull requests opened or merged,
+published releases and new repositories, groups them by UTC day and
+folds a day's pushes to one branch into one item. Links point into the
+reader at full SHAs (`compareUrl` for a push's `before...head` or a pull
+request's two ends, the tree for a new branch, a release's tag).
 People reads `/orgs/<org>/public_members` (`getPublicMembers`, 30 a
 page) and marks members on OpenHub with `users.joined` (by
 `users.by_login_lower`, up to 100 logins). On OpenHub is a client
@@ -837,7 +844,7 @@ content (`contents`, `readme` at a SHA) is cached indefinitely, because it
 can't change. Repository metadata is cached for 5 minutes and branch-to-SHA
 resolution for 1 minute. Search is cached for 10 minutes and trending for an
 hour. Owner pages (F53): profiles, repository listings and searches within
-an owner for an hour; profile READMEs and pinned repositories (a cached
+an owner for an hour; public activity for 30 minutes; profile READMEs and pinned repositories (a cached
 GraphQL POST) for 6 hours. The file tree's listing route sends `Cache-Control` to match: immutable
 for a SHA, 60 seconds for a branch. In the browser, the tree keeps every
 listing it has loaded for as long as the repository stays open.

@@ -543,6 +543,13 @@ after a deploy that touches it.
       scrolls sideways. The Year menu switches to a calendar year. Hovering
       a square says "4 contributions on Mar 3". "Most commits" lists public
       repositories only. An organization has no Contributions tab.
+- [ ] Activity (a person only): their pushes, pull requests opened and
+      merged, releases and new repositories from the last 90 days, by day,
+      newest first, matching what they did on GitHub. A push opens
+      the compare view with its commits' files; a pull request from a fork
+      opens its change too; a release opens the code at its tag. Push to a
+      private repository of yours: it never appears. An organization has
+      no Activity tab, and `?tab=activity` on one shows its Overview.
 - [ ] People (an organization only) lists its public members, 30 at a
       time; each opens their own page, and members on OpenHub have an "On
       OpenHub" pill. A member whose membership is private never appears.

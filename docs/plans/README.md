@@ -13,7 +13,7 @@ lives next to this file:
 | 3. Discovery                 | [`phase-3.md`](phase-3.md), [`phase-3b.md`](phase-3b.md) | 3a and 3b shipped |
 | 4. Rich posts and reach      | [`phase-4.md`](phase-4.md), [`phase-4b.md`](phase-4b.md) | Shipped           |
 | 5. Depth and retention       | [`phase-5.md`](phase-5.md)                               | Planned           |
-| GitHub owner pages (F53)     | [`github-owners.md`](github-owners.md)                   | Done (6.5 waits)  |
+| GitHub owner pages (F53)     | [`github-owners.md`](github-owners.md)                   | Done              |
 
 Each phase ends in a working, deployed product. Within a phase, every issue is
 a vertical slice: schema, Convex functions, UI, tests, docs, with typecheck,

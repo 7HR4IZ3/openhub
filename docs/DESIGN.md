@@ -751,7 +751,15 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   the accent over it. On phones it scrolls sideways and opens at the
   latest week. Each square's title reads "4 contributions on Mar 3". Then
   "Most commits in the last year": rows of `owner/name` and a one-line
-  description, with "412 commits" on the right. People (organizations):
+  description, with "412 commits" on the right. Activity (people only):
+  days headed "Today", "Yesterday", a weekday or "Nov 24" in 13px ink-2,
+  each over hairline rows: a 28px sunken circle with an outline icon
+  (commit, pull request, merge, tag, repository), a 14px medium title
+  ("Pushed 3 commits to `main`" with the branch in mono, a pull request's
+  or release's title, "Created scratch"), and a 13px ink-3 line naming the
+  repository ("Opened #7104 in tokio-rs/tokio", "In kit · the last commit
+  message"; the name alone when it is theirs). "GitHub keeps 90 days of
+  public activity." closes the list. People (organizations):
   rows of a 40px avatar and the login in semibold, linking to that
   person's GitHub page here, with a small "On OpenHub" pill (accent on
   accent-soft) to their profile when they've joined; "Show more" below. On

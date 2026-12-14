@@ -1,4 +1,4 @@
-import { isGitHubLogin, isValidLanguage } from "./source";
+import { compareHeadSpec, compareUrl, isGitHubLogin, isValidLanguage, isValidRepoPart, readerTreeUrl } from "./source";
 
 export { isGitHubLogin };
 
@@ -14,18 +14,21 @@ export function ownerUrl(login: string): string {
 
 export type OwnerKind = "User" | "Organization";
 
-export const OWNER_TABS = ["overview", "repositories", "contributions", "people", "openhub"] as const;
+export const OWNER_TABS = ["overview", "repositories", "contributions", "activity", "people", "openhub"] as const;
 export type OwnerTab = (typeof OWNER_TABS)[number];
 
-/** The tabs an account has: Contributions for people, People for organizations. */
+const PERSON_TABS: ReadonlySet<OwnerTab> = new Set(["contributions", "activity"]);
+
+/** The tabs an account has: Contributions and Activity for people, People for organizations. */
 export function ownerTabs(kind: OwnerKind): OwnerTab[] {
-  return OWNER_TABS.filter((t) => (t === "contributions" ? kind === "User" : t === "people" ? kind !== "User" : true));
+  return OWNER_TABS.filter((t) => (PERSON_TABS.has(t) ? kind === "User" : t === "people" ? kind !== "User" : true));
 }
 
 export const OWNER_TAB_LABELS: Record<OwnerTab, string> = {
   overview: "Overview",
   repositories: "Repositories",
   contributions: "Contributions",
+  activity: "Activity",
   people: "People",
   openhub: "On OpenHub",
 };
@@ -311,4 +314,195 @@ export const OWNER_POSTS = 20;
 export function ownerKeyRange(owner: string): { lo: string; hi: string } {
   const lower = owner.toLowerCase();
   return { lo: `github:${lower}/`, hi: `github:${lower}0` };
+}
+
+/*
+ * Activity (F53): a person's public GitHub events from the last 90 days,
+ * as GitHub keeps them, turned into reader links and grouped by day.
+ */
+
+/** Events read per page, and pages at most (GitHub serves 300 events). */
+export const ACTIVITY_PAGE = 100;
+export const ACTIVITY_PAGES = 3;
+
+/** A public event as `/users/{login}/events/public` returns it; the payload varies by type. */
+export type RawOwnerEvent = {
+  id: string;
+  type: string;
+  public?: boolean;
+  created_at: string;
+  repo: { name: string };
+  payload?: unknown;
+};
+
+type RepoName = { owner: string; repo: string };
+
+export type OwnerActivity = { id: string; at: string; repo: RepoName; href: string } & (
+  | { kind: "push"; branch: string; pushes: number; commits: number | null; message: string | null }
+  | { kind: "pr"; action: "opened" | "merged"; number: number; title: string | null }
+  | { kind: "release"; tag: string; name: string | null }
+  | { kind: "repo"; description: string | null }
+);
+
+export type ActivityDay = { day: string; items: OwnerActivity[] };
+
+const NO_COMMIT = /^0+$/;
+const SHA = /^[0-9a-f]{40}$/i;
+
+function str(v: unknown): string | null {
+  return typeof v === "string" && v.length > 0 ? v : null;
+}
+
+function obj(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+
+function parseRepoName(name: string | null): RepoName | null {
+  const [owner, repo, ...more] = (name ?? "").split("/");
+  return owner && repo && more.length === 0 && isValidRepoPart(owner) && isValidRepoPart(repo) ? { owner, repo } : null;
+}
+
+/** A repository in a payload: `full_name`, an `owner/repo` name (the trimmed form), or its API URL. */
+function payloadRepo(v: unknown): RepoName | null {
+  const r = obj(v);
+  if (!r) return null;
+  const url = str(r.url)?.match(/\/repos\/([^/]+\/[^/]+)$/)?.[1] ?? null;
+  return parseRepoName(str(r.full_name)) ?? parseRepoName(str(r.name)) ?? parseRepoName(url);
+}
+
+function firstLine(text: string | null): string | null {
+  const line = text?.split("\n", 1)[0]?.trim();
+  return line ? line : null;
+}
+
+/** One event as an activity item, or null for a kind not shown, a private event or a malformed one. */
+export function activityItem(e: RawOwnerEvent): OwnerActivity | null {
+  if (e.public === false) return null;
+  const repo = parseRepoName(e.repo?.name ?? null);
+  const at = str(e.created_at);
+  const p = obj(e.payload);
+  if (!repo || !at || !p) return null;
+  const base = { id: String(e.id), at, repo };
+
+  if (e.type === "PushEvent") {
+    const branch = str(p.ref)?.replace(/^refs\/heads\//, "");
+    const head = str(p.head);
+    if (!branch || !head || !SHA.test(head) || str(p.ref)?.startsWith("refs/tags/")) return null;
+    const before = str(p.before);
+    const commits = Array.isArray(p.commits) ? p.commits : null;
+    const last = obj(commits?.[commits.length - 1]);
+    const size = typeof p.size === "number" ? p.size : commits ? commits.length : null;
+    return {
+      ...base,
+      kind: "push",
+      branch,
+      pushes: 1,
+      commits: size,
+      message: firstLine(str(last?.message)),
+      href: pushHref(repo, before, head),
+    };
+  }
+
+  if (e.type === "PullRequestEvent") {
+    const pr = obj(p.pull_request);
+    const number = typeof p.number === "number" ? p.number : typeof pr?.number === "number" ? pr.number : null;
+    const merged = p.action === "merged" || (p.action === "closed" && pr?.merged === true);
+    const action = p.action === "opened" ? "opened" : merged ? "merged" : null;
+    if (!pr || number === null || !action) return null;
+    return { ...base, kind: "pr", action, number, title: str(pr.title), href: pullHref(repo, pr) };
+  }
+
+  if (e.type === "ReleaseEvent") {
+    const release = obj(p.release);
+    const tag = str(release?.tag_name);
+    if (p.action !== "published" || !tag || release?.draft === true) return null;
+    return { ...base, kind: "release", tag, name: str(release?.name), href: readerTreeUrl(repo.owner, repo.repo, tag) };
+  }
+
+  if (e.type === "CreateEvent" && p.ref_type === "repository") {
+    return { ...base, kind: "repo", description: str(p.description), href: readerTreeUrl(repo.owner, repo.repo) };
+  }
+  return null;
+}
+
+/** A push opens its change in the compare view; a new branch has no "before", so it opens the tree at its head. */
+function pushHref(repo: RepoName, before: string | null, head: string): string {
+  return before && SHA.test(before) && !NO_COMMIT.test(before)
+    ? compareUrl(repo.owner, repo.repo, before, head)
+    : readerTreeUrl(repo.owner, repo.repo, head);
+}
+
+/** A pull request opens as a comparison of its two ends at full SHAs, a fork's head included. */
+function pullHref(repo: RepoName, pr: Record<string, unknown>): string {
+  const base = obj(pr.base);
+  const head = obj(pr.head);
+  const baseSha = str(base?.sha);
+  const headSha = str(head?.sha);
+  if (!baseSha || !headSha || !SHA.test(baseSha) || !SHA.test(headSha)) return readerTreeUrl(repo.owner, repo.repo);
+  const headRepo = payloadRepo(head?.repo);
+  const fork =
+    headRepo &&
+    (headRepo.owner.toLowerCase() !== repo.owner.toLowerCase() ||
+      headRepo.repo.toLowerCase() !== repo.repo.toLowerCase())
+      ? headRepo
+      : null;
+  return compareUrl(repo.owner, repo.repo, baseSha, compareHeadSpec(repo.repo, headSha, fork));
+}
+
+/**
+ * The events as activity, newest first, grouped by UTC day. A day's pushes
+ * to one branch become one item spanning them all, from the oldest push's
+ * "before" to the newest head.
+ */
+export function groupActivity(events: readonly RawOwnerEvent[]): ActivityDay[] {
+  const sorted = [...events].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
+  const days: ActivityDay[] = [];
+  const pushes = new Map<string, { item: OwnerActivity & { kind: "push" }; head: string }>();
+  const seen = new Set<string>();
+  for (const e of sorted) {
+    if (seen.has(String(e.id))) continue;
+    seen.add(String(e.id));
+    const item = activityItem(e);
+    if (!item) continue;
+    const day = item.at.slice(0, 10);
+    let group = days[days.length - 1];
+    if (!group || group.day !== day) {
+      group = { day, items: [] };
+      days.push(group);
+    }
+    if (item.kind !== "push") {
+      group.items.push(item);
+      continue;
+    }
+    const key = `${day}\n${item.repo.owner}/${item.repo.repo}\n${item.branch}`.toLowerCase();
+    const earlier = pushes.get(key);
+    if (!earlier) {
+      const p = obj(e.payload)!;
+      pushes.set(key, { item, head: str(p.head)! });
+      group.items.push(item);
+      continue;
+    }
+    // An older push to the same branch that day: widen the newer item back to its "before".
+    const p = obj(e.payload)!;
+    const merged = earlier.item;
+    merged.pushes += 1;
+    merged.commits = merged.commits !== null && item.commits !== null ? merged.commits + item.commits : null;
+    merged.href = pushHref(merged.repo, str(p.before), earlier.head);
+  }
+  return days;
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** "Today", "Yesterday", a weekday within the week, else "Mar 4" (with the year when it isn't this one). */
+export function activityDayLabel(day: string, now: Date): string {
+  const today = now.toISOString().slice(0, 10);
+  const then = Date.parse(`${day}T00:00:00Z`);
+  const ago = Math.round((Date.parse(`${today}T00:00:00Z`) - then) / 86_400_000);
+  if (ago === 0) return "Today";
+  if (ago === 1) return "Yesterday";
+  const date = new Date(then);
+  if (ago > 1 && ago < 7) return WEEKDAYS[date.getUTCDay()]!;
+  const label = `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
+  return date.getUTCFullYear() === now.getUTCFullYear() ? label : `${label}, ${date.getUTCFullYear()}`;
 }

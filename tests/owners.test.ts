@@ -65,7 +65,7 @@ describe("owner page parameters", () => {
   });
 
   test("tabs: Contributions for people, People for organizations", () => {
-    expect(ownerTabs("User")).toEqual(["overview", "repositories", "contributions", "openhub"]);
+    expect(ownerTabs("User")).toEqual(["overview", "repositories", "contributions", "activity", "openhub"]);
     expect(ownerTabs("Organization")).toEqual(["overview", "repositories", "people", "openhub"]);
   });
 });

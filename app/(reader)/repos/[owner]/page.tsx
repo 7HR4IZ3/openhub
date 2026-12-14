@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
+import { OwnerActivity } from "@/components/owners/owner-activity";
 import { OwnerContributions } from "@/components/owners/owner-contributions";
 import { OwnerOnOpenHub } from "@/components/owners/owner-on-openhub";
 import { OwnerPeople } from "@/components/owners/owner-people";
@@ -72,6 +73,7 @@ export default async function OwnerPage({ params, searchParams }: Props) {
       {tab === "overview" && <OwnerOverview owner={owner} />}
       {tab === "repositories" && <OwnerRepos owner={owner} params={p} />}
       {tab === "contributions" && <OwnerContributions owner={owner} params={p} />}
+      {tab === "activity" && <OwnerActivity owner={owner} />}
       {tab === "people" && <OwnerPeople owner={owner} params={p} />}
       {tab === "openhub" && <OwnerOnOpenHub owner={owner.login} name={owner.name ?? owner.login} />}
     </div>

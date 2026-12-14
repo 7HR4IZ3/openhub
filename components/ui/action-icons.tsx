@@ -359,6 +359,51 @@ export function BranchIcon(p: IconProps) {
   );
 }
 
+/** A commit: a dot on a line. */
+export function CommitIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="3.25" />
+      <path d="M3 12h5.75M15.25 12H21" />
+    </Svg>
+  );
+}
+
+/** A pull request: a branch with an arrow back into the base. */
+export function PullRequestIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="6.5" cy="5.5" r="2" />
+      <circle cx="6.5" cy="18.5" r="2" />
+      <circle cx="17.5" cy="18.5" r="2" />
+      <path d="M6.5 7.5v9M17.5 16.5V10a3 3 0 0 0-3-3H11" />
+      <path d="m13 4.75-2.25 2.25L13 9.25" />
+    </Svg>
+  );
+}
+
+/** A merge: a branch joining the line it came from. */
+export function MergeIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="6.5" cy="5.5" r="2" />
+      <circle cx="6.5" cy="18.5" r="2" />
+      <circle cx="17.5" cy="12" r="2" />
+      <path d="M6.5 7.5v9M6.5 7.5c0 3 3 4.5 9 4.5" />
+    </Svg>
+  );
+}
+
+/** A tag: a release or version. */
+export function TagIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M3.5 12.1V5a1.5 1.5 0 0 1 1.5-1.5h7.1a1.5 1.5 0 0 1 1.06.44l7.4 7.4a1.5 1.5 0 0 1 0 2.12l-7.1 7.1a1.5 1.5 0 0 1-2.12 0l-7.4-7.4a1.5 1.5 0 0 1-.44-1.06z" />
+      <circle cx="8.25" cy="8.25" r="1.5" />
+    </Svg>
+  );
+}
+
 export function PinIcon(p: IconProps) {
   return (
     <Svg {...p}>

@@ -19,6 +19,8 @@ import {
   type RestCommit,
 } from "./history";
 import {
+  ACTIVITY_PAGE,
+  ACTIVITY_PAGES,
   choosePinned,
   contributionStep,
   filterOwnerRepos,
@@ -32,6 +34,7 @@ import {
   type ContributionDay,
   type OwnerKind,
   type OwnerParams,
+  type RawOwnerEvent,
   type Showcase,
 } from "./owners";
 
@@ -908,4 +911,32 @@ export async function getPublicMembers(
   );
   const members = lists.flat().map((m) => ({ login: m.login, avatarUrl: m.avatar_url }));
   return { members, more: (lists.at(-1)?.length ?? 0) === MEMBERS_PAGE };
+}
+
+/**
+ * A person's public events, newest first: GitHub keeps 90 days and at most
+ * 300. Read with the server's token only, so a viewer's own token never
+ * adds anything; events GitHub marks private are dropped all the same.
+ */
+export async function getOwnerEvents(login: string): Promise<RawOwnerEvent[]> {
+  if (!isGitHubLogin(login)) throw new GitHubError("Not found on GitHub.", 404, "not_found");
+  const events: RawOwnerEvent[] = [];
+  for (let page = 1; page <= ACTIVITY_PAGES; page++) {
+    let batch: RawOwnerEvent[];
+    try {
+      const res = await gh(`/users/${login}/events/public?per_page=${ACTIVITY_PAGE}&page=${page}`, {
+        revalidate: 1800,
+        serverOnly: true,
+      });
+      batch = (await res.json()) as RawOwnerEvent[];
+    } catch (e) {
+      // A later page past what GitHub keeps fails; what was read stands.
+      if (page === 1) throw e;
+      break;
+    }
+    if (!Array.isArray(batch)) break;
+    events.push(...batch.filter((e) => e.public !== false));
+    if (batch.length < ACTIVITY_PAGE) break;
+  }
+  return events;
 }

@@ -1,8 +1,8 @@
 # Plan: GitHub owner pages (F53)
 
 Proposed December 2026, on the owner's request. Scheduled the same month:
-the owner took the recommended answers to questions 1 and 2, and 6.5
-waits until they have seen the rest.
+the owner took the recommended answers to questions 1 and 2, and asked
+for 6.5 after seeing the rest.
 
 Today a repository's header shows its owner's name as plain text, and
 OpenHub has profiles only for people who signed up (`/u/<login>`). This plan
@@ -191,6 +191,20 @@ requests opened and merged, releases and new repositories, grouped by day,
 each linking into the reader (a push opens the commit's diff, as History
 does). Hidden for organizations.
 
+**As built:** the events are read with the server's token only, 100 a
+page while pages come back full (three at most, GitHub's 300), cached for
+30 minutes; events GitHub marks private are dropped. `groupActivity`
+(`lib/owners.ts`) groups by UTC day, newest first, and folds a day's
+pushes to one branch into one item from the oldest push's `before` to the
+newest head. GitHub has trimmed push payloads (no commit list or count),
+so the count and the last commit's message show only when sent. A push
+opens the compare view `before...head` (a new branch, with no `before`,
+opens its tree at the head); a pull request opens its two ends at full
+SHAs, a fork's head as `owner:sha`; a release opens its tag; a new
+repository opens it. The compare view already reads and posts from each
+changed file, so no separate "post" action was added. Stars, forks,
+comments and issues aren't shown.
+
 ## Order and size
 
 6.1 first (it is the page everything else hangs on), then 6.2 and 6.3,
@@ -199,7 +213,8 @@ only if the owner wants it after seeing the rest.
 
 ## Open questions for the owner (answered)
 
-Answered December 2026: 1, `/repos/<owner>`; 2, link only; 3, after 6.1–6.4.
+Answered December 2026: 1, `/repos/<owner>`; 2, link only; 3, after 6.1–6.4
+(then yes, and it is built).
 
 1. **Address:** `/repos/<owner>` (recommended, mirrors GitHub) or a
    separate prefix such as `/gh/<owner>`?
