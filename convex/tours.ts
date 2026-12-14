@@ -1,4 +1,5 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -23,7 +24,7 @@ import { vFileStep } from "./schema";
 import { canSeeCollection } from "./visibility";
 import { ownerKeyRange } from "../lib/owners";
 import { isGitHubLogin, MAX_COLLECTION_ITEMS, repoKey, splitLines } from "../lib/source";
-import { isPinned, MAX_REPO_TOURS, MAX_STAFF_PICKS, MAX_TOUR_NOTE, parseStepLink } from "../lib/tours";
+import { isPinned, isTourArea, MAX_REPO_TOURS, MAX_STAFF_PICKS, MAX_TOUR_NOTE, parseStepLink } from "../lib/tours";
 
 /*
  * Tours (F38). A tour is a collection read one step at a time in the
@@ -42,6 +43,7 @@ export const vTourSummary = v.object({
   itemCount: v.number(),
   owner: vPublicUser,
   tourRepo: v.union(v.object({ owner: v.string(), repo: v.string() }), v.null()),
+  area: v.union(v.string(), v.null()),
 });
 
 /** Your own tour, for adding a step; throws when it isn't yours or isn't a tour. */
@@ -189,6 +191,7 @@ async function summaries(ctx: QueryCtx, viewerId: Id<"users"> | null, rows: Doc<
       itemCount: c.itemCount,
       owner: toPublicUser(owner),
       tourRepo: c.tourRepo ? { owner: c.tourRepo.owner, repo: c.tourRepo.repo } : null,
+      area: c.area ?? null,
     });
   }
   return out;
@@ -255,6 +258,40 @@ export const setStaffPick = mutation({
       throw new ConvexError("Only a public tour can be a staff pick.");
     }
     await ctx.db.patch(collectionId, { staffPickAt: picked ? Date.now() : null });
+    return null;
+  },
+});
+
+/**
+ * The tour library (`/explore/tours`): every public tour, staff picks first
+ * in the order they were picked, then the rest newest first. With an area,
+ * only that area's tours. Anyone can read it, signed in or not.
+ */
+export const library = query({
+  args: { area: v.union(v.string(), v.null()), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(vTourSummary),
+  handler: async (ctx, { area, paginationOpts }) => {
+    const viewerId = await getAuthUserId(ctx);
+    const rows = isTourArea(area)
+      ? ctx.db
+          .query("collections")
+          .withIndex("by_tour_area", (q) => q.eq("isTour", true).eq("listed", true).eq("area", area))
+      : ctx.db.query("collections").withIndex("by_staff_pick", (q) => q.eq("isTour", true).eq("listed", true));
+    const result = await rows.order("desc").paginate(paginationOpts);
+    return { ...result, page: await summaries(ctx, viewerId, result.page) };
+  },
+});
+
+/** Admins only: files a tour under one of the library's areas, or under none. */
+export const setArea = mutation({
+  args: { collectionId: v.id("collections"), area: v.union(v.string(), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, { collectionId, area }) => {
+    await requireRole(ctx, "admin");
+    const collection = await ctx.db.get(collectionId);
+    if (collection === null || !collection.isTour) throw new ConvexError("That tour doesn't exist.");
+    if (area !== null && !isTourArea(area)) throw new ConvexError("That isn't one of the library's areas.");
+    await ctx.db.patch(collectionId, { area });
     return null;
   },
 });

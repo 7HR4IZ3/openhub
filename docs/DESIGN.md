@@ -807,6 +807,13 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   reads, and a repository's page lists its public tours above Discussion;
   each row has the tour icon, the title in Newsreader, two lines of
   description, and the author, steps and (on Explore) the repository.
+  Explore's Tours ends with an accent "All tours ›" row like Good first
+  reads' "more" row. The library (`/explore/tours`) has a header with the
+  back arrow, the tour icon and "Tours", "Codebases explained one file at a
+  time" under it, then a row of filter chips (All, then the ten areas,
+  scrolling sideways on phones) and the same tour rows, twenty at a time
+  with the accent chevron for more. The landing page's top bar and footer
+  link "Tours" beside Explore.
 - **Maintainer badges** (F47, `components/posts/role-badge.tsx`): an
   outline shield with a check, 16px, right after the author's name in both
   post headers and in a repository's People tab, before the @login. Accent

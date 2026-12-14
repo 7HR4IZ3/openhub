@@ -5,7 +5,15 @@ each working session.
 
 ## Status (December 2026)
 
-- Newest: search and link previews. Links to the site showed a blank card
+- Newest: the tour library. Fifty tours of well-known public repositories
+  (Lua, SQLite, Redis, Linux, git, React, DOOM, nanoGPT, WireGuard and
+  more), ten areas of five or so each, written in `convex/tourSeedData.ts`
+  and stored by running `tourSeed:run` with the owner's login once after
+  deploying (LAUNCH, "Tour library"). `/explore/tours` lists every public
+  tour with area chips and is open to signed-out visitors; Explore and the
+  landing page link it (ARCHITECTURE, "Tour library").
+
+- Before that: search and link previews. Links to the site showed a blank card
   on X: there was no share image for the landing page and no
   `metadataBase`. Now `app/opengraph-image.tsx` draws a site card,
   `lib/site.ts` decides the public origin, and the site has robots.txt, a

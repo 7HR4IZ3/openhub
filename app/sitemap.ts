@@ -11,5 +11,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${origin}/`, changeFrequency: "daily", priority: 1 },
     { url: `${origin}/explore`, changeFrequency: "hourly", priority: 0.8 },
     { url: `${origin}/explore/reads`, changeFrequency: "daily", priority: 0.6 },
+    { url: `${origin}/explore/tours`, changeFrequency: "daily", priority: 0.7 },
   ];
 }

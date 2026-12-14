@@ -835,12 +835,15 @@ export default defineSchema({
     tourRepo: v.optional(v.union(v.object({ owner: v.string(), repo: v.string(), repoKey: v.string() }), v.null())),
     /** When an admin made this tour a staff pick, shown on Explore; null or absent otherwise. */
     staffPickAt: v.optional(v.union(v.number(), v.null())),
+    /** The tour library's area (`TOUR_AREAS` in lib/tours.ts); null or absent when it has none. */
+    area: v.optional(v.union(v.string(), v.null())),
   })
     .index("by_owner", ["ownerId"])
     .index("by_owner_slug", ["ownerId", "slug"])
     .index("by_owner_listed", ["ownerId", "listed"])
     .index("by_tour_repo", ["isTour", "tourRepo.repoKey", "listed"])
-    .index("by_staff_pick", ["isTour", "listed", "staffPickAt"]),
+    .index("by_staff_pick", ["isTour", "listed", "staffPickAt"])
+    .index("by_tour_area", ["isTour", "listed", "area", "staffPickAt"]),
 
   /** One entry of a collection, ordered by `position` (midpoints on a move). */
   collectionItems: defineTable({

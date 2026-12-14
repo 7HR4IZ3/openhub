@@ -70,6 +70,9 @@ function TopBar() {
         <Wordmark />
       </Link>
       <nav className="wl-top-nav" aria-label="Get started">
+        <Link href="/explore/tours" className="wl-top-link">
+          Tours
+        </Link>
         <Link href="/explore" className="wl-top-link">
           Explore
         </Link>
@@ -682,6 +685,7 @@ function Finale() {
       </PointerField>
       <nav className="wl-foot" aria-label="More">
         <Link href="/explore">Explore</Link>
+        <Link href="/explore/tours">Tours</Link>
         <Link href="/signin">Sign in</Link>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load, so the proxy can set the browse cookie */}
         <a href="/?browse">Home feed</a>

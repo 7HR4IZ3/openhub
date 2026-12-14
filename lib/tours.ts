@@ -58,3 +58,31 @@ export function parseStepNumber(value: string): number | null {
 export function isPinned(ref: string): boolean {
   return isFullSha(ref);
 }
+
+/** Tours shown per page of the library (`/explore/tours`). */
+export const TOUR_LIBRARY_PAGE = 20;
+
+/** The library's areas, in the order its filter chips show them. */
+export const TOUR_AREAS = [
+  { slug: "languages", label: "Languages" },
+  { slug: "databases", label: "Databases" },
+  { slug: "systems", label: "Systems" },
+  { slug: "networking", label: "Networking" },
+  { slug: "web", label: "Web" },
+  { slug: "graphics", label: "Graphics and games" },
+  { slug: "tools", label: "Tools" },
+  { slug: "ml", label: "Machine learning" },
+  { slug: "security", label: "Security" },
+  { slug: "algorithms", label: "Algorithms" },
+] as const;
+
+export type TourArea = (typeof TOUR_AREAS)[number]["slug"];
+
+export function isTourArea(value: unknown): value is TourArea {
+  return typeof value === "string" && TOUR_AREAS.some((a) => a.slug === value);
+}
+
+/** An area's label, or null when the slug isn't an area. */
+export function tourAreaLabel(slug: string | null): string | null {
+  return TOUR_AREAS.find((a) => a.slug === slug)?.label ?? null;
+}

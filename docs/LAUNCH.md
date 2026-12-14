@@ -516,6 +516,27 @@ after a deploy that touches it.
       on Explore under Tours. The repository's page lists the tour above
       Discussion.
 
+### Tour library
+
+- [ ] No migration: `area` is optional. Deploy (the new `by_tour_area`
+      index builds on deploy), then sign in once on production with the
+      account the tours should belong to, and run:
+      `npx convex run --prod tourSeed:run '{"login":"<that GitHub login>"}'`.
+      It prints `created`, `skipped` and `failed`; expect fifty created and
+      nothing failed. A failure names the tour and why (a repository gone
+      private, a file moved); running it again only adds what is missing.
+      It takes a minute or two: it fetches about 300 files from GitHub.
+- [ ] Explore shows twelve tours under Tours, DOOM first, and "All tours"
+      under them. `/explore/tours` signed out lists fifty, twenty at a time;
+      each chip shows only its area (Databases: SQLite, Redis, LevelDB,
+      bbolt).
+- [ ] Open a few tours and step through them: each step's lines are
+      selected in the reader and the note reads against the code. Spot-check
+      a long file (stb_image.h, sqlite's btree.c) and a tour on a branch
+      other than main (Redis on unstable, xv6 on riscv, libuv on v1.x).
+- [ ] The landing page's top bar and footer link Tours; `/sitemap.xml`
+      lists `/explore/tours`.
+
 ### GitHub owner pages (F53)
 
 - [ ] No migration. `GITHUB_API_TOKEN` should be set on Vercel: owner
@@ -760,10 +781,10 @@ after a deploy that touches it.
 - [ ] Paste the site, a post and a profile into a new X post (or a preview
       tool such as opengraph.xyz): each shows its large
       card. X keeps a card for about a week; to see a new one sooner, share
-      `https://<site>/?v=2`.
+      the link with a query you haven't used before (`https://<site>/?v=3`, then `?v=4`).
 - [ ] `https://<site>/robots.txt` lists the disallowed paths and a
       `Sitemap:` on the production domain; `/sitemap.xml` lists `/`,
-      `/explore` and `/explore/reads`. On a preview deployment robots.txt
+      `/explore`, `/explore/reads` and `/explore/tours`. On a preview deployment robots.txt
       reads `Disallow: /`.
 - [ ] `curl -sI https://<site>/compose` shows `x-robots-tag: noindex, nofollow`.
 - [ ] Optional: add the site to Google Search Console and submit

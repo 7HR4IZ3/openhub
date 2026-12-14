@@ -1,12 +1,15 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import { Avatar } from "@/components/ui/avatar";
-import { TourIcon } from "@/components/ui/action-icons";
+import { ChevronDownIcon, TourIcon } from "@/components/ui/action-icons";
 import { SectionTitle } from "@/components/ui/section-title";
+import { ShowMore } from "@/components/ui/show-more";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TOUR_LIBRARY_PAGE } from "@/lib/tours";
 
 type Tour = FunctionReturnType<typeof api.tours.staffPicks>[number];
 
@@ -58,7 +61,43 @@ export function StaffPickTours() {
       </SectionTitle>
       <p className="-mt-1 px-4 pb-2 text-[13px] text-ink-3">Codebases explained one file at a time.</p>
       <TourRows tours={tours} showRepo />
+      <Link
+        href="/explore/tours"
+        className="flex w-full items-center justify-center gap-1 border-t border-line py-3 text-[14px] font-medium text-accent hover:bg-sunken/60"
+      >
+        All tours
+        <ChevronDownIcon className="size-[18px] -rotate-90" />
+      </Link>
     </section>
+  );
+}
+
+/** The tour library (`/explore/tours`): every public tour, or one area's, a page at a time. */
+export function TourLibrary({ area }: { area: string | null }) {
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.tours.library,
+    { area },
+    { initialNumItems: TOUR_LIBRARY_PAGE },
+  );
+  if (status === "LoadingFirstPage") {
+    return (
+      <div className="space-y-3 px-4 py-5" aria-hidden>
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-16 w-full" />
+      </div>
+    );
+  }
+  if (results.length === 0) {
+    return <p className="px-4 py-12 text-center text-sm text-ink-2">No tours here yet.</p>;
+  }
+  return (
+    <>
+      <TourRows tours={results} showRepo />
+      {status === "CanLoadMore" && (
+        <ShowMore onClick={() => loadMore(TOUR_LIBRARY_PAGE)} label="More tours" className="border-t border-line" />
+      )}
+    </>
   );
 }
 

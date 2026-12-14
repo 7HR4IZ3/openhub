@@ -738,6 +738,25 @@ only skips blocked pairs, to keep feeds dense.
   `staffPickAt`), newest pick first. `tours.setStaffPick` is admin-only and
   takes only listed tours; a pick that is made private leaves Explore and
   comes back if it is made public again.
+- **Tour library.** `collections.area` (optional; one of `TOUR_AREAS` in
+  `lib/tours.ts`) files a tour under an area; `tours.setArea` is
+  admin-only. `tours.library` is a paginated public query: with no area it
+  reads `by_staff_pick` descending (picks in pick order, then every other
+  listed tour, newest first), with an area `by_tour_area` (`isTour`,
+  `listed`, `area`, `staffPickAt`); rows pass `canSeeCollection` like every
+  tour list. `/explore/tours` (`app/(social)/explore/tours`) renders the
+  chips on the server and `TourLibrary` pages through the query.
+  The starting tours live in `convex/tourSeedData.ts`: fifty tours, each
+  pinned to a full commit SHA with its ranges checked when written.
+  `tourSeed.run` (an internal action the owner runs once) finds the account
+  by login, skips a tour whose slug it already has, checks the repository is
+  public (with the owner's token when they have one) and fetches every file
+  at the SHA to check each range, then `tourSeed.insertTour` stores the tour
+  public and listed with its area and steps. Every seeded tour gets a
+  `staffPickAt` a second apart so the file's order holds; Explore shows the
+  first twelve. Mentions in the notes notify nobody: they quote code, where
+  `@` is a decorator. Every file is under the reader's 1 MB limit
+  (`getContents`), which is why QuickJS's 2.2 MB `quickjs.c` was left out.
 - **Maintainer badges (F47).** `repoRoles` keeps one row per repository
   and person (`by_pair`), with a role of `owner`, `member`, `contributor` or
   null, and `checkedAt` (`by_checked`). Publishing a post about a
@@ -858,7 +877,7 @@ only skips blocked pairs, to keep feeds dense.
   each of those reads GitHub on our token and the code lives on GitHub
   anyway. Repository front pages, posts, people, collections, topics and
   Explore stay open. `PRIVATE_PATHS` also answer `X-Robots-Tag: noindex,
-  nofollow` (`next.config.ts`). Off production (`VERCEL_ENV` other than
+nofollow` (`next.config.ts`). Off production (`VERCEL_ENV` other than
   `production`), robots.txt disallows everything and every page is
   `noindex` (`isIndexable`).
 - **Sitemap.** `app/sitemap.ts` lists `/`, `/explore` and `/explore/reads`;
