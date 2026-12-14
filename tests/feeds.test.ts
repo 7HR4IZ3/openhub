@@ -35,7 +35,13 @@ async function followersOf(t: T, followeeId: Id<"users">, n: number) {
 
 async function feedCount(t: T, ownerId: Id<"users">) {
   return await t.run(
-    async (ctx) => (await ctx.db.query("feedItems").withIndex("by_owner", (q) => q.eq("ownerId", ownerId)).collect()).length,
+    async (ctx) =>
+      (
+        await ctx.db
+          .query("feedItems")
+          .withIndex("by_owner", (q) => q.eq("ownerId", ownerId))
+          .collect()
+      ).length,
   );
 }
 
@@ -130,7 +136,14 @@ describe("following feed", () => {
     const bob = await makeUser(t);
     const postId = await makePost(t, ada);
     await t.run((ctx) =>
-      ctx.db.insert("feedItems", { ownerId: bob, postId, reason: "author", actorId: ada, repoKey: null, at: Date.now() }),
+      ctx.db.insert("feedItems", {
+        ownerId: bob,
+        postId,
+        reason: "author",
+        actorId: ada,
+        repoKey: null,
+        at: Date.now(),
+      }),
     );
     await t.run((ctx) => ctx.db.patch(postId, { removedAt: Date.now(), removedReason: "moderator" }));
     expect((await asUser(t, bob).query(api.feeds.following, { paginationOpts: page })).page).toEqual([]);
@@ -192,6 +205,9 @@ describe("for you", () => {
     expect(score({ ...base, ageHours: 1 })).toBeGreaterThan(score({ ...base, ageHours: 10 }));
     expect(score({ ...base, followsAuthor: true })).toBeCloseTo(score(base) * 1.6);
     expect(score({ ...base, followsRepo: true })).toBeCloseTo(score(base) * 1.4);
+    // A star counts less than a follow, and not on top of one.
+    expect(score({ ...base, starredRepo: true })).toBeCloseTo(score(base) * 1.2);
+    expect(score({ ...base, followsRepo: true, starredRepo: true })).toBeCloseTo(score(base) * 1.4);
     expect(score({ ...base, engaged: true })).toBeCloseTo(score(base) * 0.3);
     expect(bucketOf(10 * 60 * 1000 + 5)).toBe(10 * 60 * 1000);
   });
@@ -219,6 +235,25 @@ describe("for you", () => {
     result = await t.query(api.feeds.forYou, { bucket, limit: 1 });
     expect(result.posts).toHaveLength(1);
     expect(result.hasMore).toBe(true);
+  });
+
+  it("ranks posts about repositories you starred on GitHub higher", async () => {
+    const t = setup();
+    const ada = await makeUser(t, { login: "ada" });
+    const viewer = await makeUser(t, { login: "viewer" });
+    await makePost(t, ada, { body: "starred", repoKey: repoKey("Ana", "Tempo") });
+    vi.advanceTimersByTime(10 * 60 * 1000);
+    await makePost(t, ada, { body: "newer", repoKey: repoKey("lantern-labs", "wick") });
+    const bucket = bucketOf(Date.now());
+    expect((await asUser(t, viewer).query(api.feeds.forYou, { bucket, limit: 10 })).posts[0]?.body).toBe("newer");
+    await t.mutation(internal.network.record, {
+      userId: viewer,
+      following: [],
+      followers: [],
+      starred: ["ana/tempo"],
+      announce: false,
+    });
+    expect((await asUser(t, viewer).query(api.feeds.forYou, { bucket, limit: 10 })).posts[0]?.body).toBe("starred");
   });
 
   it("falls back to older posts when the last 72 hours are quiet", async () => {

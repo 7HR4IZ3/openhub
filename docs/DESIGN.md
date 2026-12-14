@@ -520,6 +520,11 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   "Show all N" in accent for the rest; and "Follow N" for the ticked ones.
   The result replaces the line ("Following 4 people from GitHub.", or
   nobody here yet), and the card goes when nobody is left or it is closed.
+  Starred repositories discussed here (8.2) follow as a second list under
+  "Repositories you starred, discussed here": a 32px outlined square with
+  the repository glyph, `owner/repo` in mono and "N followers here", and
+  "Follow N repositories". With no people, the repositories are the card
+  and its title says so.
 - **Joined notification** (F55): the GitHub mark in ink-2 as the kind icon,
   "Ana Lima joined OpenHub", "You follow them on GitHub" in ink-3 under
   it, and a Follow pill on the right when it is about one person.

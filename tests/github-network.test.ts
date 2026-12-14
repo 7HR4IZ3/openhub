@@ -1,8 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { canScan, followAllLabel, githubAccountIds, networkPageUrl, SCAN_EVERY } from "@/lib/github-network";
-import { asUser, makeUser, setup, type T } from "./helpers";
+import {
+  canScan,
+  followAllLabel,
+  githubAccountIds,
+  networkPageUrl,
+  SCAN_EVERY,
+  starredNames,
+  starredPageUrl,
+} from "@/lib/github-network";
+import { repoKey } from "@/lib/source";
+import { asUser, makePost, makeUser, setup, type T } from "./helpers";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -39,6 +48,21 @@ describe("GitHub network helpers", () => {
     expect(canScan(1000, 1000 + SCAN_EVERY)).toBe(true);
     expect(followAllLabel(0)).toBe("Follow");
     expect(followAllLabel(3)).toBe("Follow 3");
+  });
+
+  it("reads public starred repositories only", () => {
+    expect(
+      starredNames([
+        { full_name: "ana/tempo", private: false },
+        { full_name: "ana/tempo", private: false },
+        { full_name: "ana/secret", private: true },
+        { full_name: "lantern-labs/wick.js", private: false },
+        { full_name: "../etc", private: false },
+        { full_name: "no-private-flag" },
+      ]),
+    ).toEqual(["ana/tempo", "lantern-labs/wick.js"]);
+    expect(starredNames(null)).toEqual([]);
+    expect(starredPageUrl("ana", 3)).toBe("https://api.github.com/users/ana/starred?per_page=100&page=3");
   });
 });
 
@@ -137,7 +161,7 @@ describe("bringing a GitHub network over", () => {
     const t = setup();
     const ana = await makeUser(t, { login: "ana" });
     expect(await t.query(api.network.card, {})).toBeNull();
-    expect(await asUser(t, ana).query(api.network.card, {})).toEqual({ checked: false, people: [] });
+    expect(await asUser(t, ana).query(api.network.card, {})).toEqual({ checked: false, people: [], repos: [] });
     await asUser(t, ana).mutation(api.network.dismiss, {});
     expect(await asUser(t, ana).query(api.network.card, {})).toBeNull();
     // A later import keeps it closed.
@@ -154,12 +178,64 @@ describe("bringing a GitHub network over", () => {
   });
 });
 
+describe("starred repositories", () => {
+  it("offers the ones discussed here that you don't follow, and follows only those", async () => {
+    const t = setup();
+    const ana = await makeUser(t, { login: "ana" });
+    const kenji = await makeUser(t, { login: "kenji" });
+    await makePost(t, kenji, { repoKey: repoKey("ana", "tempo") });
+    await makePost(t, kenji, { repoKey: repoKey("lantern-labs", "wick") });
+    await makePost(t, kenji, { repoKey: repoKey("theo", "gone"), removedAt: 1, removedReason: "author" });
+    await t.mutation(internal.network.record, {
+      userId: ana,
+      following: [],
+      followers: [],
+      starred: ["Ana/Tempo", "lantern-labs/wick", "theo/gone", "maya-r/quiet"],
+      announce: false,
+    });
+    const card = await asUser(t, ana).query(api.network.card, {});
+    expect(card?.repos.map((r) => `${r.owner}/${r.repo}`)).toEqual(["Ana/Tempo", "lantern-labs/wick"]);
+
+    await asUser(t, ana).mutation(api.privacy.muteRepo, { owner: "lantern-labs", repo: "wick", muted: true });
+    expect((await asUser(t, ana).query(api.network.card, {}))?.repos).toHaveLength(1);
+
+    // Not starred, or starred but never discussed: not followed.
+    const n = await asUser(t, ana).mutation(api.network.followRepos, {
+      names: ["ana/tempo", "maya-r/quiet", "someone/else"],
+    });
+    expect(n).toBe(1);
+    const status = await asUser(t, ana).query(api.repos.status, { owner: "ana", repo: "tempo" });
+    expect(status).toEqual({ followerCount: 1, viewerFollows: true });
+    expect((await asUser(t, ana).query(api.network.card, {}))?.repos).toEqual([]);
+  });
+
+  it("keeps earlier stars when a read leaves them out", async () => {
+    const t = setup();
+    const ana = await makeUser(t, { login: "ana" });
+    const write = (starred?: string[]) =>
+      t.mutation(internal.network.record, { userId: ana, following: [], followers: [], starred, announce: false });
+    await write(["ana/tempo"]);
+    await write(undefined);
+    const row = await t.run((ctx) =>
+      ctx.db
+        .query("githubImports")
+        .withIndex("by_user", (q) => q.eq("userId", ana))
+        .unique(),
+    );
+    expect(row?.starred).toEqual(["ana/tempo"]);
+  });
+});
+
 /** A fake GitHub: who each login follows and is followed by, by account id. */
-function stubNetwork(lists: Record<string, { following?: number[]; followers?: number[] }>) {
+function stubNetwork(lists: Record<string, { following?: number[]; followers?: number[]; starred?: string[] }>) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (input: string | URL) => {
     const url = String(input);
     calls.push(url);
+    const stars = url.match(/^https:\/\/api\.github\.com\/users\/([^/]+)\/starred\?per_page=100&page=1$/);
+    if (stars && lists[stars[1]!]?.starred) {
+      return Response.json(lists[stars[1]!]!.starred!.map((full_name) => ({ full_name, private: false })));
+    }
     const m = url.match(/^https:\/\/api\.github\.com\/users\/([^/]+)\/(following|followers)\?per_page=100&page=(\d+)$/);
     const entry = m ? lists[m[1]!] : undefined;
     if (!m || !entry) return new Response("", { status: 404 });
@@ -176,12 +252,20 @@ describe("reading GitHub", () => {
     const t = setup();
     const kenji = await makeUser(t, { login: "kenji" });
     const k = Number(await githubIdOf(t, kenji));
-    const calls = stubNetwork({ ana: { following: [k, 5], followers: [k] } });
+    const calls = stubNetwork({ ana: { following: [k, 5], followers: [k], starred: ["ana/tempo"] } });
     const ana = await t.mutation(internal.users.createUser, {
       method: { name: "github", profile: { id: "424242", login: "ana", emailVerified: false } },
     });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
-    expect(calls).toHaveLength(2);
+    // Following, followers, then stars.
+    expect(calls).toHaveLength(3);
+    const row = await t.run((ctx) =>
+      ctx.db
+        .query("githubImports")
+        .withIndex("by_user", (q) => q.eq("userId", ana))
+        .unique(),
+    );
+    expect(row?.starred).toEqual(["ana/tempo"]);
     expect((await asUser(t, ana).query(api.network.card, {}))?.people.map((p) => p.user.login)).toEqual(["kenji"]);
     expect(await joinedFor(t, kenji)).toHaveLength(1);
   });
@@ -195,8 +279,9 @@ describe("reading GitHub", () => {
     const calls = stubNetwork({ ana: { following: [...many.slice(0, 250), k, ...many.slice(250)], followers: [k] } });
 
     expect(await asUser(t, ana).action(api.network.scan, {})).toEqual({ matched: 1 });
-    // Five pages of following, none of followers.
-    expect(calls).toHaveLength(5);
+    // Five pages of following, none of followers, then stars.
+    expect(calls.filter((c) => c.includes("/following?"))).toHaveLength(5);
+    expect(calls.some((c) => c.includes("/followers?"))).toBe(false);
     expect(await joinedFor(t, kenji)).toHaveLength(0);
     await expect(asUser(t, ana).action(api.network.scan, {})).rejects.toThrow(/tomorrow/);
   });
@@ -206,6 +291,6 @@ describe("reading GitHub", () => {
     const ana = await makeUser(t, { login: "ana" });
     stubNetwork({});
     await expect(asUser(t, ana).action(api.network.scan, {})).rejects.toThrow(/didn't answer/);
-    expect(await asUser(t, ana).query(api.network.card, {})).toEqual({ checked: false, people: [] });
+    expect(await asUser(t, ana).query(api.network.card, {})).toEqual({ checked: false, people: [], repos: [] });
   });
 });

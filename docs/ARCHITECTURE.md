@@ -57,7 +57,8 @@ small, pinned code excerpts that posts quote.
   GitHub method and refreshed on every sign-in. `githubFindable` (F55)
   opts out of being found by people who follow them on GitHub.
 - `githubImports` (F55): per person, the members they follow on GitHub
-  (`following`), when GitHub was read (`checkedAt`) and whether the home
+  (`following`), the public repositories they starred (`starred`), when
+  GitHub was read (`checkedAt`) and whether the home
   card was closed (`dismissedAt`). Index `by_user`.
 - `posts`: top-level posts and replies (`isReply`, `replyToId`, `rootId`),
   `body`, `sources` (pinned excerpts), `repoKey`, `quoteOfId`, and
@@ -893,6 +894,17 @@ row, at most 50, spending one token of the `follow` limit. `dismiss`
 closes the card (creating the row if GitHub was never read). Nothing is
 followed without the person pressing Follow, and nothing is written to
 GitHub. Pure helpers are in `lib/github-network.ts`.
+
+Stars (8.2): the same read takes up to three pages of
+`/users/<login>/starred`, keeps public repositories only (`starredNames`)
+as `owner/repo` on `githubImports.starred` (at most 300). `feeds.forYou`
+reads that row once and passes `starredRepo` to `score`, ×1.2 when the
+viewer doesn't follow the repository (a follow is ×1.4). The card also
+lists up to 10 starred repositories with a visible top-level post
+(`posts.by_repo_kind`) that the viewer neither follows nor mutes;
+`network.followRepos` follows only repositories on the caller's own list
+that have been discussed here, so they are known to be public, for one
+`follow` token.
 
 ## Landing page
 

@@ -906,6 +906,8 @@ export default defineSchema({
     userId: v.id("users"),
     /** Members they follow on GitHub, in GitHub's order, at most 200. */
     following: v.array(v.id("users")),
+    /** Public repositories they starred on GitHub, as `owner/repo`, at most 300 (8.2). */
+    starred: v.optional(v.array(v.string())),
     /** When GitHub was last read; null when they dismissed the card before it ever was. */
     checkedAt: v.union(v.number(), v.null()),
     /** When they closed the home feed's card. */

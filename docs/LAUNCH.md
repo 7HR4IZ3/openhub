@@ -594,6 +594,11 @@ after a deploy that touches it.
       reads GitHub once, and a second try the same day says to try
       tomorrow. × closes the card for good.
 - [ ] Check the card at 390px, 768px and 1440px in light and dark.
+- [ ] (8.2) Star a repository on GitHub that has posts here, then sign up
+      (or Find): the card lists it under "Repositories you starred,
+      discussed here", and Follow follows it. A new post about it sits
+      higher in For you than an equally busy one about a repository you
+      neither follow nor starred.
 
 ### Tagging people (F54)
 

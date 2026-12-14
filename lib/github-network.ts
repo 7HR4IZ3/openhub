@@ -11,6 +11,10 @@ export const NETWORK_PAGES = 5;
 export const MAX_KEPT = 200;
 /** People followed at once from the card. */
 export const MAX_FOLLOW_ALL = 50;
+/** Pages read of someone's stars (8.2): at most 300 repositories. */
+export const STAR_PAGES = 3;
+/** Starred repositories with discussion offered on the card, and followed at once. */
+export const MAX_STAR_REPOS = 10;
 /** A scan can run again after this long. */
 export const SCAN_EVERY = 24 * 60 * 60 * 1000;
 
@@ -32,6 +36,26 @@ export function githubAccountIds(page: unknown): string[] {
 /** The URL of one page of someone's following or followers list. */
 export function networkPageUrl(login: string, list: "following" | "followers", page: number): string {
   return `https://api.github.com/users/${encodeURIComponent(login)}/${list}?per_page=${GITHUB_PAGE}&page=${page}`;
+}
+
+/**
+ * The public repositories in one page of `/users/{login}/starred`, as
+ * `owner/repo` in GitHub's case, without repeats. Private ones (which a
+ * person's own token could list) and anything malformed are left out.
+ */
+export function starredNames(page: unknown): string[] {
+  if (!Array.isArray(page)) return [];
+  const names = new Set<string>();
+  for (const item of page) {
+    const repo = item as { full_name?: unknown; private?: unknown } | null;
+    if (repo?.private !== false || typeof repo.full_name !== "string") continue;
+    if (/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo.full_name)) names.add(repo.full_name);
+  }
+  return [...names];
+}
+
+export function starredPageUrl(login: string, page: number): string {
+  return `https://api.github.com/users/${encodeURIComponent(login)}/starred?per_page=${GITHUB_PAGE}&page=${page}`;
 }
 
 /** Whether a scan may run again: never ran, or ran at least `SCAN_EVERY` ago. */

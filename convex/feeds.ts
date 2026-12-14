@@ -7,7 +7,7 @@ import { requireUser } from "./guards";
 import { postCounts, vPostView } from "./model";
 import { BUCKET_MS, bucketOf, score, WINDOW_HOURS } from "./ranking";
 import { toVisibleViews, ViewerRules } from "./visibility";
-import { MAX_POST_TAGS, MAX_TAG_FOLLOWS } from "../lib/source";
+import { MAX_POST_TAGS, MAX_TAG_FOLLOWS, repoKey } from "../lib/source";
 
 const HOUR = 60 * 60 * 1000;
 /** Home feeds apply the viewer's mutes. */
@@ -113,6 +113,18 @@ export const forYou = query({
                 .take(MAX_TAG_FOLLOWS)
             ).map((f) => f.tag),
           );
+    // Repositories the viewer starred on GitHub (F55), read once.
+    const starred = new Set<string>();
+    if (viewerId !== null) {
+      const row = await ctx.db
+        .query("githubImports")
+        .withIndex("by_user", (q) => q.eq("userId", viewerId))
+        .unique();
+      for (const name of row?.starred ?? []) {
+        const [owner, repo] = name.split("/");
+        if (owner && repo) starred.add(repoKey(owner, repo));
+      }
+    }
     const follows = new Map<Id<"users">, boolean>();
     const repoFollows = new Map<string, boolean>();
     const scored: { post: Doc<"posts">; value: number }[] = [];
@@ -167,6 +179,7 @@ export const forYou = query({
           ageHours: (now - post._creationTime) / HOUR,
           followsAuthor,
           followsRepo,
+          starredRepo: post.repoKey !== null && starred.has(post.repoKey),
           followsTag,
           engaged,
         }),

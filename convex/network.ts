@@ -17,9 +17,14 @@ import {
   GITHUB_PAGE,
   MAX_FOLLOW_ALL,
   MAX_KEPT,
+  MAX_STAR_REPOS,
   NETWORK_PAGES,
   networkPageUrl,
+  STAR_PAGES,
+  starredNames,
+  starredPageUrl,
 } from "../lib/github-network";
+import { repoKey } from "../lib/source";
 
 /*
  * Bring your GitHub network (F55, 8.1). At sign-up OpenHub reads who the
@@ -27,7 +32,8 @@ import {
  * members by GitHub id. The first become a list on the home feed to follow
  * in one go; the second are told the newcomer joined. Nothing is followed
  * until the person chooses, and `users.githubFindable` lets anyone stay out
- * of both.
+ * of both. The same read keeps the repositories they starred (8.2), which
+ * rank higher in For you and, when discussed here, are offered to follow.
  */
 
 async function importRow(ctx: QueryCtx, userId: Id<"users">): Promise<Doc<"githubImports"> | null> {
@@ -75,7 +81,25 @@ async function readList(
   return [...new Set(ids)];
 }
 
-/** Reads the person's GitHub network and records it. Null when GitHub didn't answer. */
+/** Up to `STAR_PAGES` pages of someone's public stars; empty when GitHub doesn't answer. */
+async function readStars(login: string, token: UserToken | null): Promise<string[]> {
+  const names: string[] = [];
+  for (let page = 1; page <= STAR_PAGES; page++) {
+    let res: Response;
+    try {
+      res = await githubApi(starredPageUrl(login, page), token);
+    } catch {
+      break;
+    }
+    if (!res.ok) break;
+    const body: unknown = await res.json();
+    names.push(...starredNames(body));
+    if (!Array.isArray(body) || body.length < GITHUB_PAGE) break;
+  }
+  return [...new Set(names)];
+}
+
+/** Reads the person's GitHub network and stars, and records them. Null when GitHub didn't answer. */
 async function importNetwork(
   ctx: ActionCtx,
   userId: Id<"users">,
@@ -86,7 +110,8 @@ async function importNetwork(
   const following = await readList(login, "following", token);
   if (following === null) return null;
   const followers = announce ? ((await readList(login, "followers", token)) ?? []) : [];
-  return await ctx.runMutation(internal.network.record, { userId, following, followers, announce });
+  const starred = await readStars(login, token);
+  return await ctx.runMutation(internal.network.record, { userId, following, followers, starred, announce });
 }
 
 // ------------------------------------------------------------------ internal
@@ -125,10 +150,12 @@ export const record = internalMutation({
     userId: v.id("users"),
     following: v.array(v.string()),
     followers: v.array(v.string()),
+    /** Public repositories they starred, as `owner/repo`. Left out, the stored ones stay. */
+    starred: v.optional(v.array(v.string())),
     announce: v.boolean(),
   },
   returns: v.object({ matched: v.number(), announced: v.number() }),
-  handler: async (ctx, { userId, following, followers, announce }) => {
+  handler: async (ctx, { userId, following, followers, starred, announce }) => {
     const me = await ctx.db.get(userId);
     if (me === null) return { matched: 0, announced: 0 };
     const matched: Id<"users">[] = [];
@@ -137,11 +164,18 @@ export const record = internalMutation({
       const user = await byGithubId(ctx, githubId);
       if (user && user._id !== userId) matched.push(user._id);
     }
+    const stars = starred === undefined ? {} : { starred: [...new Set(starred)].slice(0, STAR_PAGES * GITHUB_PAGE) };
     const row = await importRow(ctx, userId);
     if (row === null) {
-      await ctx.db.insert("githubImports", { userId, following: matched, checkedAt: Date.now(), dismissedAt: null });
+      await ctx.db.insert("githubImports", {
+        userId,
+        following: matched,
+        ...stars,
+        checkedAt: Date.now(),
+        dismissedAt: null,
+      });
     } else {
-      await ctx.db.patch(row._id, { following: matched, checkedAt: Date.now() });
+      await ctx.db.patch(row._id, { following: matched, ...stars, checkedAt: Date.now() });
     }
 
     let announced = 0;
@@ -161,22 +195,60 @@ export const record = internalMutation({
 // ------------------------------------------------------------------ public API
 
 const vNetworkPerson = v.object({ user: vPublicUser, followerCount: v.number() });
+const vNetworkRepo = v.object({ owner: v.string(), repo: v.string(), followerCount: v.number() });
+
+/**
+ * Starred repositories with at least one visible top-level post here that
+ * the viewer doesn't follow or mute, in the order GitHub lists stars
+ * (newest first), at most `MAX_STAR_REPOS`.
+ */
+async function discussedStars(ctx: QueryCtx, rules: ViewerRules, starred: string[]) {
+  const viewerId = rules.viewerId!;
+  const repos = [];
+  for (const name of starred) {
+    if (repos.length >= MAX_STAR_REPOS) break;
+    const [owner, repo] = name.split("/");
+    if (!owner || !repo) continue;
+    const key = repoKey(owner, repo);
+    const followed = await ctx.db
+      .query("repoFollows")
+      .withIndex("by_pair", (q) => q.eq("userId", viewerId).eq("repoKey", key))
+      .unique();
+    if (followed || (await rules.mutedRepo(key))) continue;
+    const posts = await ctx.db
+      .query("posts")
+      .withIndex("by_repo_kind", (q) => q.eq("repoKey", key).eq("isReply", false))
+      .order("desc")
+      .take(5);
+    if (!posts.some((p) => !p.removedAt && !p.heldAt)) continue;
+    const stats = await ctx.db
+      .query("repoStats")
+      .withIndex("by_repo", (q) => q.eq("repoKey", key))
+      .unique();
+    repos.push({ owner: stats?.owner ?? owner, repo: stats?.repo ?? repo, followerCount: stats?.followerCount ?? 0 });
+  }
+  return repos;
+}
 
 /**
  * The home feed's card. Null signed out or once dismissed. Before GitHub
  * was read, `checked` is false and the card offers to look; after, `people`
  * are the members the viewer follows on GitHub and not yet here, without
- * anyone suspended, opted out, blocked either way or muted.
+ * anyone suspended, opted out, blocked either way or muted, and `repos` the
+ * starred repositories discussed here that they don't follow yet.
  */
 export const card = query({
   args: {},
-  returns: v.union(v.object({ checked: v.boolean(), people: v.array(vNetworkPerson) }), v.null()),
+  returns: v.union(
+    v.object({ checked: v.boolean(), people: v.array(vNetworkPerson), repos: v.array(vNetworkRepo) }),
+    v.null(),
+  ),
   handler: async (ctx) => {
     const viewerId = await getAuthUserId(ctx);
     if (viewerId === null) return null;
     const row = await importRow(ctx, viewerId);
     if (row?.dismissedAt) return null;
-    if (row === null || row.checkedAt === null) return { checked: false, people: [] };
+    if (row === null || row.checkedAt === null) return { checked: false, people: [], repos: [] };
     const rules = new ViewerRules(ctx, viewerId);
     const people = [];
     for (const id of row.following) {
@@ -190,7 +262,7 @@ export const card = query({
       if (follows || (await rules.blocked(id)) || (await rules.mutedUser(id))) continue;
       people.push({ user: toPublicUser(user), followerCount: user.followerCount ?? 0 });
     }
-    return { checked: true, people };
+    return { checked: true, people, repos: await discussedStars(ctx, rules, row.starred ?? []) };
   },
 });
 
@@ -240,6 +312,59 @@ export const followAll = mutation({
         .unique();
       if (existing || (await blockedPair(ctx, me._id, id))) continue;
       await ctx.db.insert("follows", { followerId: me._id, followeeId: id });
+      followed += 1;
+    }
+    return followed;
+  },
+});
+
+/**
+ * Follows the starred repositories ticked on the card: only ones on the
+ * viewer's own starred list and already discussed here (so known public),
+ * at most `MAX_STAR_REPOS`, for one follow from the rate limit. Returns how
+ * many were followed.
+ */
+export const followRepos = mutation({
+  args: { names: v.array(v.string()) },
+  returns: v.number(),
+  handler: async (ctx, { names }) => {
+    const me = await requireWriter(ctx, "follow repositories");
+    if (names.length > MAX_STAR_REPOS) {
+      throw new ConvexError(`You can follow up to ${MAX_STAR_REPOS} repositories at once.`);
+    }
+    const row = await importRow(ctx, me._id);
+    const starred = new Map<string, string>();
+    for (const name of row?.starred ?? []) {
+      const [owner, repo] = name.split("/");
+      if (owner && repo) starred.set(repoKey(owner, repo), name);
+    }
+    const keys = [...new Set(names.map((n) => n.split("/")).map(([o, r]) => (o && r ? repoKey(o, r) : "")))].filter(
+      (k) => starred.has(k),
+    );
+    if (keys.length === 0) return 0;
+    await enforceLimit(ctx, me, "follow");
+    let followed = 0;
+    for (const key of keys) {
+      const existing = await ctx.db
+        .query("repoFollows")
+        .withIndex("by_pair", (q) => q.eq("userId", me._id).eq("repoKey", key))
+        .unique();
+      if (existing) continue;
+      const discussed = await ctx.db
+        .query("posts")
+        .withIndex("by_repo_kind", (q) => q.eq("repoKey", key).eq("isReply", false))
+        .first();
+      if (discussed === null) continue;
+      const stats = await ctx.db
+        .query("repoStats")
+        .withIndex("by_repo", (q) => q.eq("repoKey", key))
+        .unique();
+      if (stats === null) {
+        const [owner, repo] = starred.get(key)!.split("/");
+        // Created at 0: the repoFollows trigger counts the follow below.
+        await ctx.db.insert("repoStats", { repoKey: key, owner: owner!, repo: repo!, followerCount: 0 });
+      }
+      await ctx.db.insert("repoFollows", { userId: me._id, repoKey: key });
       followed += 1;
     }
     return followed;
