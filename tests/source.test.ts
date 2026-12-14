@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  hasDotSegment,
   safeNextPath,
   formatSourceParam,
   parseSourceParam,
@@ -66,6 +67,34 @@ describe("safeNextPath", () => {
       "javascript:alert(1)",
     ]) {
       expect(safeNextPath(bad)).toBe("/");
+    }
+  });
+});
+
+describe("hasDotSegment", () => {
+  it("lets ordinary GitHub API paths through", () => {
+    for (const ok of [
+      "https://api.github.com/repos/ana/tempo",
+      "https://api.github.com/repos/ana/tempo/contents/.github/workflows",
+      "https://api.github.com/repos/ana/tempo/compare/v1.0...v1.1",
+      "https://api.github.com/repos/ana/tempo.js/commits/main",
+      "https://api.github.com/search/repositories?q=../x",
+      "/repos/ana/tempo/contents/a.../b",
+    ]) {
+      expect(hasDotSegment(ok)).toBe(false);
+    }
+  });
+  it("refuses paths the URL parser would resolve elsewhere", () => {
+    for (const bad of [
+      "https://api.github.com/repos/ana/tempo/compare/../../../user...x",
+      "https://api.github.com/repos/../user",
+      "https://api.github.com/repos/ana/%2e%2e/x",
+      "https://api.github.com/repos/ana/tempo/%2E",
+      "https://api.github.com/repos/ana/tempo/..",
+      "https://api.github.com/repos/ana\\..\\user",
+      "/repos/ana/./tempo",
+    ]) {
+      expect(hasDotSegment(bad)).toBe(true);
     }
   });
 });

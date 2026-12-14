@@ -737,9 +737,13 @@ after a deploy that touches it.
 - [ ] Hold a post (or block someone), then open its reactors list from
       another account: it is empty.
 - [ ] Optional, recommended before announcing: in Vercel → Firewall, add a
-      rate-limit rule for `/api/` (for example 120 requests a minute per IP).
-      The reader's routes call GitHub with `GITHUB_API_TOKEN` for signed-out
-      visitors, so a scraper could spend that token's hourly limit.
+      rate-limit rule for `/api/`, `/embed/`, `/badge/` and
+      `/posts/*/code/` (for example 120 requests a minute per IP). The
+      reader's routes call GitHub with `GITHUB_API_TOKEN` for signed-out
+      visitors, so a scraper could spend that token's hourly limit, and the
+      others render on every request.
+- [ ] Import a gist in Write: it still works, and counts against the hourly
+      fetch limit (120, or 40 for an account under a week old).
 
 ### UI pass
 

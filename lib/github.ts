@@ -2,6 +2,7 @@ import "server-only";
 import { callWithFallback } from "./github-fallback";
 import { dropUserGithubToken, userGithubToken } from "./github-user";
 import {
+  hasDotSegment,
   compareHeadSpec,
   encodePath,
   isFullSha,
@@ -70,6 +71,7 @@ type FetchOpts = {
 const noUserToken = async () => null;
 
 async function gh(path: string, { revalidate, accept, userFirst, serverOnly }: FetchOpts): Promise<Response> {
+  if (hasDotSegment(path)) throw new GitHubError("Not found on GitHub.", 404, "not_found");
   const call = (token: string | null) => {
     const headers: Record<string, string> = {
       Accept: accept ?? "application/vnd.github+json",

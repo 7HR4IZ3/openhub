@@ -697,6 +697,13 @@ only skips blocked pairs, to keep feeds dense.
   and refuses backslashes and control characters (`/\evil.example` would be
   `//evil.example` to a browser). The connect round trip also checks the
   return address against `SITE_URL` on the server.
+- **GitHub paths.** `githubApi` (Convex) and `gh()` (Next.js) refuse a URL
+  whose path has a `.` or `..` segment, raw or percent-encoded, or a
+  backslash (`hasDotSegment`, `lib/source.ts`). The URL parser would resolve
+  them, so an unchecked owner, repository or ref (a compare's base, say)
+  could otherwise reach another API endpoint with the server's token.
+- **Gist imports** spend the `fetch` limit, like quoting code: with no token
+  of the person's own, the call uses the server's.
 - **Reactors.** `social.reactors` lists no one for a post the viewer can't
   see (held, removed, a suspended or blocked author) and leaves out people
   either side blocks.

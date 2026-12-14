@@ -13,7 +13,9 @@ each working session.
   UI pass 1 made `ink-3` meet AA contrast, named or hid avatar-only links,
   made sideways-scrolling code focusable, labelled the side columns, gave
   small targets 24px, fixed the @ picker's ARIA, and underlined README links
-  (DESIGN, "Accessibility").
+  (DESIGN, "Accessibility"). Security pass 2 refused dot segments in GitHub
+  API paths, put gist imports under the fetch limit, and made `/api/views`
+  ignore a malformed Origin.
 
 - Before that: F55 GitHub integrations (`docs/plans/github-integrations.md`),
   all seven slices built. 8.1 brings your GitHub network over: `convex/network.ts`,

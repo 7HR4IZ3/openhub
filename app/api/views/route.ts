@@ -14,6 +14,7 @@ export async function POST(request: Request) {
   const done = new Response(null, { status: 204 });
   // Only this site's pages send views.
   const origin = request.headers.get("origin");
+  if (origin && !URL.canParse(origin)) return done;
   if (origin && new URL(origin).host !== new URL(request.url).host) return done;
   let ids: string[];
   try {

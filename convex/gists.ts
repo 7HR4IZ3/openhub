@@ -28,6 +28,8 @@ export const importGist = action({
     if (id === null) throw new ConvexError("That isn't a gist link.");
     const githubId = await ctx.runQuery(internal.gists.githubIdOf, { userId });
     if (githubId === null) throw new ConvexError("Sign in to import a gist.");
+    // Counts against the same limit as fetching code: it may use the server's token.
+    await ctx.runMutation(internal.quote.spendFetch, { userId, count: 1 });
     let res: Response;
     try {
       res = await githubApi(`https://api.github.com/gists/${id}`, await userToken(ctx, userId));

@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 import { env } from "./_generated/server";
-import { compareHeadSpec, type ForkRef } from "../lib/source";
+import { compareHeadSpec, hasDotSegment, type ForkRef } from "../lib/source";
 
 /**
  * GitHub calls made from Convex actions: public metadata and changes only.
@@ -22,6 +22,7 @@ function rateLimited(res: Response): boolean {
  * forgotten; a rejected or rate-limited one falls back to the server token.
  */
 export async function githubApi(url: string, user: UserToken | null = null): Promise<Response> {
+  if (hasDotSegment(url)) throw new Error("Refused a GitHub URL with a dot segment.");
   if (user) {
     const res = await fetch(url, { headers: { ...BASE_HEADERS, Authorization: `Bearer ${user.value}` } });
     if (res.status === 401) await user.drop();

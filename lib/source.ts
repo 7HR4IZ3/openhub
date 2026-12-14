@@ -38,6 +38,17 @@ export function safeNextPath(next: string | null | undefined): string {
   return next;
 }
 
+/**
+ * Whether a GitHub API URL's path (before any `?`) has a `.` or `..`
+ * segment, raw or percent-encoded, or a backslash. The URL parser would
+ * resolve them, so a crafted owner, repository or ref could reach another
+ * endpoint with the server's token. GitHub calls refuse such URLs.
+ */
+export function hasDotSegment(url: string): boolean {
+  const path = url.split(/[?#]/, 1)[0]!;
+  return path.includes("\\") || /\/(?:\.|%2e){1,2}(?=\/|$)/i.test(path);
+}
+
 /** A path inside a repository: no leading slash, no `..` segments. */
 export function isSafeRepoPath(path: string): boolean {
   if (path.length === 0 || path.length > 1000) return false;
