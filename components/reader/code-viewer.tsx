@@ -103,7 +103,13 @@ export function CodeViewer({
       anchor.current = valid?.start ?? null;
       const top = read[0];
       if (top && scroll) {
-        container.current?.querySelector(`[data-line="${top.start}"]`)?.scrollIntoView({ block: "center" });
+        // Two frames on, so anything that covers the page (a tour's note sheet) has been measured
+        // and set the page's scroll padding first.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() =>
+            container.current?.querySelector(`[data-line="${top.start}"]`)?.scrollIntoView({ block: "center" }),
+          ),
+        );
       }
     };
     read(true);

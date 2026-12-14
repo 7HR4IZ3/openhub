@@ -97,6 +97,10 @@ export function TourPanel({ label, note, nav }: { label: string | null; note: st
   );
 }
 
+/** Room kept for the reader's selection toolbar above the sheet, and for the sticky tour bar. */
+const SELECTION_BAR = 72;
+const TOUR_BAR = 64;
+
 /**
  * The note on phones and tablets: a sheet above the tab bar with two lines
  * of the note and Back / Next. Tapping the note opens it to half the screen.
@@ -109,11 +113,22 @@ export function TourSheet({ label, note, nav }: { label: string | null; note: st
     const el = ref.current;
     if (!el) return;
     const root = document.documentElement;
-    const observer = new ResizeObserver(() => root.style.setProperty("--bottom-sheet", `${el.offsetHeight}px`));
+    const measure = () => {
+      const height = el.offsetHeight;
+      root.style.setProperty("--bottom-sheet", `${height}px`);
+      // Scrolling a line into view (the step's lines, "go to line") centres it in what the sheet,
+      // the tab bar under it and the selection toolbar above it leave visible, below the tour bar.
+      const covered = height > 0 ? window.innerHeight - el.getBoundingClientRect().top + SELECTION_BAR : 0;
+      root.style.scrollPaddingBottom = covered > 0 ? `${covered}px` : "";
+      root.style.scrollPaddingTop = height > 0 ? `${TOUR_BAR}px` : "";
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => {
       observer.disconnect();
       root.style.removeProperty("--bottom-sheet");
+      root.style.scrollPaddingBottom = "";
+      root.style.scrollPaddingTop = "";
     };
   }, []);
   return (

@@ -49,6 +49,11 @@ export function tourStepUrl(login: string, slug: string, n: number): string {
   return `/u/${encodeURIComponent(login)}/c/${encodeURIComponent(slug)}/tour/${n}`;
 }
 
+/** Whether a path is a tour's step page (`/u/<login>/c/<slug>/tour/<n>`), where the note sheet owns the bottom of a phone's screen. */
+export function isTourStepPath(path: string): boolean {
+  return /^\/u\/[^/]+\/c\/[^/]+\/tour(\/|$)/.test(path);
+}
+
 /** The step number from a URL segment, or null when it isn't a whole number from 1. */
 export function parseStepNumber(value: string): number | null {
   return /^[1-9]\d{0,3}$/.test(value) ? Number(value) : null;

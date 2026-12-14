@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { parseStepLink, parseStepNumber, tourStepUrl } from "@/lib/tours";
+import { isTourStepPath, parseStepLink, parseStepNumber, tourStepUrl } from "@/lib/tours";
 import { asUser, drain, lines, makeUser, SHA, setup, stubGitHub, type T } from "./helpers";
 
 beforeEach(() => {
@@ -74,6 +74,10 @@ describe("step links", () => {
     expect(parseStepNumber("01")).toBeNull();
     expect(parseStepNumber("2.5")).toBeNull();
     expect(tourStepUrl("ana", "how-lib-works", 3)).toBe("/u/ana/c/how-lib-works/tour/3");
+    expect(isTourStepPath(tourStepUrl("ana", "how-lib-works", 3))).toBe(true);
+    expect(isTourStepPath("/u/ana/c/how-lib-works")).toBe(false);
+    expect(isTourStepPath("/u/ana")).toBe(false);
+    expect(isTourStepPath("/u/ana/c/tour")).toBe(false);
   });
 });
 

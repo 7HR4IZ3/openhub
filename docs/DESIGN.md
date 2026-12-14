@@ -94,7 +94,7 @@ sits on; check with axe (`color-contrast`).
   holds Home, Explore, Notifications and your profile (or Home, Explore and
   Sign in); the open one is accent with a heavier stroke. Bookmarks
   are in the side navigation, and on phones a button on your own profile. Signed-in users get a floating Write button on Home,
-  Explore and profiles. The page header and the tab bar slide away while
+  Explore and profiles, but not on a tour's step pages, where the note sheet's Back and Next sit. The page header and the tab bar slide away while
   scrolling down and come back on any scroll up
   (`components/shell/use-scroll-hidden.ts`). The tab bar is hidden on Write
   and Sign in. The viewport uses `viewport-fit=cover`, and the bars pad

@@ -537,6 +537,9 @@ after a deploy that touches it.
       selected in the reader and the note reads against the code. Spot-check
       a long file (stb_image.h, sqlite's btree.c) and a tour on a branch
       other than main (Redis on unstable, xv6 on riscv, libuv on v1.x).
+- [ ] On a phone, a step page has no floating Write button over the
+      sheet's Next, and the step's lines open centred in the space above
+      the sheet, not behind it.
 - [ ] The landing page's top bar and footer link Tours; `/sitemap.xml`
       lists `/explore/tours`.
 

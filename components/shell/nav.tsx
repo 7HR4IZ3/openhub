@@ -16,6 +16,7 @@ import {
   SearchGlyph,
 } from "@/components/ui/nav-icons";
 import { Wordmark } from "@/components/ui/wordmark";
+import { isTourStepPath } from "@/lib/tours";
 import { cn } from "@/lib/utils";
 import { AccountControl, useViewer } from "./account";
 import { useScrollHidden } from "./use-scroll-hidden";
@@ -189,7 +190,8 @@ function Badge({ count }: { count?: number }) {
 }
 
 const HIDE_TABS = ["/compose", "/signin"];
-const FAB_ROUTES = (p: string) => p === "/" || p.startsWith("/u/") || p.startsWith("/explore");
+// Not on a tour's step page: its note sheet has Back and Next where the button would sit.
+const FAB_ROUTES = (p: string) => (p === "/" || p.startsWith("/u/") || p.startsWith("/explore")) && !isTourStepPath(p);
 
 /** Phone tab bar and floating Write button. Both slide away while scrolling down. */
 /** A tab's icon: lit the moment it's tapped, while the page loads. */
