@@ -147,6 +147,10 @@ Plan: [`plans/github-integrations.md`](plans/github-integrations.md). Owner's an
 - [x] **8.6 Import a gist** as an original snippet (your own public gists). _(The link button beside Upload in "your own code" takes a gist link; the server reads it and fills in the first file's name, language and text.)_
 - [x] **8.7 Sponsor link** on owner pages with a GitHub Sponsors listing. _(Asked of GitHub's GraphQL with the server token, cached a day; no server token, no link.)_
 
+### Launch readiness
+
+- [x] **Security pass 1.** Open redirect after sign-in, tour steps from repositories gone private, reactor lists on hidden posts, security headers.
+
 ## Carried over
 
 - **AI explanations.** Explain a selection or a file with cited lines, using

@@ -685,6 +685,24 @@ only skips blocked pairs, to keep feeds dense.
   old whose description has more than 3 links gets `heldAt` and an
   automatic spam report, and stays unlisted until approved. The hold is
   recomputed on each edit.
+- **Headers and redirects.** `next.config.ts` sends HSTS (two years, no
+  subdomains), `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin` and a
+  `Permissions-Policy` that turns off camera, microphone, location, payment
+  and USB on every path; every path but `/embed/` also gets
+  `frame-ancestors 'self'; base-uri 'self'; object-src 'none'` and
+  `X-Frame-Options: SAMEORIGIN`. There is no script CSP yet: Next.js's inline
+  scripts would need nonces on every page. After sign-in, `?next=` goes
+  through `safeNextPath` (`lib/source.ts`), which keeps only same-site paths
+  and refuses backslashes and control characters (`/\evil.example` would be
+  `//evil.example` to a browser). The connect round trip also checks the
+  return address against `SITE_URL` on the server.
+- **Reactors.** `social.reactors` lists no one for a post the viewer can't
+  see (held, removed, a suspended or blocked author) and leaves out people
+  either side blocks.
+- **Tour steps re-check.** A file step asks `getRepo` before reading the
+  file, so a repository that went private after the step was added shows
+  "This file can't be shown here", whatever token the server holds.
 - **Abuse.** Posts and replies are limited to 4,000 characters. Code excerpts are
   limited to 120 lines and 12,000 characters. Posting is limited to 30 an
   hour (10 for accounts under a week old); reactions, bookmarks and reposts

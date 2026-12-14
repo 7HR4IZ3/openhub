@@ -7,11 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
-
-function safeNext(next: string | null): string {
-  // Only same-site paths; never an absolute or protocol-relative URL.
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
-}
+import { safeNextPath } from "@/lib/source";
 
 export function SignInPanel({ next }: { next: string | null }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -20,7 +16,7 @@ export function SignInPanel({ next }: { next: string | null }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const target = safeNext(next);
+  const target = safeNextPath(next);
 
   const startConnect = useAction(api.githubTokens.startConnect);
   const leaving = useRef(false);

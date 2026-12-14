@@ -5,7 +5,13 @@ each working session.
 
 ## Status (December 2026)
 
-- Newest: F55 GitHub integrations (`docs/plans/github-integrations.md`),
+- Newest: a pre-launch security and UI pass, twice. Security pass 1 fixed
+  an open redirect after sign-in (`safeNextPath`), tour steps from
+  repositories that later went private, reactor lists on posts the viewer
+  can't see, and added HSTS, nosniff, Referrer-Policy and Permissions-Policy
+  (ARCHITECTURE, "Headers and redirects"; LAUNCH, "Security pass").
+
+- Before that: F55 GitHub integrations (`docs/plans/github-integrations.md`),
   all seven slices built. 8.1 brings your GitHub network over: `convex/network.ts`,
   the home feed's card and the `joined` notification (ARCHITECTURE, "GitHub
   network"). 8.2 adds stars: a For you boost and starred repositories on

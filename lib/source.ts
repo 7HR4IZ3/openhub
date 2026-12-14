@@ -26,6 +26,18 @@ export function isGitHubLogin(value: string): boolean {
   return /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(value);
 }
 
+/**
+ * Where to send someone after signing in: a path on this site, or "/".
+ * Refuses absolute and protocol-relative URLs, and backslashes and control
+ * characters, which browsers read as "/" or drop (`/\evil.example` is
+ * `//evil.example`).
+ */
+export function safeNextPath(next: string | null | undefined): string {
+  if (!next || next.length > 2000 || !next.startsWith("/") || next.startsWith("//")) return "/";
+  if (/[\\\u0000-\u001f\u007f]/.test(next)) return "/";
+  return next;
+}
+
 /** A path inside a repository: no leading slash, no `..` segments. */
 export function isSafeRepoPath(path: string): boolean {
   if (path.length === 0 || path.length > 1000) return false;

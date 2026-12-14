@@ -3,7 +3,7 @@ import type { api } from "@/convex/_generated/api";
 import { CodeViewer } from "@/components/reader/code-viewer";
 import { PostCard } from "@/components/posts/post-card";
 import { SourceCard } from "@/components/posts/source-card";
-import { getContents, GitHubError } from "@/lib/github";
+import { getContents, getRepo, GitHubError } from "@/lib/github";
 import { highlightFile } from "@/lib/highlight";
 import { outlineSymbols } from "@/lib/outline";
 import { githubBlobUrl, languageFromPath, splitLines } from "@/lib/source";
@@ -76,6 +76,8 @@ async function FileStepView({ step }: { step: FileStep }) {
   let text: string | null = null;
   let size = 0;
   try {
+    // getRepo refuses a repository that has gone private since the step was added.
+    await getRepo(step.owner, step.repo);
     const res = await getContents(step.owner, step.repo, step.commitSha, step.path);
     if (res.kind === "file") {
       text = res.file.text;

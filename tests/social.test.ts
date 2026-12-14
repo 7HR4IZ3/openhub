@@ -201,4 +201,22 @@ describe("reactors", () => {
     const til = await t.query(api.social.reactors, { postId, kind: "til", paginationOpts: page });
     expect(til.page.map((r) => r.user.login)).toEqual(["bob"]);
   });
+
+  it("shows no one for a post the viewer can't see, and hides people either side blocks", async () => {
+    const t = setup();
+    const ada = await makeUser(t);
+    const bob = await makeUser(t, { login: "bob" });
+    const cy = await makeUser(t, { login: "cy" });
+    const postId = await makePost(t, ada);
+    await asUser(t, bob).mutation(api.social.react, { postId, kind: "like" });
+    await asUser(t, cy).mutation(api.social.react, { postId, kind: "like" });
+    await asUser(t, cy).mutation(api.privacy.block, { userId: bob });
+    const forCy = await asUser(t, cy).query(api.social.reactors, { postId, kind: null, paginationOpts: page });
+    expect(forCy.page.map((r) => r.user.login)).toEqual(["cy"]);
+    await t.run(async (ctx) => ctx.db.patch(postId, { heldAt: Date.now() }));
+    const held = await t.query(api.social.reactors, { postId, kind: null, paginationOpts: page });
+    expect(held.page).toEqual([]);
+    const forAda = await asUser(t, ada).query(api.social.reactors, { postId, kind: null, paginationOpts: page });
+    expect(forAda.page).toHaveLength(2);
+  });
 });

@@ -724,6 +724,23 @@ after a deploy that touches it.
 - [ ] Tap into the search field or a reply box on an iPhone: the page does
       not zoom.
 
+### Security pass
+
+- [ ] `curl -sI https://<site>/` shows `strict-transport-security`,
+      `x-content-type-options: nosniff`, `referrer-policy`,
+      `permissions-policy`, `x-frame-options: SAMEORIGIN` and a CSP with
+      `frame-ancestors 'self'`. `curl -sI https://<site>/embed/posts/<id>`
+      shows `frame-ancestors *` and no `x-frame-options`.
+- [ ] Signed out, open `/signin?next=/%5Cexample.com` and sign in: you land
+      on OpenHub's home, not example.com. `/signin?next=/bookmarks` still
+      lands on Bookmarks.
+- [ ] Hold a post (or block someone), then open its reactors list from
+      another account: it is empty.
+- [ ] Optional, recommended before announcing: in Vercel → Firewall, add a
+      rate-limit rule for `/api/` (for example 120 requests a minute per IP).
+      The reader's routes call GitHub with `GITHUB_API_TOKEN` for signed-out
+      visitors, so a scraper could spend that token's hourly limit.
+
 ## Known gaps
 
 - Pages were checked with mock data in development. The flows above are the

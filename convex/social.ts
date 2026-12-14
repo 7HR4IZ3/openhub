@@ -53,6 +53,12 @@ export const reactors = query({
   },
   returns: paginationResultValidator(v.object({ user: vPublicUser, kind: vReactionKind })),
   handler: async (ctx, { postId, kind, paginationOpts }) => {
+    // Who reacted to a post is only shown to someone who may see the post.
+    const viewerId = await getAuthUserId(ctx);
+    const post = await ctx.db.get(postId);
+    if (post === null || post.removedAt || !(await canSee(ctx, viewerId, post))) {
+      return { page: [], isDone: true, continueCursor: "" };
+    }
     const base = ctx.db.query("reactions");
     const indexed =
       kind === null
@@ -62,7 +68,8 @@ export const reactors = query({
     const rows = [];
     for (const r of page.page) {
       const user = await ctx.db.get(r.userId);
-      if (user && !user.suspendedAt) rows.push({ user: toPublicUser(user), kind: r.kind });
+      if (!user || user.suspendedAt || (viewerId !== null && (await blockedPair(ctx, viewerId, user._id)))) continue;
+      rows.push({ user: toPublicUser(user), kind: r.kind });
     }
     return { ...page, page: rows };
   },

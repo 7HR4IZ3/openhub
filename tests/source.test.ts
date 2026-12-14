@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  safeNextPath,
   formatSourceParam,
   parseSourceParam,
   parentDirs,
@@ -44,6 +45,28 @@ describe("splitLines / sliceLines", () => {
   it("refuses out-of-range selections", () => {
     expect(sliceLines("one\ntwo", { start: 2, end: 3 })).toBeNull();
     expect(sliceLines("one", { start: 0, end: 1 })).toBeNull();
+  });
+});
+
+describe("safeNextPath", () => {
+  it("keeps paths on this site", () => {
+    expect(safeNextPath("/compose?link=x")).toBe("/compose?link=x");
+    expect(safeNextPath("/u/ana#top")).toBe("/u/ana#top");
+  });
+  it("refuses anything a browser could read as another site", () => {
+    for (const bad of [
+      null,
+      "",
+      "https://evil.example",
+      "//evil.example",
+      "/\\evil.example",
+      "/\t/evil.example",
+      "/\n/evil.example",
+      "evil.example",
+      "javascript:alert(1)",
+    ]) {
+      expect(safeNextPath(bad)).toBe("/");
+    }
   });
 });
 
