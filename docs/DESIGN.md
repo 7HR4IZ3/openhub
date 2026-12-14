@@ -525,6 +525,14 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   the repository glyph, `owner/repo` in mono and "N followers here", and
   "Follow N repositories". With no people, the repositories are the card
   and its title says so.
+- **README badge** (F55, 8.3, `lib/badge.ts`): 20px high, 3px corners, in
+  the shields.io shape so it sits with other badges. Left: the mark's lines
+  and amber bubble (no square) and "OpenHub" in paper on ink `#1f1e1c`.
+  Right: "discuss", "12 posts" or "100+ posts" in ink on the mark's amber
+  `#f2c14e`; "not found" in white on grey. Text is 11px Geist, falling back
+  to Verdana, fitted with `textLength`. In the repository header,
+  "README badge" (the embed glyph) sits at the end of the stats row and
+  turns to "Copied" with a check for two seconds.
 - **Joined notification** (F55): the GitHub mark in ink-2 as the kind icon,
   "Ana Lima joined OpenHub", "You follow them on GitHub" in ink-3 under
   it, and a Follow pill on the right when it is about one person.

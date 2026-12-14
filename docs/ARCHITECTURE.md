@@ -906,6 +906,18 @@ lists up to 10 starred repositories with a visible top-level post
 that have been discussed here, so they are known to be public, for one
 `follow` token.
 
+## README badge (F55, 8.3)
+
+`app/badge/[owner]/[repo]/route.ts` answers an SVG drawn by `badgeSvg`
+(`lib/badge.ts`). It counts visible top-level posts with
+`repos.discussed` (capped at 100, read as a signed-out visitor). A
+repository with posts is public, so GitHub isn't asked; one without is
+checked with `getRepo`, and GitHub's 404 (or a private repository) gives
+"not found", so the badge never says more than GitHub would. Answers carry
+`Cache-Control: public, max-age=3600` (300 when Convex or GitHub failed),
+for GitHub's image proxy, and a CSP that allows nothing to load. `badge`
+is in `OPENHUB_ROUTES`.
+
 ## Landing page
 
 `/welcome` is static apart from a few client islands: `PointerField`

@@ -600,6 +600,15 @@ after a deploy that touches it.
       higher in For you than an equally busy one about a repository you
       neither follow nor starred.
 
+### README badge (F55, 8.3)
+
+- [ ] Open `/badge/<owner>/<repo>` for a repository with posts: "OpenHub |
+      N posts" on amber. One without posts: "discuss". A private or
+      missing repository: grey "not found".
+- [ ] "README badge" in a repository's header copies the Markdown; pasted
+      into a GitHub README (or a gist's Markdown preview), the badge shows
+      and links to the repository's page here.
+
 ### Tagging people (F54)
 
 - [ ] No migration: `notifications.collectionId` is optional. Deploy

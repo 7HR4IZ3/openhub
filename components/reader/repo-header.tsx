@@ -4,6 +4,7 @@ import type { RepoSummary } from "@/lib/github";
 import { isValidTopic, languageTag, readerTreeUrl, tagHref, topicTag } from "@/lib/source";
 import { TagChips } from "@/components/discovery/tags";
 import { Avatar } from "@/components/ui/avatar";
+import { BadgeCopy } from "@/components/repos/badge-copy";
 import { RepoFollowButton } from "@/components/repos/repo-follow-button";
 import { ownerUrl } from "@/lib/owners";
 import { formatCount, timeAgo } from "@/lib/utils";
@@ -80,6 +81,12 @@ export function RepoHeader({ repo }: { repo: RepoSummary }) {
             <dd>Updated {timeAgo(Date.parse(repo.pushedAt))}</dd>
           </div>
         )}
+        <div>
+          <dt className="sr-only">Badge</dt>
+          <dd>
+            <BadgeCopy owner={repo.owner} repo={repo.name} />
+          </dd>
+        </div>
       </dl>
       {topics.length > 0 && (
         <TagChips

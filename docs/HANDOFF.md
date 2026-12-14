@@ -9,7 +9,7 @@ each working session.
   slice by slice. 8.1 brings your GitHub network over: `convex/network.ts`,
   the home feed's card and the `joined` notification (ARCHITECTURE, "GitHub
   network"). 8.2 adds stars: a For you boost and starred repositories on
-  the same card.
+  the same card. 8.3 is the README badge (`/badge/<owner>/<repo>`).
 
 - Before that: the landing page (`/welcome`, shown at `/` to signed-out
   visitors until they choose to browse), a new mark and app icons, and a

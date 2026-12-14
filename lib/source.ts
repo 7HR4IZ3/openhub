@@ -894,7 +894,7 @@ export function readerUrlForGitHub(href: string): string | null {
 
 /** Top-level paths OpenHub serves itself: a GitHub owner with one of these names can't be swapped. */
 export const OPENHUB_ROUTES = new Set(
-  "admin api auth bookmarks compose digest embed explore lang notifications posts repos rss settings signin snippets t u welcome".split(
+  "admin api auth badge bookmarks compose digest embed explore lang notifications posts repos rss settings signin snippets t u welcome".split(
     " ",
   ),
 );

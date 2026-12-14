@@ -141,7 +141,7 @@ Plan: [`plans/github-integrations.md`](plans/github-integrations.md). Owner's an
 
 - [x] **8.1 Bring your GitHub network.** People you follow on GitHub who are here, to follow in one tap; people who follow you on GitHub hear that you joined. _(Read at sign-up, or with "Find people" once a day for earlier members; a card on the home feed with everyone ticked. "Findable from GitHub" in Edit profile opts out of both; the "joined" alert can be turned off.)_
 - [x] **8.2 Stars shape your feed.** Posts about repositories you starred rank higher in For you; starred repositories with discussion are suggested. _(Up to 300 public stars, read with the network; ×1.2 in For you, below a follow's ×1.4; the same card lists up to 10 discussed ones to follow.)_
-- [ ] **8.3 "Discuss on OpenHub" badge.** An SVG badge for a repository's README.
+- [x] **8.3 "Discuss on OpenHub" badge.** An SVG badge for a repository's README. _(`/badge/<owner>/<repo>`: "discuss" or the post count, grey "not found" for anything GitHub doesn't show as public; "README badge" in the repository header copies the Markdown.)_
 - [ ] **8.4 Open a GitHub issue from a discussion.** Prefilled with the post's link and the quoted lines' permalink.
 - [ ] **8.5 Releases in the Following feed.** New releases of repositories you follow, with "Discuss".
 - [ ] **8.6 Import a gist** as an original snippet (your own public gists).
