@@ -175,6 +175,15 @@ token can't see them.
 does not match `abc`'s repositories) and that held posts and blocked
 authors don't appear.
 
+**As built:** `owners.discussion` returns the repositories and the 20
+newest posts in one query; posts by people the viewer blocked or muted are
+left out, but still count. A repository's count shows "+" when the 500-post
+cap was reached. Tours come from `tours.forOwner`, a range over
+`collections.by_tour_repo`. People rows mark members on OpenHub through
+`users.joined`, read on the server without the viewer. On phones the four
+tabs scroll sideways, and the shared `Tabs` now opens with the active tab
+in view.
+
 ### 6.5 Activity (optional) — S
 
 `/users/{login}/events/public` (GitHub keeps 90 days): pushes, pull

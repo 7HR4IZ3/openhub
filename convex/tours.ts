@@ -20,7 +20,8 @@ import { toPublicUser, vPublicUser } from "./model";
 import { fetchFile } from "./quote";
 import { vFileStep } from "./schema";
 import { canSeeCollection } from "./visibility";
-import { MAX_COLLECTION_ITEMS, repoKey, splitLines } from "../lib/source";
+import { ownerKeyRange } from "../lib/owners";
+import { isGitHubLogin, MAX_COLLECTION_ITEMS, repoKey, splitLines } from "../lib/source";
 import { isPinned, MAX_REPO_TOURS, MAX_STAFF_PICKS, MAX_TOUR_NOTE, parseStepLink } from "../lib/tours";
 
 /*
@@ -203,6 +204,23 @@ export const forRepo = query({
       .order("desc")
       .take(MAX_REPO_TOURS);
     return await summaries(ctx, viewerId, rows);
+  },
+});
+
+/** Public tours of any of one owner's repositories (F53), newest first. */
+export const forOwner = query({
+  args: { owner: v.string() },
+  returns: v.array(vTourSummary),
+  handler: async (ctx, { owner }) => {
+    if (!isGitHubLogin(owner)) return [];
+    const { lo, hi } = ownerKeyRange(owner);
+    const viewerId = await getAuthUserId(ctx);
+    const rows = await ctx.db
+      .query("collections")
+      .withIndex("by_tour_repo", (q) => q.eq("isTour", true).gte("tourRepo.repoKey", lo).lt("tourRepo.repoKey", hi))
+      .take(MAX_REPO_TOURS * 3);
+    const listed = rows.filter((c) => c.listed).sort((a, b) => b._creationTime - a._creationTime);
+    return (await summaries(ctx, viewerId, listed)).slice(0, MAX_REPO_TOURS);
   },
 });
 

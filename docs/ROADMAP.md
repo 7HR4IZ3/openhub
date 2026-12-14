@@ -123,7 +123,7 @@ Plan: [`plans/phase-5.md`](plans/phase-5.md). It starts with 5.0, fixes for what
 
 Plan: [`plans/github-owners.md`](plans/github-owners.md). Owner's answers: the recommended address (`/repos/<owner>`) and profiles that link to it rather than embed it; Activity (6.5) waits.
 
-- [ ] **F53 GitHub owner pages.** _(In progress. Done: 6.1, the page with the account's details and its Repositories tab; 6.2, the Overview with the profile README and pinned or popular repositories; 6.3, a person's contribution calendar.)_ Any GitHub user or organization at `/repos/<owner>`: profile README, pinned and all public repositories, a user's contribution graph, an organization's public members, and what OpenHub says about their code.
+- [x] **F53 GitHub owner pages.** _(Overview with the profile README and pinned or popular repositories, Repositories with a finder and filters, a person's contribution calendar, an organization's public members, and On OpenHub: their repositories discussed here, tours and the newest posts. 6.5 Activity waits for the owner.)_
 
 ## Carried over
 

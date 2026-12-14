@@ -292,3 +292,23 @@ export function yearRange(year: number | null, now: Date): { from: string; to: s
   const end = year === now.getUTCFullYear() ? now.toISOString() : `${year}-12-31T23:59:59Z`;
   return { from: `${year}-01-01T00:00:00Z`, to: end };
 }
+
+/*
+ * On OpenHub (F53 6.4): posts and tours about an owner's repositories are
+ * read by a range over `repoKey` ("github:<owner>/<repo>", lower case).
+ */
+
+/** The most posts read for an owner's On OpenHub tab. */
+export const OWNER_SCAN = 500;
+/** Newest posts shown there. */
+export const OWNER_POSTS = 20;
+
+/**
+ * The `repoKey` range of one owner's repositories: from `github:<owner>/`
+ * up to `github:<owner>0`, the next character after "/". So `ab` never
+ * matches `abc/…` or `ab-c/…`.
+ */
+export function ownerKeyRange(owner: string): { lo: string; hi: string } {
+  const lower = owner.toLowerCase();
+  return { lo: `github:${lower}/`, hi: `github:${lower}0` };
+}

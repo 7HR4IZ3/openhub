@@ -815,7 +815,16 @@ Contributions read GraphQL `contributionsCollection` (the last year, or
 with GitHub's quartile per day (`contributionStep`), its years, and
 `commitContributionsByRepository` (5, private ones dropped). The days are
 laid out in week columns by `layoutCalendar` (`lib/owners.ts`); a small
-client component (`calendar-scroll.tsx`) only scrolls the grid to its end. Whether the account is on OpenHub comes from
+client component (`calendar-scroll.tsx`) only scrolls the grid to its end.
+People reads `/orgs/<org>/public_members` (`getPublicMembers`, 30 a
+page) and marks members on OpenHub with `users.joined` (by
+`users.by_login_lower`, up to 100 logins). On OpenHub is a client
+component reading `owners.discussion`: up to 500 posts by a `repoKey`
+range on `posts.by_repo_kind` (`ownerKeyRange`: `github:<owner>/` up to
+`github:<owner>0`, so `ab` never matches `abc`), counted per repository
+(top-level, not held or removed), with the 20 newest turned into views
+by `toVisibleViews`; and `tours.forOwner`, the same range over
+`collections.by_tour_repo`. Whether the account is on OpenHub comes from
 `users.member` (by `users.by_login_lower`), read in the browser so the
 Follow button reflects the viewer. `/repos/[owner]/loading.tsx` picks the
 owner's or a repository's skeleton by the path. The URL swap also sends a

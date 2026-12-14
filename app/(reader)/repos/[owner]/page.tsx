@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { GitHubErrorNote } from "@/components/discovery/github-error";
 import { OwnerContributions } from "@/components/owners/owner-contributions";
+import { OwnerOnOpenHub } from "@/components/owners/owner-on-openhub";
+import { OwnerPeople } from "@/components/owners/owner-people";
 import { OwnerHeader } from "@/components/owners/owner-header";
 import { OwnerOverview } from "@/components/owners/owner-overview";
 import { OwnerRepos } from "@/components/owners/owner-repos";
@@ -25,8 +27,6 @@ type Props = {
 
 const loadOwner = cache(getOwner);
 
-/** The tabs built so far; the rest of F53 adds to this. */
-const BUILT: ReadonlySet<OwnerTab> = new Set(["overview", "repositories", "contributions"]);
 const DEFAULT_TAB: OwnerTab = "overview";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -52,7 +52,7 @@ export default async function OwnerPage({ params, searchParams }: Props) {
     return <GitHubErrorNote error={e} />;
   }
   const p = parseOwnerParams(await searchParams);
-  const tabs = ownerTabs(owner.kind).filter((t) => BUILT.has(t));
+  const tabs = ownerTabs(owner.kind);
   const tab = p.tab && tabs.includes(p.tab) ? p.tab : DEFAULT_TAB;
   const base = ownerUrl(owner.login);
 
@@ -72,6 +72,8 @@ export default async function OwnerPage({ params, searchParams }: Props) {
       {tab === "overview" && <OwnerOverview owner={owner} />}
       {tab === "repositories" && <OwnerRepos owner={owner} params={p} />}
       {tab === "contributions" && <OwnerContributions owner={owner} params={p} />}
+      {tab === "people" && <OwnerPeople owner={owner} params={p} />}
+      {tab === "openhub" && <OwnerOnOpenHub owner={owner.login} name={owner.name ?? owner.login} />}
     </div>
   );
 }

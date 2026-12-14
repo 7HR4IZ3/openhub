@@ -543,6 +543,15 @@ after a deploy that touches it.
       scrolls sideways. The Year menu switches to a calendar year. Hovering
       a square says "4 contributions on Mar 3". "Most commits" lists public
       repositories only. An organization has no Contributions tab.
+- [ ] People (an organization only) lists its public members, 30 at a
+      time; each opens their own page, and members on OpenHub have an "On
+      OpenHub" pill. A member whose membership is private never appears.
+- [ ] On OpenHub: an owner whose repositories have posts lists them with
+      counts, then tours of them, then the newest posts. Block one of the
+      authors: their posts leave the list. A held post never shows. An
+      owner whose name starts another's (`ab` and `abc`) shows only its own.
+- [ ] On a 390px phone the tabs scroll sideways, and opening
+      `?tab=openhub` shows "On OpenHub" underlined in view.
 - [ ] `/repos/<no-such-account>` is the not-found page.
 
 ### Phase 5: maintainer badges

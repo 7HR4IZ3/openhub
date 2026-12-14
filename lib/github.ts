@@ -884,3 +884,28 @@ export async function getContributions(login: string, year: number | null): Prom
       })),
   };
 }
+
+/** People shown per "Show more" on an organization's People tab. */
+export const MEMBERS_PAGE = 30;
+
+/**
+ * An organization's public members, `MEMBERS_PAGE` at a time up to `pages`
+ * pages (cached an hour, server token only). GitHub never lists private
+ * members here, whoever asks.
+ */
+export async function getPublicMembers(
+  org: string,
+  pages: number,
+): Promise<{ members: { login: string; avatarUrl: string }[]; more: boolean }> {
+  if (!isGitHubLogin(org)) throw new GitHubError("Not found on GitHub.", 404, "not_found");
+  const lists = await Promise.all(
+    Array.from({ length: pages }, (_, i) =>
+      gh(`/orgs/${org}/public_members?per_page=${MEMBERS_PAGE}&page=${i + 1}`, {
+        revalidate: 3600,
+        serverOnly: true,
+      }).then((r) => r.json() as Promise<{ login: string; avatar_url: string }[]>),
+    ),
+  );
+  const members = lists.flat().map((m) => ({ login: m.login, avatarUrl: m.avatar_url }));
+  return { members, more: (lists.at(-1)?.length ?? 0) === MEMBERS_PAGE };
+}

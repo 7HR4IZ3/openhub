@@ -198,6 +198,23 @@ export const member = query({
   },
 });
 
+/** Of up to 100 GitHub logins, the ones on OpenHub (not suspended), in lower case, for owner pages' People (F53). */
+export const joined = query({
+  args: { logins: v.array(v.string()) },
+  returns: v.array(v.string()),
+  handler: async (ctx, { logins }) => {
+    const out: string[] = [];
+    for (const login of logins.slice(0, 100)) {
+      const user = await ctx.db
+        .query("users")
+        .withIndex("by_login_lower", (q) => q.eq("loginLower", login.toLowerCase()))
+        .first();
+      if (user && !user.suspendedAt) out.push(user.login.toLowerCase());
+    }
+    return out;
+  },
+});
+
 async function pinnedView(ctx: QueryCtx, viewerId: Id<"users"> | null, user: Doc<"users">) {
   if (!user.pinnedPostId) return null;
   const post = await ctx.db.get(user.pinnedPostId);

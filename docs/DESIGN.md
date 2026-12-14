@@ -751,7 +751,14 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   the accent over it. On phones it scrolls sideways and opens at the
   latest week. Each square's title reads "4 contributions on Mar 3". Then
   "Most commits in the last year": rows of `owner/name` and a one-line
-  description, with "412 commits" on the right.
+  description, with "412 commits" on the right. People (organizations):
+  rows of a 40px avatar and the login in semibold, linking to that
+  person's GitHub page here, with a small "On OpenHub" pill (accent on
+  accent-soft) to their profile when they've joined; "Show more" below. On
+  OpenHub: "Discussed here" (reply icon) rows of the repository name and
+  "12 posts"; "Tours" (tour icon) as tour rows with the repository;
+  "Newest posts" (clock icon) as post cards. On phones the tab row scrolls
+  sideways and opens with the active tab in view.
 
 ### Share cards
 

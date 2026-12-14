@@ -254,7 +254,7 @@ async function buildView(
 }
 
 /** The repository a post is about, as `owner/repo` in GitHub's own case where the post has it. */
-function repoNameOf(post: Doc<"posts">): string {
+export function repoNameOf(post: Doc<"posts">): string {
   const source = postSources(post)[0];
   if (source) return `${source.owner}/${source.repo}`;
   if (post.diff) return `${post.diff.owner}/${post.diff.repo}`;
