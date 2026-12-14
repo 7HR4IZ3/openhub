@@ -33,6 +33,10 @@ const vNotificationView = v.object({
     }),
     v.null(),
   ),
+  /** The followed repository a watch alert is about; `count` is its new posts that day. */
+  repo: v.union(v.object({ owner: v.string(), repo: v.string() }), v.null()),
+  /** The week a digest covers, like `2026-W50`. */
+  week: v.union(v.string(), v.null()),
 });
 
 const EXCERPT = 140;
@@ -72,12 +76,35 @@ async function toView(ctx: QueryCtx, rules: ViewerRules, n: Doc<"notifications">
     read: n.readAt !== null,
     post,
     snippet: null,
+    repo: null,
+    week: null,
   };
 }
 
 /** An alert from OpenHub: dropped when what it is about is gone. */
 async function systemView(ctx: QueryCtx, n: Doc<"notifications">) {
-  const base = { _id: n._id, kind: n.kind, actors: [], count: n.count, latestAt: n.latestAt, read: n.readAt !== null };
+  const base = {
+    _id: n._id,
+    kind: n.kind,
+    actors: [],
+    count: n.count,
+    latestAt: n.latestAt,
+    read: n.readAt !== null,
+    post: null,
+    snippet: null,
+    repo: null,
+    week: null,
+  };
+  if (n.kind === "watch" && n.repoKey) {
+    const key = n.repoKey;
+    const stats = await ctx.db
+      .query("repoStats")
+      .withIndex("by_repo", (q) => q.eq("repoKey", key))
+      .unique();
+    const [owner, repo] = key.replace(/^github:/, "").split("/");
+    return { ...base, repo: { owner: stats?.owner ?? owner!, repo: stats?.repo ?? repo! } };
+  }
+  if (n.kind === "digest" && n.week) return { ...base, week: n.week };
   if (n.kind === "code_changed") {
     const snippet = n.snippetId ? await ctx.db.get(n.snippetId) : null;
     if (snippet === null || snippet.ownerId !== n.userId) return null;
@@ -89,7 +116,6 @@ async function systemView(ctx: QueryCtx, n: Doc<"notifications">) {
     const s = snippet.source;
     return {
       ...base,
-      post: null,
       snippet: {
         _id: snippet._id,
         owner: s.owner,

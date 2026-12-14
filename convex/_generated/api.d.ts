@@ -25,6 +25,7 @@ import type * as http from "../http.js";
 import type * as limits from "../limits.js";
 import type * as media from "../media.js";
 import type * as migrations from "../migrations.js";
+import type * as digest from "../digest.js";
 import type * as drafts from "../drafts.js";
 import type * as model from "../model.js";
 import type * as moderation from "../moderation.js";
@@ -72,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   limits: typeof limits;
   media: typeof media;
   migrations: typeof migrations;
+  digest: typeof digest;
   drafts: typeof drafts;
   model: typeof model;
   moderation: typeof moderation;

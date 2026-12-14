@@ -261,6 +261,20 @@ small, pinned code excerpts that posts quote.
   commit through `fetchSources`; replacing or deleting a snippet deletes its
   check. It is one action, not a workpool task per group: 200 calls fit
   well inside an action's time.
+- Watch alerts and the digest (F50): in the fan-out job's repository stage
+  (`convex/fanout.ts`), each follower also gets `watchAlert`
+  (`convex/notify.ts`): grouped as `watch:<repoKey>:<day>`, so a day's
+  posts about one repository are one notification whose count grows
+  (`accumulate` adds to the count without bringing it back to the top or
+  marking it unread again). It skips your own posts, held posts, a muted
+  repository or author, and anyone with watch alerts off. The Monday cron
+  `digest.start` walks every person 25 at a time (`digest.sendBatch`, each
+  scheduling the next) and sends `digest:<week>` to those whose followed
+  repositories (30) or tags (30) had a top-level post by someone else that
+  week. `digest.get` builds the page live with the reader's rules (blocks,
+  mutes, held and removed posts): for each follow it reads up to 50 posts of
+  the week (`posts.by_repo_kind`, `postTags.by_tag`), ranks them by
+  `engagement` and keeps three. Weeks are ISO weeks in UTC (`lib/digest.ts`).
 - `snippets`: each person's private library of excerpts (`by_owner`,
   `by_owner_repo`, and `by_owner_lines` on the commit, path and range, so
   saving the same lines twice returns the first). `snippets.save` and

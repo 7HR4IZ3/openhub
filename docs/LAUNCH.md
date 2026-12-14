@@ -72,6 +72,8 @@ setting, a manual step or a hand check adds a line here.
   `GITHUB_API_TOKEN` on the Convex deployment; without it GitHub allows 60
   calls an hour, fewer than one run makes. To run it once by hand:
   `npx convex run codeChecks:run --prod`.
+- `weekly digest`, Mondays at 10:19 UTC (F50), for the week before. To
+  send one by hand: `npx convex run digest:sendBatch '{"week":"2026-W50","cursor":null}' --prod`.
 - `topic and language lists`, hourly (F36). To fill the Top, Repositories
   and People tabs straight after the deploy:
   `npx convex run tags:refreshRanks --prod`.
@@ -471,6 +473,20 @@ after a deploy that touches it.
       repository made private reports "no longer available" once.
 - [ ] Settings → Alerts (also from the bell on Notifications and the
       account menu) turns code alerts off; the next change sends none.
+
+### Phase 5: watch alerts and digest
+
+- [ ] Follow a repository; when someone else posts about it, Notifications
+      shows "1 new post about owner/repo", and a second post that day turns
+      it into "2 new posts" without a second notification. The next day's
+      post makes a new one. Muting the repository stops them.
+- [ ] After a Monday (or `digest:sendBatch` by hand), "Your week in what
+      you follow" opens `/digest/<week>`: sections for followed
+      repositories, then topics and languages, three posts each, none
+      repeated, nothing from muted or blocked people. "Week before" works;
+      a made-up week says it isn't one.
+- [ ] Settings → Alerts turns each off; signed out, `/digest/...` asks you
+      to sign in.
 
 ### Menus that load on first use
 

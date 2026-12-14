@@ -76,7 +76,8 @@ each working session.
   fonts, uncoloured code on a failed request, tables in posts).
 - Phase 5, in progress (owner's picks: F43, F44, F30, F29, F50, F25, F38,
   F47; 5.0, F42, F7 and F48 wait). Done: F43 outline, F44 history and blame,
-  F30 original snippets (with file upload), F29 change alerts.
+  F30 original snippets (with file upload), F29 change alerts,
+  F50 watch alerts and digest.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

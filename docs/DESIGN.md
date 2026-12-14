@@ -655,7 +655,17 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   avatars: a code alert (F29) is the change icon in TIL amber, "Code you
   saved changed" (or "…was deleted", "…is no longer available") in
   semibold with the time, and `owner/repo · path:12–18` in mono ink-2. The
-  header's bell icon opens Settings → Alerts: one switch row per kind.
+  header's bell icon opens Settings → Alerts: one switch row per kind. A
+  watch alert (F50) is the repository icon in accent with "5 new posts
+  about tokio-rs/tokio" and "A repository you follow" in ink-3; the digest
+  is the book icon with "Your week in what you follow" and the dates.
+- **Your week** (F50, `components/digest/digest-view.tsx`,
+  `/digest/<2026-W50>`): the header reads "Your week" over the dates
+  ("Dec 7 – 13"). Each followed repository, then each followed topic or
+  language, busiest first, gets a section: a tinted row with its icon, the
+  name in mono linking to its page, and "12 posts" (or "50+ posts") on the
+  right, then its top three post cards. A post appears once. Under the
+  last section, "Week before" and (once it has begun) "Week after" links.
 - **Changes to saved code** (F29, `components/snippets/snippet-changes.tsx`,
   `/snippets/<id>/changes`): the path in mono and a line such as "**Changed**
   on `main` at `9c8b7a6`, checked 1h ago", then "Saved" and "Now" code

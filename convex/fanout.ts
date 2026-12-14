@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { internalMutation } from "./functions";
 import { addFeedItem } from "./feedWrite";
+import { watchAlert } from "./notify";
 import { fanoutPool } from "./pools";
 import { blockedPair } from "./visibility";
 import { MAX_POST_TAGS } from "../lib/source";
@@ -97,6 +98,7 @@ export const fanOutPost = internalMutation({
     for (const f of page.page) {
       if (await blockedPair(ctx, f.userId, post.authorId)) continue;
       await addFeedItem(ctx, { ownerId: f.userId, postId, reason: "repo", actorId: null, repoKey, at });
+      await watchAlert(ctx, f.userId, post, repoKey);
     }
     if (!page.isDone) await next({ stage, cursor: page.continueCursor });
     else await next({ stage: "tags", cursor: null });

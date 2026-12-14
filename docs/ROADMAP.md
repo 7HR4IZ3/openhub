@@ -117,7 +117,7 @@ Plan: [`plans/phase-5.md`](plans/phase-5.md). It starts with 5.0, fixes for what
 - [x] **F45 Branch and tag picker.** Switch refs from the reader's path bar. _(Built early, on the owner's request.)_
 - [ ] **F47 Maintainer badges.** Verified maintainers and top contributors of a repository.
 - [ ] **F48 Reading activity.** Opt-in "recently read" on your profile.
-- [ ] **F50 Watch alerts and digest.** New discussion on followed repositories, and a weekly in-app digest. No email.
+- [x] **F50 Watch alerts and digest.** New discussion on followed repositories, and a weekly in-app digest. No email. _(At most one alert a day per followed repository, counting its posts; on Mondays "Your week" links to `/digest/<week>`. Both can be turned off in Settings → Alerts.)_
 
 ## Carried over
 

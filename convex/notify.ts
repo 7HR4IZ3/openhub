@@ -1,7 +1,8 @@
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import type { AlertKind, NotificationKind } from "./schema";
 import { blockedPair, hasMute } from "./visibility";
+import { alertDay } from "../lib/digest";
 
 const MAX_ACTORS = 3;
 const DAY = 24 * 60 * 60 * 1000;
@@ -81,7 +82,7 @@ export async function changeUnread(ctx: MutationCtx, userId: Id<"users">, by: nu
 }
 
 /** Kinds sent by OpenHub itself rather than a person: they have no actors. */
-export const SYSTEM_KINDS: readonly NotificationKind[] = ["code_changed"];
+export const SYSTEM_KINDS: readonly NotificationKind[] = ["code_changed", "watch", "digest"];
 
 /** Whether the person turned this kind of alert off in Settings. */
 export async function alertOff(ctx: MutationCtx, userId: Id<"users">, kind: AlertKind): Promise<boolean> {
@@ -102,7 +103,14 @@ export async function notifySystem(
     groupKey: string;
     postId?: Id<"posts"> | null;
     snippetId?: Id<"snippets">;
+    repoKey?: string;
+    week?: string;
     count?: number;
+    /**
+     * Adds one to an existing group's count and leaves it where it is, read
+     * or not: a watch alert says "5 new posts" without arriving five times.
+     */
+    accumulate?: boolean;
   },
 ): Promise<boolean> {
   const { userId, kind, groupKey } = input;
@@ -118,7 +126,13 @@ export async function notifySystem(
     latestAt: now,
     readAt: null,
     ...(input.snippetId ? { snippetId: input.snippetId } : {}),
+    ...(input.repoKey ? { repoKey: input.repoKey } : {}),
+    ...(input.week ? { week: input.week } : {}),
   };
+  if (group !== null && input.accumulate) {
+    await ctx.db.patch(group._id, { count: group.count + 1 });
+    return true;
+  }
   if (group === null) {
     await ctx.db.insert("notifications", { userId, kind, groupKey, actorIds: [], ...fields });
     await changeUnread(ctx, userId, 1);
@@ -127,4 +141,21 @@ export async function notifySystem(
     if (group.readAt !== null) await changeUnread(ctx, userId, 1);
   }
   return true;
+}
+
+/**
+ * A watch alert (F50): someone who follows a post's repository hears about
+ * it, at most once a day per repository. Later posts that day add to the
+ * count. Called by the fan-out job, which has already skipped blocked pairs.
+ */
+export async function watchAlert(ctx: MutationCtx, userId: Id<"users">, post: Doc<"posts">, repoKey: string) {
+  if (userId === post.authorId || post.heldAt || post.removedAt) return;
+  if ((await hasMute(ctx, userId, "repo", repoKey)) || (await hasMute(ctx, userId, "user", post.authorId))) return;
+  await notifySystem(ctx, {
+    userId,
+    kind: "watch",
+    groupKey: `watch:${repoKey}:${alertDay(post._creationTime)}`,
+    repoKey,
+    accumulate: true,
+  });
 }

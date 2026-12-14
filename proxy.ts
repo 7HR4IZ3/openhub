@@ -15,7 +15,7 @@ const SIGNED_IN_ONLY = [
   "/admin/reports",
 ];
 /** Whole sections that are yours alone, such as a saved snippet's changes. */
-const SIGNED_IN_PREFIXES = ["/snippets/"];
+const SIGNED_IN_PREFIXES = ["/snippets/", "/digest/"];
 
 export default convexAuthNextjsProxy(async (request, { isAuthenticated }) => {
   const path = request.nextUrl.pathname;

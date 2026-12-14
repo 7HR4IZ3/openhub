@@ -163,11 +163,15 @@ export const vNotificationKind = v.union(
   v.literal("answer"),
   /** Code you saved changed on its branch (F29). From OpenHub, not a person. */
   v.literal("code_changed"),
+  /** New posts about a repository you follow, at most one a day per repository (F50). */
+  v.literal("watch"),
+  /** The weekly digest of what you follow (F50). */
+  v.literal("digest"),
 );
 export type NotificationKind = Infer<typeof vNotificationKind>;
 
 /** Alerts from OpenHub itself, each of which can be turned off. */
-export const vAlertKind = v.union(v.literal("code_changed"));
+export const vAlertKind = v.union(v.literal("code_changed"), v.literal("watch"), v.literal("digest"));
 export type AlertKind = Infer<typeof vAlertKind>;
 
 /** What a snippet's daily check found (F29). */
@@ -823,6 +827,10 @@ export default defineSchema({
     readAt: v.union(v.number(), v.null()),
     /** The saved snippet a code alert is about. */
     snippetId: v.optional(v.id("snippets")),
+    /** The followed repository a watch alert is about. */
+    repoKey: v.optional(v.string()),
+    /** The week a digest covers, like `2026-W50`. */
+    week: v.optional(v.string()),
   })
     .index("by_user_latest", ["userId", "latestAt"])
     .index("by_user_kind", ["userId", "kind", "latestAt"])

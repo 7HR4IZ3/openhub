@@ -2,7 +2,16 @@
 
 import { ShowMore } from "@/components/ui/show-more";
 import { BellIcon, PersonIcon } from "@radix-ui/react-icons";
-import { AnsweredIcon, ChangeIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon } from "@/components/ui/action-icons";
+import {
+  AnsweredIcon,
+  BookIcon,
+  ChangeIcon,
+  HeartIcon,
+  QuoteIcon,
+  ReplyIcon,
+  RepoIcon,
+  RepostIcon,
+} from "@/components/ui/action-icons";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +21,7 @@ import type { FunctionReturnType } from "convex/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Tabs } from "@/components/ui/tabs";
+import { weekLabel, weekRange } from "@/lib/digest";
 import { timeAgo } from "@/lib/utils";
 
 type Row = FunctionReturnType<typeof api.notifications.list>["page"][number];
@@ -97,6 +107,8 @@ const VERB: Record<Row["kind"], string> = {
   mention: "mentioned you",
   answer: "accepted your answer",
   code_changed: "",
+  watch: "",
+  digest: "",
 };
 
 /** What a code alert says, by what the check found. */
@@ -146,12 +158,38 @@ function KindIcon({ kind }: { kind: Row["kind"] }) {
       return <AnsweredIcon active className={`${cls} text-accent`} />;
     case "code_changed":
       return <ChangeIcon className={`${cls} text-til`} />;
+    case "watch":
+      return <RepoIcon className={`${cls} text-accent`} />;
+    case "digest":
+      return <BookIcon className={`${cls} text-accent`} />;
   }
 }
 
 function NotificationRow({ n }: { n: Row }) {
   const router = useRouter();
   if (n.snippet) return <CodeAlertRow n={n} snippet={n.snippet} />;
+  if (n.repo) {
+    const name = `${n.repo.owner}/${n.repo.repo}`;
+    return (
+      <SystemRow
+        n={n}
+        href={`/repos/${name}`}
+        text={`${n.count} new ${n.count === 1 ? "post" : "posts"} about ${name}`}
+        detail="A repository you follow"
+      />
+    );
+  }
+  if (n.week) {
+    const range = weekRange(n.week);
+    return (
+      <SystemRow
+        n={n}
+        href={`/digest/${n.week}`}
+        text="Your week in what you follow"
+        detail={range ? weekLabel(range) : n.week}
+      />
+    );
+  }
   // A quote group is about your post; its quotes are what's new.
   const href = n.post ? `/posts/${n.post._id}${n.kind === "quote" ? "/quotes" : ""}` : `/u/${n.actors[0]!.login}`;
   return (
@@ -189,9 +227,33 @@ function NotificationRow({ n }: { n: Row }) {
 
 /** An alert from OpenHub about a saved snippet: no people, just the code it is about. */
 function CodeAlertRow({ n, snippet }: { n: Row; snippet: NonNullable<Row["snippet"]> }) {
-  const href = `/snippets/${snippet._id}/changes`;
   const lines =
     snippet.startLine === snippet.endLine ? `${snippet.startLine}` : `${snippet.startLine}–${snippet.endLine}`;
+  return (
+    <SystemRow
+      n={n}
+      href={`/snippets/${snippet._id}/changes`}
+      text={CODE_ALERT[snippet.status]}
+      detail={`${snippet.owner}/${snippet.repo} · ${snippet.path}:${lines}`}
+      mono
+    />
+  );
+}
+
+/** An alert from OpenHub itself: its icon, what happened, and one line of detail. */
+function SystemRow({
+  n,
+  href,
+  text,
+  detail,
+  mono = false,
+}: {
+  n: Row;
+  href: string;
+  text: string;
+  detail: string;
+  mono?: boolean;
+}) {
   return (
     <li className="relative border-b border-line transition-colors hover:bg-surface/60">
       {!n.read && <span aria-hidden className="absolute top-0 bottom-0 left-0 w-[3px] bg-accent" />}
@@ -201,12 +263,16 @@ function CodeAlertRow({ n, snippet }: { n: Row; snippet: NonNullable<Row["snippe
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[15px] leading-snug">
-            <span className="font-semibold">{CODE_ALERT[snippet.status]}</span>
+            <span className="font-semibold">{text}</span>
             <span className="text-ink-3"> · {timeAgo(n.latestAt)}</span>
             {!n.read && <span className="sr-only"> (new)</span>}
           </p>
-          <p className="mt-1 truncate font-mono text-[13px] text-ink-2">
-            {snippet.owner}/{snippet.repo} · {snippet.path}:{lines}
+          <p
+            className={
+              mono ? "mt-1 truncate font-mono text-[13px] text-ink-2" : "mt-0.5 truncate text-[14px] text-ink-3"
+            }
+          >
+            {detail}
           </p>
         </div>
       </Link>
