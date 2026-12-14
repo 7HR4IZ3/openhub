@@ -24,6 +24,7 @@ import {
   EyeIcon,
   HashIcon,
 } from "@/components/ui/action-icons";
+import { RoleBadge } from "@/components/posts/role-badge";
 import { parseTag, readerTreeUrl, tagHref } from "@/lib/source";
 import { Avatar } from "@/components/ui/avatar";
 import { DeferredMenu } from "@/components/ui/deferred-menu";
@@ -199,6 +200,7 @@ export function PostCard({
                 ) : (
                   <span className="font-semibold">{name}</span>
                 )}
+                {post.authorRole && <RoleBadge {...post.authorRole} />}
                 {questionMark}
               </div>
               <div className="flex items-center gap-1.5 text-ink-3">
@@ -237,6 +239,7 @@ export function PostCard({
               ) : (
                 <span className="font-semibold">{name}</span>
               )}
+              {post.authorRole && <RoleBadge {...post.authorRole} />}
               {author && <span className="truncate text-ink-3">@{author.login}</span>}
               <span className="text-ink-3" aria-hidden>
                 ·

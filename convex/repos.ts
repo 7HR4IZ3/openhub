@@ -10,6 +10,7 @@ import { userToken } from "./githubTokens";
 import { requireUser, requireWriterById } from "./guards";
 import { enforceLimit } from "./limits";
 import { vPublicUser } from "./model";
+import { vRepoRole } from "./schema";
 import { followEntries } from "./social";
 import { blockedPair } from "./visibility";
 import { DISCUSSED_CAP, isValidRepoPart, repoKey } from "../lib/source";
@@ -190,10 +191,16 @@ export const vPersonEntry = v.object({
   isViewer: v.boolean(),
   /** Posts about the repository or tag; null for a follower. */
   posts: v.union(v.number(), v.null()),
+  /** Who they are to the repository (F47); null in tag lists and for everyone else. */
+  role: v.union(vRepoRole, v.null()),
 });
 
 /** List entries for people, without suspended accounts or anyone blocked either way with the viewer. */
-export async function personEntries(ctx: QueryCtx, people: { userId: Id<"users">; posts: number | null }[]) {
+export async function personEntries(
+  ctx: QueryCtx,
+  people: { userId: Id<"users">; posts: number | null }[],
+  roleRepoKey: string | null = null,
+) {
   const viewerId = await getAuthUserId(ctx);
   const visible = [];
   for (const p of people) {
@@ -205,7 +212,20 @@ export async function personEntries(ctx: QueryCtx, people: { userId: Id<"users">
     visible.map((p) => p.userId),
   );
   const posts = new Map(visible.map((p) => [p.userId, p.posts]));
-  return entries.map((e) => ({ ...e, posts: posts.get(e.user._id) ?? null }));
+  const out = [];
+  for (const e of entries) {
+    const role =
+      roleRepoKey === null
+        ? null
+        : ((
+            await ctx.db
+              .query("repoRoles")
+              .withIndex("by_pair", (q) => q.eq("repoKey", roleRepoKey).eq("userId", e.user._id))
+              .unique()
+          )?.role ?? null);
+    out.push({ ...e, posts: posts.get(e.user._id) ?? null, role });
+  }
+  return out;
 }
 
 /** People who post about a repository, most posts first. */
@@ -223,6 +243,7 @@ export const people = query({
       page: await personEntries(
         ctx,
         page.page.map((r) => ({ userId: r.userId, posts: r.posts })),
+        repoKey(owner, repo),
       ),
     };
   },
@@ -243,6 +264,7 @@ export const followers = query({
       page: await personEntries(
         ctx,
         page.page.map((r) => ({ userId: r.userId, posts: null })),
+        repoKey(owner, repo),
       ),
     };
   },

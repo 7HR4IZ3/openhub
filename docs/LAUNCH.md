@@ -64,6 +64,7 @@ setting, a manual step or a hand check adds a line here.
 | Phase 3b.6 (Likes, Edit profile)                                            | nothing: a new `reactions.by_user_kind` index, built on deploy, and optional `users.likesPublic` and `showLanguages`. Everyone's likes start private.                                                             | —                                 |
 | Phase 4b (videos, poll options' code, thread parts, own GitHub tokens)      | nothing: optional fields only (`images[].durationMs`, `poll.options[].source`, `scheduledPosts.poll.sources`, `scheduledPosts.parts[].diff` and `.poll`), and new `githubTokens` and `githubConnects` tables      | —                                 |
 | F36 (topic and language lists)                                              | nothing: a new `tagRanks` table, filled by the hourly cron or `npx convex run tags:refreshRanks --prod`                                                                                                           | —                                 |
+| F47 (maintainer badges)                                                     | `migrations:runAll --prod` runs `repoRolesBackfill`: one check per repository and author of older posts, spread over 30 minutes                                                                                   | run once after the F47 deploy     |
 
 ### Scheduled jobs (Convex dashboard → Crons)
 
@@ -76,6 +77,9 @@ setting, a manual step or a hand check adds a line here.
   `npx convex run codeChecks:run --prod`.
 - `weekly digest`, Mondays at 10:19 UTC (F50), for the week before. To
   send one by hand: `npx convex run digest:sendBatch '{"week":"2026-W50","cursor":null}' --prod`.
+- `maintainer badges`, daily at 07:43 UTC (F47): re-checks up to 60 of
+  the oldest answers past a week, with `GITHUB_API_TOKEN`. By hand:
+  `npx convex run roles:refresh --prod`.
 - `topic and language lists`, hourly (F36). To fill the Top, Repositories
   and People tabs straight after the deploy:
   `npx convex run tags:refreshRanks --prod`.
@@ -508,6 +512,24 @@ after a deploy that touches it.
 - [ ] As an admin, the tour's "…" menu has "Make a staff pick"; it appears
       on Explore under Tours. The repository's page lists the tour above
       Discussion.
+
+### Phase 5: maintainer badges
+
+- [ ] After `migrations:runAll --prod`, the `repoRoles` table fills over
+      about half an hour (Convex dashboard → Data). `GITHUB_API_TOKEN` must
+      be set on Convex; without it most checks fail and are retried hourly.
+- [ ] Post about a repository you own: within a few seconds a blue shield
+      follows your name on that post, its tooltip "Maintainer of you/repo".
+      Your posts about someone else's repository show no shield.
+- [ ] Post about an organization's repository where your membership is
+      public (github.com/orgs/<org>/people): a blue shield, "…, as a member
+      of <org>". Make the membership private: the shield goes at the
+      next weekly check (`npx convex run roles:refresh --prod` once it is
+      due).
+- [ ] A top-30 contributor who isn't a member gets a grey shield, "Top
+      contributor to owner/repo". The repository's People tab shows the
+      same shields after the names.
+- [ ] A private repository never gives anyone a badge.
 
 ### Phase 5: view counts
 

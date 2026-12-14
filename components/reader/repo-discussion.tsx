@@ -87,7 +87,7 @@ function RepoPeople({ owner, repo }: { owner: string; repo: string }) {
           <h3 id="repo-active" className="flex items-center gap-2 px-4 pt-4 pb-1 text-[13px] font-semibold text-ink-2">
             <ReplyIcon className="size-4 text-accent" /> Posting about {repo}
           </h3>
-          <PersonRows entries={active.results} about="this repository" />
+          <PersonRows entries={active.results} about="this repository" repo={`${owner}/${repo}`} />
           {active.status === "CanLoadMore" && <ShowMore onClick={() => active.loadMore(PAGE)} />}
         </section>
       )}
@@ -99,7 +99,7 @@ function RepoPeople({ owner, repo }: { owner: string; repo: string }) {
           >
             <EyeIcon className="size-4 text-accent" /> Following {repo}
           </h3>
-          <PersonRows entries={followers.results} about="this repository" />
+          <PersonRows entries={followers.results} about="this repository" repo={`${owner}/${repo}`} />
           {followers.status === "CanLoadMore" && <ShowMore onClick={() => followers.loadMore(PAGE)} />}
         </section>
       )}

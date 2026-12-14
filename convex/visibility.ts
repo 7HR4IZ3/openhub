@@ -61,11 +61,25 @@ export class ViewerRules {
   private mutedUsers = new Map<Id<"users">, boolean>();
   private mutedRepos = new Map<string, boolean>();
   private words: string[] | null = null;
+  private roles = new Map<string, Doc<"repoRoles">["role"]>();
 
   constructor(
     private ctx: QueryCtx,
     readonly viewerId: Id<"users"> | null,
   ) {}
+
+  /** Who `userId` is to a repository (F47), once per pair per request. */
+  async role(repoKey: string, userId: Id<"users">): Promise<Doc<"repoRoles">["role"]> {
+    const key = `${repoKey} ${userId}`;
+    if (!this.roles.has(key)) {
+      const row = await this.ctx.db
+        .query("repoRoles")
+        .withIndex("by_pair", (q) => q.eq("repoKey", repoKey).eq("userId", userId))
+        .unique();
+      this.roles.set(key, row?.role ?? null);
+    }
+    return this.roles.get(key) ?? null;
+  }
 
   async user(id: Id<"users">): Promise<Doc<"users"> | null> {
     if (!this.users.has(id)) this.users.set(id, await this.ctx.db.get(id));
@@ -197,6 +211,8 @@ async function buildView(
           .withIndex("by_post_user", (q) => q.eq("postId", post._id).eq("userId", viewerId))
           .unique();
   const quoted = post.quoteOfId && !removed ? await quotedView(ctx, rules, post.quoteOfId) : null;
+  // A badge only on posts about the repository the role is for.
+  const role = post.repoKey && !removed && author ? await rules.role(post.repoKey, post.authorId) : null;
   const images: PostView["images"] = [];
   for (const image of removed ? [] : (post.images ?? [])) {
     const url = await ctx.storage.getUrl(image.storageId);
@@ -221,6 +237,7 @@ async function buildView(
     anchorCounts: removed ? [] : (post.anchorCounts ?? []),
     quoted,
     author: removed || author === null ? null : toPublicUser(author),
+    authorRole: role ? { role, repo: repoNameOf(post) } : null,
     viewerReaction: reaction?.kind ?? null,
     viewerBookmarked: bookmark !== null,
     viewerReposted: repost !== null,
@@ -234,6 +251,14 @@ async function buildView(
     poll: removed ? null : pollView(post, viewerId, vote?.option ?? null),
     removed,
   };
+}
+
+/** The repository a post is about, as `owner/repo` in GitHub's own case where the post has it. */
+function repoNameOf(post: Doc<"posts">): string {
+  const source = postSources(post)[0];
+  if (source) return `${source.owner}/${source.repo}`;
+  if (post.diff) return `${post.diff.owner}/${post.diff.repo}`;
+  return (post.repoKey ?? "").replace(/^github:/, "");
 }
 
 /** A post's poll as the viewer sees it: counts only once they've voted, it has closed, or to its author. */

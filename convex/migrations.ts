@@ -5,6 +5,7 @@ import { quietInternalMutation } from "./functions";
 import { emptyReactionCounts, postSources } from "./model";
 import { addCodeRefs } from "./codeRefs";
 import { recountFile, recountPeople } from "./repoStats";
+import { requestRoleCheck } from "./roleWrite";
 import { postSearchText, userSearchText } from "../lib/source";
 
 /**
@@ -175,6 +176,20 @@ export const repoPeople = migrations.define({
   },
 });
 
+/**
+ * F47: a maintainer-badge check for everyone who has posted about a
+ * repository. Each pair is asked once (`requestRoleCheck` skips fresh rows),
+ * spread over half an hour so GitHub is not asked all at once.
+ */
+export const repoRolesBackfill = migrations.define({
+  table: "posts",
+  batchSize: 50,
+  migrateOne: async (ctx, post) => {
+    if (!post.repoKey || post.removedAt) return;
+    await requestRoleCheck(ctx, post.repoKey, post.authorId, Math.floor(Math.random() * 30 * 60 * 1000));
+  },
+});
+
 export const runAll = migrations.runner([
   internal.migrations.postsToV3,
   internal.migrations.commentsToReplies,
@@ -185,4 +200,5 @@ export const runAll = migrations.runner([
   internal.migrations.codeRefsBackfill,
   internal.migrations.fileStats,
   internal.migrations.repoPeople,
+  internal.migrations.repoRolesBackfill,
 ]);

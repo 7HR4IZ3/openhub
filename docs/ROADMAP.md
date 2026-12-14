@@ -115,7 +115,7 @@ Plan: [`plans/phase-5.md`](plans/phase-5.md). It starts with 5.0, fixes for what
 - [x] **F43 Symbol outline.** Functions and types in the open file. _(TypeScript and JavaScript, Python, Go, Rust, Java and Ruby; found per line by `lib/outline.ts`.)_
 - [x] **F44 History and blame.** Who last changed these lines, quotable as a diff post. _(A file's commits from the file bar, blame from the selection toolbar; each commit opens the file as it was or a diff post of its change.)_
 - [x] **F45 Branch and tag picker.** Switch refs from the reader's path bar. _(Built early, on the owner's request.)_
-- [ ] **F47 Maintainer badges.** Verified maintainers and top contributors of a repository.
+- [x] **F47 Maintainer badges.** Verified maintainers and top contributors of a repository. _(A shield after the author's name on their posts about that repository only, and in its People tab: accent for the owner or a public member of the owning organization, grey for a top-30 contributor. Checked when they post, again weekly.)_
 - [ ] **F48 Reading activity.** Opt-in "recently read" on your profile.
 - [x] **F50 Watch alerts and digest.** New discussion on followed repositories, and a weekly in-app digest. No email. _(At most one alert a day per followed repository, counting its posts; on Mondays "Your week" links to `/digest/<week>`. Both can be turned off in Settings → Alerts.)_
 

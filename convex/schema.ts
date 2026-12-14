@@ -30,6 +30,9 @@ export const vSource = v.object(sourceFields);
  * commit. `proposed` makes it a suggested change: the author's replacement
  * for those lines, shown as a diff and labelled as a suggestion.
  */
+/** Maintainer badges (F47). */
+export const vRepoRole = v.union(v.literal("owner"), v.literal("member"), v.literal("contributor"));
+
 /** A tour's file step: where it is, pinned to a full commit SHA. Its lines are read in the reader, not stored. */
 export const vFileStep = v.object({
   provider: v.literal("github"),
@@ -765,6 +768,21 @@ export default defineSchema({
    * the branch head it was compared with, what was found, and the lines as
    * they are there now. Only the snippet's owner sees it.
    */
+  /**
+   * Who a person is to a repository they post about (F47): its owner, a
+   * public member of the organization that owns it, or a top contributor;
+   * null for none. Checked on GitHub when they post about it, and again
+   * once a week old.
+   */
+  repoRoles: defineTable({
+    repoKey: v.string(),
+    userId: v.id("users"),
+    role: v.union(vRepoRole, v.null()),
+    checkedAt: v.number(),
+  })
+    .index("by_pair", ["repoKey", "userId"])
+    .index("by_checked", ["checkedAt"]),
+
   snippetChecks: defineTable({
     snippetId: v.id("snippets"),
     ownerId: v.id("users"),

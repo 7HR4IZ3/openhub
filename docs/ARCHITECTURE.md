@@ -704,6 +704,25 @@ only skips blocked pairs, to keep feeds dense.
   `staffPickAt`), newest pick first. `tours.setStaffPick` is admin-only and
   takes only listed tours; a pick that is made private leaves Explore and
   comes back if it is made public again.
+- **Maintainer badges (F47).** `repoRoles` keeps one row per repository
+  and person (`by_pair`), with a role of `owner`, `member`, `contributor` or
+  null, and `checkedAt` (`by_checked`). Publishing a post about a
+  repository (the posts trigger's `publish`) calls `requestRoleCheck`
+  (`convex/roleWrite.ts`, kept out of `roles.ts` because that module imports
+  the trigger-wrapped mutations): unless the row was checked in the last 7
+  days, it claims the row (sets `checkedAt`) and schedules `roles.check`.
+  The action asks GitHub with the server token: the repository (private or
+  missing → null; the owner's account id equal to the person's → owner),
+  then for an organization `orgs/<org>/public_members/<login>` (204 →
+  member), then `contributors?per_page=30` (their id listed → contributor).
+  `decideRole` (`lib/roles.ts`) is the pure rule. A rate limit or 5xx keeps
+  the last role and sets `checkedAt` so the pair is due an hour later. The
+  daily `maintainer badges` cron (`roles.refresh`) re-checks up to 60 of
+  the oldest rows past a week. `buildView` (`convex/visibility.ts`) reads
+  the row for the post's `repoKey` and author (memoised per query) into
+  `authorRole: { role, repo } | null`, so the badge only ever shows on posts
+  about that repository; `repos.people` and `repos.followers` add `role`
+  per person (tag lists pass none).
 - **View counts (F25).** `components/posts/view-tracking.ts` watches each
   post card that isn't the reader's own: once it is at least half visible
   (or fills half the screen) for a second, its id joins a queue, once per

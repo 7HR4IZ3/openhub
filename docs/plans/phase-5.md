@@ -233,6 +233,15 @@ blame-range mapping, and each tool works with the keyboard and on phones.
 **Done when:** tests cover each role, the weekly refresh, and that a
 badge never shows on posts about other repositories.
 
+**As built:** the check runs when a post about a repository is published
+(the posts trigger), not only at post time from the client, so a held post
+that is released is checked too. A pair (repository, person) is asked once
+a week however much they post. The owner is matched by GitHub account id,
+not login, so a renamed account keeps its badge. When GitHub doesn't
+answer, the last answer stays and the pair is due again in an hour. Roles
+come from the server token (`GITHUB_API_TOKEN`), never the author's own.
+Older posts are covered by the `repoRolesBackfill` migration.
+
 ### 5.8 Reading activity (F48) — M
 
 - **Data:** `readEvents { userId, repoKey, path, at }`, recording at most

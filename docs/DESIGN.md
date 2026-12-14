@@ -693,6 +693,14 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   reads, and a repository's page lists its public tours above Discussion;
   each row has the tour icon, the title in Newsreader, two lines of
   description, and the author, steps and (on Explore) the repository.
+- **Maintainer badges** (F47, `components/posts/role-badge.tsx`): an
+  outline shield with a check, 16px, right after the author's name in both
+  post headers and in a repository's People tab, before the @login. Accent
+  for "Maintainer of owner/repo" (the owner, or a public member of the
+  owning organization: "…, as a member of owner"); ink-2 for "Top
+  contributor to owner/repo". No text beside it: the words are its tooltip
+  and screen-reader label. A long name truncates before the badge, which
+  never wraps or shrinks.
 - **Your week** (F50, `components/digest/digest-view.tsx`,
   `/digest/<2026-W50>`): the header reads "Your week" over the dates
   ("Dec 7 – 13"). Each followed repository, then each followed topic or

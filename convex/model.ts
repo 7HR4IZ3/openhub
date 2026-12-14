@@ -17,6 +17,7 @@ import {
   vPostSource,
   vReactionCounts,
   vReactionKind,
+  vRepoRole,
   type PostSource,
   type ReactionCounts,
 } from "./schema";
@@ -134,6 +135,8 @@ export const vPostView = v.object({
   /** Set on a quote post. */
   quoted: v.union(vQuotedPost, v.null()),
   author: v.union(vPublicUser, v.null()),
+  /** Who the author is to the repository this post is about (F47), and that repository as `owner/repo`. */
+  authorRole: v.union(v.object({ role: vRepoRole, repo: v.string() }), v.null()),
   viewerReaction: v.union(vReactionKind, v.null()),
   viewerBookmarked: v.boolean(),
   viewerReposted: v.boolean(),

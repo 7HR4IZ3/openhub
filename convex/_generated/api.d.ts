@@ -42,6 +42,8 @@ import type * as ranking from "../ranking.js";
 import type * as reports from "../reports.js";
 import type * as repoStats from "../repoStats.js";
 import type * as repos from "../repos.js";
+import type * as roleWrite from "../roleWrite.js";
+import type * as roles from "../roles.js";
 import type * as scheduledPosts from "../scheduledPosts.js";
 import type * as search from "../search.js";
 import type * as snippets from "../snippets.js";
@@ -92,6 +94,8 @@ declare const fullApi: ApiFromModules<{
   reports: typeof reports;
   repoStats: typeof repoStats;
   repos: typeof repos;
+  roleWrite: typeof roleWrite;
+  roles: typeof roles;
   scheduledPosts: typeof scheduledPosts;
   search: typeof search;
   snippets: typeof snippets;

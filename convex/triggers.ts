@@ -11,6 +11,7 @@ import type { Anchor, AnchorCount } from "./schema";
 import { notify } from "./notify";
 import { addFeedItem } from "./feedWrite";
 import { fanoutPool } from "./pools";
+import { requestRoleCheck } from "./roleWrite";
 
 /**
  * Denormalised counts and side effects, run in the same transaction as the
@@ -65,6 +66,8 @@ async function countAnchor(ctx: TriggerCtx, parentId: Id<"posts">, anchor: Ancho
 }
 
 async function publish(ctx: TriggerCtx, postId: Id<"posts">, post: Doc<"posts">) {
+  // Who the author is to the repository, for a maintainer badge (F47).
+  if (post.repoKey && !post.removedAt) await requestRoleCheck(ctx, post.repoKey, post.authorId);
   const parent = post.replyToId ? await bump(ctx, post.replyToId, "replyCount", 1) : null;
   if (parent && post.anchor) await countAnchor(ctx, parent._id, post.anchor, 1);
   const quoted = post.quoteOfId ? await bump(ctx, post.quoteOfId, "quoteCount", 1) : null;

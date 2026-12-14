@@ -289,6 +289,16 @@ export function TourIcon(p: IconProps) {
   );
 }
 
+/** A shield with a check (F47): who someone is to the repository a post is about. */
+export function MaintainerIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M12 3.5l7 2.6v5.4c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.1z" />
+      <path d="M9 12l2.2 2.2L15.2 10" />
+    </Svg>
+  );
+}
+
 export function FolderIcon(p: IconProps) {
   return (
     <Svg {...p}>
