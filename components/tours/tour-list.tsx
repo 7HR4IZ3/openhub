@@ -9,7 +9,8 @@ import { ChevronDownIcon, TourIcon } from "@/components/ui/action-icons";
 import { SectionTitle } from "@/components/ui/section-title";
 import { ShowMore } from "@/components/ui/show-more";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TOUR_LIBRARY_PAGE } from "@/lib/tours";
+import { TOUR_LIBRARY_PAGE, tourAreaLabel } from "@/lib/tours";
+import { cn } from "@/lib/utils";
 
 type Tour = FunctionReturnType<typeof api.tours.staffPicks>[number];
 
@@ -50,25 +51,65 @@ export function TourRows({ tours, showRepo }: { tours: Tour[]; showRepo: boolean
   );
 }
 
-/** Explore's "Tours": public tours chosen by admins. Nothing until there are some. */
-export function StaffPickTours() {
+/**
+ * "Tours": the staff picks as a row of cards that scrolls sideways, with
+ * "All tours" beside the title. At the top of Explore and inside the home
+ * feed. Nothing until there are some.
+ */
+export function StaffPickTours({ className }: { className?: string }) {
   const tours = useQuery(api.tours.staffPicks, {});
   if (!tours || tours.length === 0) return null;
   return (
-    <section aria-labelledby="tours" className="border-b border-line">
-      <SectionTitle id="tours" icon={<TourIcon className="size-[18px]" />}>
-        Tours
-      </SectionTitle>
-      <p className="-mt-1 px-4 pb-2 text-[13px] text-ink-3">Codebases explained one file at a time.</p>
-      <TourRows tours={tours} showRepo />
-      <Link
-        href="/explore/tours"
-        className="flex w-full items-center justify-center gap-1 border-t border-line py-3 text-[14px] font-medium text-accent hover:bg-sunken/60"
-      >
-        All tours
-        <ChevronDownIcon className="size-[18px] -rotate-90" />
-      </Link>
+    <section aria-labelledby="tours" className={cn("border-b border-line", className)}>
+      <div className="flex items-end justify-between gap-3 pr-4">
+        <SectionTitle id="tours" icon={<TourIcon className="size-[18px]" />}>
+          Tours
+        </SectionTitle>
+        <Link
+          href="/explore/tours"
+          className="flex shrink-0 items-center gap-0.5 pb-2.5 text-[14px] font-medium text-accent hover:underline"
+        >
+          All tours
+          <ChevronDownIcon className="size-4 -rotate-90" />
+        </Link>
+      </div>
+      <p className="-mt-1 px-4 pb-3 text-[13px] text-ink-3">Famous codebases explained one file at a time.</p>
+      <ul className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4">
+        {tours.map((t) => (
+          <li key={t._id} className="flex w-[260px] shrink-0 snap-start">
+            <TourCard tour={t} />
+          </li>
+        ))}
+      </ul>
     </section>
+  );
+}
+
+/** A tour as a card: its area and length, the title in the serif, three lines of description, the repository. */
+function TourCard({ tour: t }: { tour: Tour }) {
+  return (
+    <Link
+      href={`/u/${t.owner.login}/c/${t.slug}`}
+      className="flex w-full flex-col rounded-2xl border border-line bg-surface p-4 transition-colors hover:bg-sunken/60"
+    >
+      <span className="flex items-center gap-1.5 text-[12px] text-ink-3">
+        <TourIcon className="size-4 shrink-0 text-accent" />
+        <span className="truncate">{tourAreaLabel(t.area) ?? "Tour"}</span>
+        <span aria-hidden>·</span>
+        <span className="shrink-0 tabular-nums">
+          {t.itemCount} {t.itemCount === 1 ? "step" : "steps"}
+        </span>
+      </span>
+      <span className="mt-2 line-clamp-2 font-serif text-[18px] leading-snug font-semibold text-balance">
+        {t.title}
+      </span>
+      {t.description && <span className="mt-1 line-clamp-3 text-[13px] leading-snug text-ink-2">{t.description}</span>}
+      {t.tourRepo && (
+        <span className="mt-auto truncate pt-3 font-mono text-[12px] text-ink-3">
+          {t.tourRepo.owner}/{t.tourRepo.repo}
+        </span>
+      )}
+    </Link>
   );
 }
 

@@ -10,8 +10,10 @@ each working session.
   more), ten areas of five or so each, written in `convex/tourSeedData.ts`
   and stored by running `tourSeed:run` with the owner's login once after
   deploying (LAUNCH, "Tour library"). `/explore/tours` lists every public
-  tour with area chips and is open to signed-out visitors; Explore and the
-  landing page link it (ARCHITECTURE, "Tour library").
+  tour with area chips and is open to signed-out visitors. Tours are
+  advertised at the top of Explore, in the For you feed after the third
+  post, in Home's signed-out introduction and in a landing-page section
+  (DESIGN, "Tours"; ARCHITECTURE, "Tour library").
 
 - Before that: search and link previews. Links to the site showed a blank card
   on X: there was no share image for the landing page and no

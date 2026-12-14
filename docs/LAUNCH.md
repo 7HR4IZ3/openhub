@@ -526,8 +526,11 @@ after a deploy that touches it.
       nothing failed. A failure names the tour and why (a repository gone
       private, a file moved); running it again only adds what is missing.
       It takes a minute or two: it fetches about 300 files from GitHub.
-- [ ] Explore shows twelve tours under Tours, DOOM first, and "All tours"
-      under them. `/explore/tours` signed out lists fifty, twenty at a time;
+- [ ] Explore opens with Tours: twelve cards in a row that scrolls
+      sideways, DOOM first, and "All tours" beside the title. For you shows
+      the same row after the third post; signed out, Home's introduction
+      has "Take a tour". The landing page's "02 Tours" shows six cards, each
+      opening the library on its area with that tour first. `/explore/tours` signed out lists fifty, twenty at a time;
       each chip shows only its area (Databases: SQLite, Redis, LevelDB,
       bbolt).
 - [ ] Open a few tours and step through them: each step's lines are

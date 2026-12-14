@@ -755,7 +755,10 @@ only skips blocked pairs, to keep feeds dense.
   public and listed with its area and steps. Every seeded tour gets a
   `staffPickAt` a second apart so the file's order holds; Explore shows the
   first twelve. Mentions in the notes notify nobody: they quote code, where
-  `@` is a decorator. Every file is under the reader's 1 MB limit
+  `@` is a decorator. `StaffPickTours` (a sideways row of cards) is shared
+  by Explore and the For you feed; the landing page's Tours section is
+  static, read from `TOUR_SEED` on the server, and links each card to its
+  area in the library, so it works before the seed has run. Every file is under the reader's 1 MB limit
   (`getContents`), which is why QuickJS's 2.2 MB `quickjs.c` was left out.
 - **Maintainer badges (F47).** `repoRoles` keeps one row per repository
   and person (`by_pair`), with a role of `owner`, `member`, `contributor` or

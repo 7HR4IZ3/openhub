@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { SearchGlyph } from "@/components/ui/nav-icons";
+import { TourIcon } from "@/components/ui/action-icons";
 import { Button } from "@/components/ui/button";
 import { SignInLink, useViewer } from "@/components/shell/account";
 import { GitHubNetworkCard } from "@/components/people/github-network";
@@ -36,6 +37,12 @@ export function HomeIntro() {
           <Link href="/explore">
             <SearchGlyph className="size-4" />
             Explore
+          </Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link href="/explore/tours">
+            <TourIcon className="size-4" />
+            Take a tour
           </Link>
         </Button>
       </div>

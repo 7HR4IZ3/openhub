@@ -156,13 +156,14 @@ export default async function ExplorePage({
         </Link>
       )}
 
+      {/* Tours first: the easiest way in for someone who doesn't know where to start. */}
+      {!q && <StaffPickTours />}
       {!q && (
         <Seeded seeds={seedQuery(api.trending.get, {})}>
           <Trending />
         </Seeded>
       )}
       {!q && <ReadablePicks limit={5} more />}
-      {!q && <StaffPickTours />}
 
       {/* From 1024px the right rail shows these instead. */}
       {!q && <FollowedTags className="lg:hidden" />}

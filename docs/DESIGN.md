@@ -807,8 +807,19 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   reads, and a repository's page lists its public tours above Discussion;
   each row has the tour icon, the title in Newsreader, two lines of
   description, and the author, steps and (on Explore) the repository.
-  Explore's Tours ends with an accent "All tours ›" row like Good first
-  reads' "more" row. The library (`/explore/tours`) has a header with the
+  Tours are advertised in three places. Explore opens with "Tours" (above
+  Trending): the staff picks as 260px cards in a row that scrolls sideways
+  with snap, "All tours ›" in accent at the right of the title and "Famous
+  codebases explained one file at a time." under it. Each card is a
+  bordered rounded-2xl `surface` card: the tour icon in accent, the area and
+  step count in ink-3, the title in Newsreader (two lines), three lines of
+  description and the repository in mono at the foot. The same strip sits
+  in the home feed's For you after the third post (or above "No posts
+  yet."), and the signed-out introduction has an outline "Take a tour"
+  button beside Explore. The landing page has "02 Tours" after the reader:
+  "Not sure where to start? Take a tour.", six cards (the first tour of six
+  areas, each opening the library on its area) in three columns, two on a
+  tablet and one on a phone, and a dark "Browse all tours →" button. The library (`/explore/tours`) has a header with the
   back arrow, the tour icon and "Tours", "Codebases explained one file at a
   time" under it, then a row of filter chips (All, then the ten areas,
   scrolling sideways on phones) and the same tour rows, twenty at a time

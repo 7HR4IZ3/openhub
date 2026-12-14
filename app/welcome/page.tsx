@@ -17,8 +17,11 @@ import {
   PinIcon,
   ReplyIcon,
   SparkleIcon,
+  TourIcon,
   ZapIcon,
 } from "@/components/ui/action-icons";
+import { TOUR_SEED } from "@/convex/tourSeedData";
+import { tourAreaLabel } from "@/lib/tours";
 import { LogoMark, Wordmark } from "@/components/ui/wordmark";
 import { jsonLd, SITE_DESCRIPTION, SITE_TITLE, siteJsonLd, siteOrigin } from "@/lib/site";
 import "./welcome.css";
@@ -41,7 +44,8 @@ const isMagic = (n: number) => (n >= 560 && n <= 562 ? "is-sel" : undefined);
  * The landing page. Signed-out visitors see it at `/` (proxy.ts rewrites
  * the request) until they choose to look around. Everything on it is
  * fictional (tempo, Ana Lima, Kenji Sato, Maya Rivera, Theo Okafor) except the
- * hero's code, quoted unchanged from Quake III Arena's GPL-2.0 source.
+ * hero's code, quoted unchanged from Quake III Arena's GPL-2.0 source, and
+ * Tours, which names the real repositories the starting tours walk through.
  */
 export default function WelcomePage() {
   return (
@@ -52,6 +56,7 @@ export default function WelcomePage() {
         <Hero />
         <Transmutation />
         <Cabinet />
+        <Tours />
         <Swap />
         <Mentions />
         <Wall />
@@ -384,12 +389,52 @@ function Cabinet() {
   );
 }
 
+/* ----------------------------------------------------------------- tours */
+
+/** The first tours of the library, one per area, each the first of its area on `/explore/tours`. */
+const FEATURED_TOURS = TOUR_SEED.slice(0, 6);
+
+function Tours() {
+  return (
+    <section className="wl-tours">
+      <Kicker n="02">Tours</Kicker>
+      <h2 className="wl-h2 wl-center">Not sure where to start? Take a tour.</h2>
+      <p className="wl-body wl-center">
+        {TOUR_SEED.length} guided walks through code you&rsquo;ve heard of. Each step opens the real file at the lines
+        that matter, with a note beside them. No account needed.
+      </p>
+      <ul className="wl-tours-grid">
+        {FEATURED_TOURS.map((t) => (
+          <li key={t.title}>
+            <Link href={`/explore/tours?area=${t.area}`} className="wl-tour">
+              <span className="wl-tour-meta">
+                <TourIcon className="size-4" />
+                {tourAreaLabel(t.area)} · {t.steps.length} steps
+              </span>
+              <span className="wl-tour-title">{t.title}</span>
+              <span className="wl-tour-repo">
+                {t.owner}/{t.repo}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link href="/explore/tours" className="wl-btn wl-btn-ink wl-tours-cta">
+        Browse all tours
+        <span aria-hidden className="wl-arrow">
+          →
+        </span>
+      </Link>
+    </section>
+  );
+}
+
 /* ------------------------------------------------------------------ swap */
 
 function Swap() {
   return (
     <section className="wl-swap-section">
-      <Kicker n="02">The link swap</Kicker>
+      <Kicker n="03">The link swap</Kicker>
       <h2 className="wl-h2 wl-center">Change one word in any GitHub link.</h2>
       <p className="wl-body wl-center">
         Swap <code>github.com</code> for OpenHub and the same file opens in the reader, at the same lines, with the
@@ -437,7 +482,7 @@ function Mentions() {
   return (
     <section className="wl-mentions">
       <div className="wl-mentions-copy">
-        <Kicker n="03">Mentions</Kicker>
+        <Kicker n="04">Mentions</Kicker>
         <h2 className="wl-h2">
           Type <span className="wl-at">@</span> and the right people come first.
         </h2>
@@ -565,7 +610,7 @@ function Wall() {
   return (
     <section className="wl-wallsec">
       <div className="wl-wall-copy">
-        <Kicker n="04">The feed</Kicker>
+        <Kicker n="05">The feed</Kicker>
         <h2 className="wl-h2">A feed made of code, not hot takes.</h2>
         <p className="wl-body">
           Posts quote real lines at real commits. Questions get answered, maintainers get a badge, and the best excerpts
@@ -609,7 +654,7 @@ function Owners() {
   return (
     <section className="wl-owners">
       <div className="wl-owners-copy">
-        <Kicker n="05">Owner pages</Kicker>
+        <Kicker n="06">Owner pages</Kicker>
         <h2 className="wl-h2 wl-center">Every GitHub owner already has a page.</h2>
         <p className="wl-body wl-center">
           Pinned repositories, the profile README, contributions and activity, and everything people on OpenHub have
@@ -654,7 +699,7 @@ const RULES = [
 function Rules() {
   return (
     <section className="wl-rules">
-      <Kicker n="06">Trust</Kicker>
+      <Kicker n="07">Trust</Kicker>
       <h2 className="wl-h2 wl-center">Quotes you can trust.</h2>
       <div className="wl-rules-grid">
         {RULES.map(([title, text]) => (

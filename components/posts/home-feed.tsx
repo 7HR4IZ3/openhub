@@ -2,9 +2,10 @@
 
 import { WhoToRead } from "@/components/people/who-to-read";
 import { NewReleases } from "@/components/repos/new-releases";
+import { StaffPickTours } from "@/components/tours/tour-list";
 import Link from "next/link";
 import { SearchGlyph } from "@/components/ui/nav-icons";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { useSeededQuery } from "@/components/data/seed";
 import { FOR_YOU_STEP } from "@/lib/seed-key";
@@ -21,6 +22,8 @@ type Tab = "forYou" | "following";
 const KEY = "openhub.home-tab";
 const STEP = FOR_YOU_STEP;
 const MAX = 100;
+/** For you shows the tour picks after this many posts. */
+const TOURS_AFTER = 3;
 
 /**
  * Home: "For you" for everyone, and "Following" once signed in. The last tab
@@ -109,11 +112,22 @@ function ForYou({ bucket }: { bucket: number }) {
   }, [canMore]);
 
   if (shown === undefined) return <PostSkeletons />;
-  if (shown.posts.length === 0) return <NoPosts />;
+  if (shown.posts.length === 0) {
+    return (
+      <>
+        <StaffPickTours />
+        <NoPosts />
+      </>
+    );
+  }
   return (
     <div>
-      {shown.posts.map((post) => (
-        <PostCard key={post._id} post={post} />
+      {shown.posts.map((post, i) => (
+        <Fragment key={post._id}>
+          <PostCard post={post} />
+          {/* Tours after the first few posts, or after all of them when there are fewer. */}
+          {i === Math.min(TOURS_AFTER, shown.posts.length) - 1 && <StaffPickTours />}
+        </Fragment>
       ))}
       <div ref={sentinel} />
       {result === undefined && <PostSkeletons count={1} />}
