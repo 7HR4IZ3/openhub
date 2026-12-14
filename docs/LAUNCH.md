@@ -516,6 +516,13 @@ after a deploy that touches it.
       on Explore under Tours. The repository's page lists the tour above
       Discussion.
 
+- [ ] On a tour's page, each file step's chevron unfolds its lines under
+      the note with real line numbers and colour; folding and unfolding
+      again doesn't refetch (Network tab). A whole-file step shows 60 lines
+      and "Open in the reader". At 390px long lines scroll inside the card,
+      not the page. A step whose repository went private says so with "Try
+      again".
+
 ### Tour library
 
 - [ ] No migration: `area` is optional. Deploy (the new `by_tour_area`

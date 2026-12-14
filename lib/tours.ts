@@ -1,4 +1,4 @@
-import { isFullSha, parseGitHubBlobUrl, parseLineHash, parseReaderPath, type LineRange } from "./source";
+import { isFullSha, parseGitHubBlobUrl, parseLineHash, parseReaderPath, splitLines, type LineRange } from "./source";
 
 /*
  * Tours (F38): a collection read one step at a time in the reader. Shared by
@@ -62,6 +62,30 @@ export function parseStepNumber(value: string): number | null {
 /** Whether a ref is pinned already, so no branch has to be resolved. */
 export function isPinned(ref: string): boolean {
   return isFullSha(ref);
+}
+
+/** Lines a step's range shows when unfolded on the tour's page; the reader has the rest. */
+export const STEP_PREVIEW_RANGE_LINES = 200;
+/** Lines a whole-file step shows when unfolded on the tour's page. */
+export const STEP_PREVIEW_FILE_LINES = 60;
+
+/** A step's lines as the tour's page shows them: real numbers, and how many more the reader has. */
+export type StepExcerpt = { start: number; end: number; lineCount: number; code: string; more: number };
+
+/**
+ * The lines of a file step, from its file's text: the range (capped at
+ * `STEP_PREVIEW_RANGE_LINES`), or the file's first `STEP_PREVIEW_FILE_LINES`
+ * lines. Null when the range starts past the end of the file.
+ */
+export function stepExcerpt(text: string, range: LineRange | null): StepExcerpt | null {
+  const lines = splitLines(text);
+  const lineCount = lines.length;
+  const start = range ? range.start : 1;
+  if (start < 1 || start > lineCount) return null;
+  const last = range ? Math.min(Math.max(range.end, start), lineCount) : lineCount;
+  const cap = range ? STEP_PREVIEW_RANGE_LINES : STEP_PREVIEW_FILE_LINES;
+  const end = Math.min(last, start + cap - 1);
+  return { start, end, lineCount, code: lines.slice(start - 1, end).join("\n"), more: last - end };
 }
 
 /** Tours shown per page of the library (`/explore/tours`). */

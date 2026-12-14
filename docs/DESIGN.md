@@ -793,7 +793,13 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   pill with the tour icon (a winding path between two points) and "Through
   `owner/repo`". Each item is headed by an accent "Step 2" link; a file step
   is a bordered card with the path and lines in mono and the repository,
-  branch and short commit in ink-3. Under the last step the owner gets "Add
+  branch and short commit in ink-3, and a chevron at its right end
+  (`Show code`, turning up once open) unfolds the step's lines under that
+  header: the snippet's code view with real line numbers, folded after 40
+  lines; four pulsing bars while loading; the error with an accent "Try
+  again" when it fails; and for a whole file the first 60 lines with an
+  accent "Open in the reader" row and "340 more lines" in mono ink-3. Long
+  lines scroll sideways inside the card. Under the last step the owner gets "Add
   a step": a mono link field, a Newsreader note and "Add step". The step
   page (`/u/<login>/c/<slug>/tour/<n>`) uses the reader's wide frame: a
   sticky bar with a close ×, the tour icon, the title and "Step 3 of 5";

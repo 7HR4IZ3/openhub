@@ -33,6 +33,7 @@ small, pinned code excerpts that posts quote.
 | `app/api/repos/.../contents`     | Folder listings for the file tree (public repositories only)                                                                                                                                                                                                                                                                                                                                            |
 | `app/api/repos/.../files`        | Every file path at a commit, for Write's file picker (`getFileList`: the git trees API, recursive, at most 20,000)                                                                                                                                                                                                                                                                                      |
 | `app/api/repos/.../refs`         | Branches and tags of a public repository, for Compare suggestions and the reader's ref picker                                                                                                                                                                                                                                                                                                           |
+| `app/api/repos/.../lines`        | A tour step's lines (`?path&sha&start&end`, full SHA only) for unfolding it on the tour's page: private repositories refused, at most 200 lines of a range or the first 60 of a file (`stepExcerpt`), cached an hour                                                                                                                                                                                         |
 | `app/api/repos/.../file`         | One file's text at a commit (`?path&ref`), for the composer's code field: private repositories refused, first 3,000 lines                                                                                                                                                                                                                                                                               |
 | `app/api/repo-search`            | Public repositories matching a typed name, for Compare and the file picker                                                                                                                                                                                                                                                                                                                              |
 | `app/auth/*`                     | Convex Auth route handlers (sign-in proxy, refresh, sign-out)                                                                                                                                                                                                                                                                                                                                           |
@@ -732,7 +733,13 @@ only skips blocked pairs, to keep feeds dense.
   (`app/(reader)/u/[login]/c/[slug]/tour/[n]`, `components/tours/tour-step.tsx`)
   is a server component in the reader's wide frame: a file step is fetched
   at its SHA through `lib/github.ts` and shown in `CodeViewer` with its lines
-  selected (`initialRanges`). `tours.forRepo` reads
+  selected (`initialRanges`). On the tour's own page a file step's card
+  unfolds its lines in place (`components/collections/step-code.tsx`): the
+  first unfold asks `/api/repos/<owner>/<repo>/lines` for the step's range
+  at its SHA (the route calls `getRepo`, so a repository gone private is
+  refused), keeps the promise per tab, and colours the code through
+  `/api/highlight` like any excerpt. Snippet steps already fold through
+  `SourceCard`. `tours.forRepo` reads
   `collections.by_tour_repo` (`isTour`, `tourRepo.repoKey`, `listed`), and
   `tours.staffPicks` reads `by_staff_pick` (`isTour`, `listed`,
   `staffPickAt`), newest pick first. `tours.setStaffPick` is admin-only and

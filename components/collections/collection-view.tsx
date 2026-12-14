@@ -17,7 +17,7 @@ import {
 import { useAction, useConvexAuth, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { CollectionView as Collection, ItemView } from "@/convex/collections";
@@ -37,6 +37,7 @@ import { MAX_ITEM_NOTE, readerBlobUrl, readerTreeUrl, shortSha } from "@/lib/sou
 import { MAX_TOUR_NOTE, tourStepUrl } from "@/lib/tours";
 import { cn } from "@/lib/utils";
 import { CollectionDialog } from "./collection-dialog";
+import { StepCodeBody, StepCodeToggle, useStepCode } from "./step-code";
 import { useMentionPicker } from "@/components/posts/mention-picker";
 
 const PAGE = 50;
@@ -573,31 +574,40 @@ function CollectionMenu({ collection }: { collection: Collection }) {
 
 type FileStep = Extract<ItemView["entry"], { kind: "file" }>["step"];
 
-/** A tour's file step: where it is and its commit. Its lines are read in the tour itself. */
+/**
+ * A tour's file step: where it is and its commit, linking to the step. Its
+ * lines are folded; the chevron unfolds them here, fetched once at the
+ * step's commit.
+ */
 export function FileStepCard({ step, href }: { step: FileStep; href: string | null }) {
   const range = step.startLine !== null && step.endLine !== null ? { start: step.startLine, end: step.endLine } : null;
   const target = href ?? readerBlobUrl(step.owner, step.repo, step.commitSha, step.path, range);
+  const code = useStepCode(step);
+  const id = useId();
   return (
-    <Link
-      href={target}
-      className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5 hover:border-line-strong"
-    >
-      <FileTextIcon className="size-4 shrink-0 text-ink-3" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-mono text-[13px]">
-          {step.path}
-          {range && (
-            <span className="text-ink-3">
-              :{range.start === range.end ? range.start : `${range.start}–${range.end}`}
+    <div className="overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="flex items-center gap-1 pr-1">
+        <Link href={target} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 hover:bg-sunken/50">
+          <FileTextIcon className="size-4 shrink-0 text-ink-3" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-mono text-[13px]">
+              {step.path}
+              {range && (
+                <span className="text-ink-3">
+                  :{range.start === range.end ? range.start : `${range.start}–${range.end}`}
+                </span>
+              )}
             </span>
-          )}
-        </span>
-        <span className="block truncate font-mono text-[12px] text-ink-3">
-          {step.owner}/{step.repo} · {step.ref ? `${step.ref} @ ` : ""}
-          {shortSha(step.commitSha)}
-        </span>
-      </span>
-    </Link>
+            <span className="block truncate font-mono text-[12px] text-ink-3">
+              {step.owner}/{step.repo} · {step.ref ? `${step.ref} @ ` : ""}
+              {shortSha(step.commitSha)}
+            </span>
+          </span>
+        </Link>
+        <StepCodeToggle open={code.open} onClick={code.toggle} controls={id} />
+      </div>
+      {code.open && <StepCodeBody id={id} step={step} state={code} />}
+    </div>
   );
 }
 
