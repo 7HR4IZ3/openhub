@@ -26,14 +26,15 @@ import { cn } from "@/lib/utils";
 const FIELD =
   "block w-full rounded-lg border border-line bg-surface px-3 text-[16px] transition-colors focus:border-line-strong focus:outline-none sm:text-[15px]";
 
-type Draft = { bio: string; website: string; likesPublic: boolean; showLanguages: boolean };
+type Draft = { bio: string; website: string; likesPublic: boolean; showLanguages: boolean; githubFindable: boolean };
 
 /** `/settings/profile`: what your profile says and shows. */
 export function ProfileSettings() {
   const { viewer, loading } = useViewer();
   const profile = useQuery(api.users.profile, viewer ? { login: viewer.login } : "skip");
+  const network = useQuery(api.network.settings, viewer ? {} : "skip");
   const back = viewer ? `/u/${encodeURIComponent(viewer.login)}` : "/";
-  if (viewer && profile) {
+  if (viewer && profile && network) {
     return (
       <ProfileForm
         key={profile.user._id}
@@ -45,6 +46,7 @@ export function ProfileSettings() {
           website: profile.website?.replace(/^https:\/\//, "") ?? "",
           likesPublic: profile.likesPublic,
           showLanguages: profile.showLanguages,
+          githubFindable: network.findable,
         }}
       />
     );
@@ -52,7 +54,7 @@ export function ProfileSettings() {
   return (
     <>
       <PageHeader title="Edit profile" back={back} />
-      {(loading || (viewer && profile === undefined)) && (
+      {(loading || (viewer && (profile === undefined || network === undefined))) && (
         <div className="space-y-4 px-4 py-6">
           <Skeleton className="h-16 w-full rounded-xl" />
           <Skeleton className="h-24 w-full rounded-lg" />
@@ -87,7 +89,8 @@ function ProfileForm({
     draft.bio.trim() !== saved.bio ||
     draft.website.trim() !== saved.website ||
     draft.likesPublic !== saved.likesPublic ||
-    draft.showLanguages !== saved.showLanguages;
+    draft.showLanguages !== saved.showLanguages ||
+    draft.githubFindable !== saved.githubFindable;
 
   useEffect(() => {
     if (!done) return;
@@ -105,6 +108,7 @@ function ProfileForm({
         website: draft.website,
         likesPublic: draft.likesPublic,
         showLanguages: draft.showLanguages,
+        githubFindable: draft.githubFindable,
       });
       setDone(true);
     } catch (e) {
@@ -226,6 +230,14 @@ function ProfileForm({
               text="The three languages your own public GitHub repositories use most, under your bio."
               checked={draft.showLanguages}
               onChange={(showLanguages) => set({ showLanguages })}
+            />
+            <SwitchRow
+              id="profile-github-findable"
+              icon={<GitHubLogoIcon className="size-[18px]" />}
+              title="Findable from GitHub"
+              text="People who follow you on GitHub see you among those they can follow here, and hear when you join. Off, they don't."
+              checked={draft.githubFindable}
+              onChange={(githubFindable) => set({ githubFindable })}
             />
           </ul>
         </Section>

@@ -5,7 +5,12 @@ each working session.
 
 ## Status (December 2026)
 
-- Newest: the landing page (`/welcome`, shown at `/` to signed-out
+- Newest: F55 GitHub integrations (`docs/plans/github-integrations.md`),
+  slice by slice. 8.1 brings your GitHub network over: `convex/network.ts`,
+  the home feed's card and the `joined` notification (ARCHITECTURE, "GitHub
+  network").
+
+- Before that: the landing page (`/welcome`, shown at `/` to signed-out
   visitors until they choose to browse), a new mark and app icons, and a
   README with screenshots. The hero quotes Quake III's `Q_rsqrt` unchanged,
   comment included; every other person and project on the page and in

@@ -36,6 +36,7 @@ import type * as notify from "../notify.js";
 import type * as polls from "../polls.js";
 import type * as pools from "../pools.js";
 import type * as posts from "../posts.js";
+import type * as network from "../network.js";
 import type * as people from "../people.js";
 import type * as picks from "../picks.js";
 import type * as privacy from "../privacy.js";
@@ -90,6 +91,7 @@ declare const fullApi: ApiFromModules<{
   polls: typeof polls;
   pools: typeof pools;
   posts: typeof posts;
+  network: typeof network;
   people: typeof people;
   picks: typeof picks;
   privacy: typeof privacy;

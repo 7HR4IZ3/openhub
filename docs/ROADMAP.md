@@ -139,7 +139,7 @@ Plan: [`plans/tagging.md`](plans/tagging.md). Owner's answers: members only, no 
 
 Plan: [`plans/github-integrations.md`](plans/github-integrations.md). Owner's answers: all four, and the first three smaller ideas (no browser extension).
 
-- [ ] **8.1 Bring your GitHub network.** People you follow on GitHub who are here, to follow in one tap; people who follow you on GitHub hear that you joined.
+- [x] **8.1 Bring your GitHub network.** People you follow on GitHub who are here, to follow in one tap; people who follow you on GitHub hear that you joined. _(Read at sign-up, or with "Find people" once a day for earlier members; a card on the home feed with everyone ticked. "Findable from GitHub" in Edit profile opts out of both; the "joined" alert can be turned off.)_
 - [ ] **8.2 Stars shape your feed.** Posts about repositories you starred rank higher in For you; starred repositories with discussion are suggested.
 - [ ] **8.3 "Discuss on OpenHub" badge.** An SVG badge for a repository's README.
 - [ ] **8.4 Open a GitHub issue from a discussion.** Prefilled with the post's link and the quoted lines' permalink.

@@ -54,7 +54,11 @@ small, pinned code excerpts that posts quote.
 
 - `users`: `githubId`, `login`, `name`, `avatarUrl`, `role`
   (`user | moderator | admin`), `suspendedAt`. Created by the Convex Auth
-  GitHub method and refreshed on every sign-in.
+  GitHub method and refreshed on every sign-in. `githubFindable` (F55)
+  opts out of being found by people who follow them on GitHub.
+- `githubImports` (F55): per person, the members they follow on GitHub
+  (`following`), when GitHub was read (`checkedAt`) and whether the home
+  card was closed (`dismissedAt`). Index `by_user`.
 - `posts`: top-level posts and replies (`isReply`, `replyToId`, `rootId`),
   `body`, `sources` (pinned excerpts), `repoKey`, `quoteOfId`, and
   denormalised counts: `reactionCounts`, `reactionTotal`, `replyCount`,
@@ -867,6 +871,28 @@ all of its text counts as new. A collection notification has
 `collectionId` instead of a post, groups per collection
 (`mention:c:<id>`), and drops out of the list when the collection is
 deleted, private, held or removed.
+
+## GitHub network (F55)
+
+`users.createUser` schedules `network.onJoin`, an action that reads up to
+five pages of 100 of the newcomer's `/users/<login>/following` and
+`/followers` through `githubApi` (their own token if one is kept, else the
+server token), then calls `network.record`. That mutation matches GitHub
+account ids against `users.by_githubId` and keeps the matched people the
+newcomer follows on their `githubImports` row (`by_user`, at most 200
+ids), and sends each matched follower a `joined` notification through
+`notify` (grouped per day like follows; blocks and mutes apply), unless
+the recipient turned the `joined` alert off or the newcomer set
+`users.githubFindable` to false. `network.scan` does the same for an
+existing member, once a day (`canScan`), without announcing them.
+
+`network.card` reads the row and shows each kept person who is still
+findable, not suspended, not followed yet and not blocked or muted either
+way, at most 50. `network.followAll` follows only ids on the caller's own
+row, at most 50, spending one token of the `follow` limit. `dismiss`
+closes the card (creating the row if GitHub was never read). Nothing is
+followed without the person pressing Follow, and nothing is written to
+GitHub. Pure helpers are in `lib/github-network.ts`.
 
 ## Landing page
 

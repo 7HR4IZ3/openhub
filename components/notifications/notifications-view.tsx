@@ -1,7 +1,7 @@
 "use client";
 
 import { ShowMore } from "@/components/ui/show-more";
-import { BellIcon, PersonIcon } from "@radix-ui/react-icons";
+import { BellIcon, GitHubLogoIcon, PersonIcon } from "@radix-ui/react-icons";
 import {
   AnsweredIcon,
   BookIcon,
@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
+import { FollowButton } from "@/components/people/follow-button";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Tabs } from "@/components/ui/tabs";
@@ -109,6 +110,7 @@ const VERB: Record<Row["kind"], string> = {
   code_changed: "",
   watch: "",
   digest: "",
+  joined: "joined OpenHub",
 };
 
 /** What a code alert says, by what the check found. */
@@ -162,6 +164,8 @@ function KindIcon({ kind }: { kind: Row["kind"] }) {
       return <RepoIcon className={`${cls} text-accent`} />;
     case "digest":
       return <BookIcon className={`${cls} text-accent`} />;
+    case "joined":
+      return <GitHubLogoIcon className={`${cls} text-ink-2`} />;
   }
 }
 
@@ -226,7 +230,13 @@ function NotificationRow({ n }: { n: Row }) {
         </p>
         {n.post?.excerpt && <p className="mt-1 line-clamp-2 font-serif text-[15px] text-ink-2">{n.post.excerpt}</p>}
         {n.collection && <p className="mt-1 line-clamp-2 font-serif text-[15px] text-ink-2">{n.collection.title}</p>}
+        {n.kind === "joined" && <p className="mt-0.5 text-[13px] text-ink-3">You follow them on GitHub</p>}
       </div>
+      {n.viewerFollows !== null && (
+        <span className="self-center">
+          <FollowButton userId={n.actors[0]!._id} login={n.actors[0]!.login} following={n.viewerFollows} />
+        </span>
+      )}
     </li>
   );
 }

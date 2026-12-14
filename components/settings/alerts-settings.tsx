@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { api } from "@/convex/_generated/api";
 import type { AlertKind } from "@/convex/schema";
 import { PageHeader } from "@/components/shell/page-header";
+import { GitHubLogoIcon } from "@radix-ui/react-icons";
 import { BookIcon, ChangeIcon, RepoIcon } from "@/components/ui/action-icons";
 import { SwitchRow } from "./profile-settings";
 
@@ -28,9 +29,15 @@ const ALERTS: { kind: AlertKind; icon: ReactNode; title: string; text: string }[
     title: "Weekly digest",
     text: "On Mondays, the top posts of last week about the repositories, topics and languages you follow.",
   },
+  {
+    kind: "joined",
+    icon: <GitHubLogoIcon className="size-[18px]" />,
+    title: "People you follow on GitHub join",
+    text: "When someone you follow on GitHub signs up here, unless they chose not to be found that way.",
+  },
 ];
 
-/** Switches for the alerts OpenHub sends on its own, as opposed to what people do. */
+/** Switches for the alerts OpenHub sends on its own, and for hearing that people joined. */
 export function AlertsSettings() {
   const alerts = useQuery(api.users.alerts, {});
   const setAlert = useMutation(api.users.setAlert).withOptimisticUpdate((store, { kind, on }) => {

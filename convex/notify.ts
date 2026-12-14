@@ -19,14 +19,14 @@ export type NotifyInput = {
   collectionId?: Id<"collections"> | null;
 };
 
-/** Groups follows by day, a collection's mentions by collection, and everything else by kind and post. */
+/** Groups follows and joins by day, a collection's mentions by collection, and everything else by kind and post. */
 export function groupKeyFor(
   kind: NotificationKind,
   postId: Id<"posts"> | null,
   now: number,
   collectionId: Id<"collections"> | null = null,
 ): string {
-  if (kind === "follow") return `follow:${Math.floor(now / DAY)}`;
+  if (kind === "follow" || kind === "joined") return `${kind}:${Math.floor(now / DAY)}`;
   return collectionId ? `${kind}:c:${collectionId}` : `${kind}:${postId}`;
 }
 

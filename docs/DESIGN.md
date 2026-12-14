@@ -510,6 +510,19 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   person for good. Three in the right rail (after "New this week", or
   after "Start here" on Explore), five above the empty Following feed's
   note. Following someone takes them off the list at once.
+- **GitHub network card** (`components/people/github-network.tsx`, F55):
+  under the home composer, the GitHub mark in ink-2, a serif title and one
+  line in ink-2, an × at the top right. Before GitHub was read: "Find
+  people you follow on GitHub" and a small primary "Find people" ("Looking…"
+  while it runs). After: "People you follow on GitHub are here", then rows
+  indented to the title of a ticked checkbox (`accent-color` accent), a
+  32px avatar, the name in semibold over `@login` in ink-3; five at first,
+  "Show all N" in accent for the rest; and "Follow N" for the ticked ones.
+  The result replaces the line ("Following 4 people from GitHub.", or
+  nobody here yet), and the card goes when nobody is left or it is closed.
+- **Joined notification** (F55): the GitHub mark in ink-2 as the kind icon,
+  "Ana Lima joined OpenHub", "You follow them on GitHub" in ink-3 under
+  it, and a Follow pill on the right when it is about one person.
 - **Repository filters** (`components/discovery/repo-filters.tsx`): under
   Explore's Repositories tab, a `ChipRow` of outline pills: Language
   (`<>`), Stars (star) and the order are menus, Active (clock) and

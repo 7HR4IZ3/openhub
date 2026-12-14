@@ -42,6 +42,8 @@ const vNotificationView = v.object({
     v.object({ title: v.string(), ownerLogin: v.string(), slug: v.string(), isTour: v.boolean() }),
     v.null(),
   ),
+  /** For one person joining (F55): whether the viewer follows them here yet. Null otherwise. */
+  viewerFollows: v.union(v.boolean(), v.null()),
 });
 
 const EXCERPT = 140;
@@ -57,7 +59,9 @@ async function toView(ctx: QueryCtx, rules: ViewerRules, n: Doc<"notifications">
   let dropped = 0;
   for (const id of n.actorIds) {
     const user = await rules.user(id);
-    if (user && !user.suspendedAt && !(await rules.blocked(id)) && !(await rules.mutedUser(id))) {
+    // Someone who has since asked not to be found through GitHub no longer shows as joining.
+    const hidden = n.kind === "joined" && user?.githubFindable === false;
+    if (user && !user.suspendedAt && !hidden && !(await rules.blocked(id)) && !(await rules.mutedUser(id))) {
       actors.push(toPublicUser(user));
     } else {
       dropped += 1;
@@ -93,7 +97,16 @@ async function toView(ctx: QueryCtx, rules: ViewerRules, n: Doc<"notifications">
     repo: null,
     week: null,
     collection,
+    viewerFollows: n.kind === "joined" && actors.length === 1 ? await follows(ctx, n.userId, actors[0]!._id) : null,
   };
+}
+
+async function follows(ctx: QueryCtx, followerId: Id<"users">, followeeId: Id<"users">): Promise<boolean> {
+  const row = await ctx.db
+    .query("follows")
+    .withIndex("by_pair", (q) => q.eq("followerId", followerId).eq("followeeId", followeeId))
+    .unique();
+  return row !== null;
 }
 
 /** An alert from OpenHub: dropped when what it is about is gone. */
@@ -110,6 +123,7 @@ async function systemView(ctx: QueryCtx, n: Doc<"notifications">) {
     repo: null,
     week: null,
     collection: null,
+    viewerFollows: null,
   };
   if (n.kind === "watch" && n.repoKey) {
     const key = n.repoKey;

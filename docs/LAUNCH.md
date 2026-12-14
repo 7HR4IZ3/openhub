@@ -577,6 +577,24 @@ after a deploy that touches it.
 - [ ] The new icon in a browser tab, on an iPhone home screen and as an
       Android maskable icon.
 
+### GitHub network (F55, 8.1)
+
+- [ ] No migration: `githubImports` is a new table and
+      `users.githubFindable` is optional. Deploy Convex with the code.
+- [ ] Sign up with a GitHub account that follows people who are already
+      members: within seconds the home feed shows "People you follow on
+      GitHub are here" with them ticked. Untick one and press Follow: the
+      others are followed, the card says how many and then goes.
+- [ ] A member who follows the new account on GitHub gets "… joined
+      OpenHub" with a Follow pill. With Settings → Alerts → "People you
+      follow on GitHub join" off, they don't.
+- [ ] Turn off "Findable from GitHub" in Edit profile: you leave other
+      people's cards, and an earlier "joined" notification about you goes.
+- [ ] An existing member sees "Find people you follow on GitHub"; Find
+      reads GitHub once, and a second try the same day says to try
+      tomorrow. × closes the card for good.
+- [ ] Check the card at 390px, 768px and 1440px in light and dark.
+
 ### Tagging people (F54)
 
 - [ ] No migration: `notifications.collectionId` is optional. Deploy

@@ -184,11 +184,19 @@ export const vNotificationKind = v.union(
   v.literal("watch"),
   /** The weekly digest of what you follow (F50). */
   v.literal("digest"),
+  /** Someone you follow on GitHub joined OpenHub (F55). */
+  v.literal("joined"),
 );
 export type NotificationKind = Infer<typeof vNotificationKind>;
 
 /** Alerts from OpenHub itself, each of which can be turned off. */
-export const vAlertKind = v.union(v.literal("code_changed"), v.literal("watch"), v.literal("digest"));
+export const vAlertKind = v.union(
+  v.literal("code_changed"),
+  v.literal("watch"),
+  v.literal("digest"),
+  /** Not from OpenHub itself, but optional all the same: someone you follow on GitHub joined. */
+  v.literal("joined"),
+);
 export type AlertKind = Infer<typeof vAlertKind>;
 
 /** What a snippet's daily check found (F29). */
@@ -282,6 +290,12 @@ export default defineSchema({
     showLanguages: v.optional(v.boolean()),
     /** Alerts turned off in Settings. Every kind is on when unset. */
     alertsOff: v.optional(v.array(vAlertKind)),
+    /**
+     * Whether people who follow them on GitHub can find them here (F55): in
+     * their "people you follow on GitHub" list, and told when they join. On
+     * when unset.
+     */
+    githubFindable: v.optional(v.boolean()),
   })
     .index("by_githubId", ["githubId"])
     .index("by_login", ["login"])
@@ -882,6 +896,21 @@ export default defineSchema({
     .index("by_user_latest", ["userId", "latestAt"])
     .index("by_user_kind", ["userId", "kind", "latestAt"])
     .index("by_user_group", ["userId", "groupKey"]),
+
+  /**
+   * What OpenHub found on someone's GitHub account (F55): the members they
+   * follow there, matched by GitHub id. One row per person, written at
+   * sign-up and by "Find people you follow on GitHub".
+   */
+  githubImports: defineTable({
+    userId: v.id("users"),
+    /** Members they follow on GitHub, in GitHub's order, at most 200. */
+    following: v.array(v.id("users")),
+    /** When GitHub was last read; null when they dismissed the card before it ever was. */
+    checkedAt: v.union(v.number(), v.null()),
+    /** When they closed the home feed's card. */
+    dismissedAt: v.union(v.number(), v.null()),
+  }).index("by_user", ["userId"]),
 
   /** Each user's unread notification count, kept apart from `users` so a busy inbox doesn't re-run every query that shows the user. */
   inboxes: defineTable({

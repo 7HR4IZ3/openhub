@@ -1,6 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { vGithubProfile } from "@convex-dev/auth/methods/github/server";
 import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalQuery, query, type QueryCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./functions";
@@ -23,7 +24,7 @@ export const createUser = internalMutation({
   returns: v.id("users"),
   handler: async (ctx, { method }) => {
     const p = method.profile;
-    return await ctx.db.insert("users", {
+    const userId = await ctx.db.insert("users", {
       githubId: p.id,
       login: p.login,
       loginLower: p.login.toLowerCase(),
@@ -33,6 +34,9 @@ export const createUser = internalMutation({
       role: isListedAdmin(p.login) ? "admin" : "user",
       suspendedAt: null,
     });
+    // Who they follow on GitHub, and who follows them there (F55).
+    await ctx.scheduler.runAfter(0, internal.network.onJoin, { userId });
+    return userId;
   },
 });
 
@@ -224,8 +228,9 @@ async function pinnedView(ctx: QueryCtx, viewerId: Id<"users"> | null, user: Doc
 }
 
 /**
- * Your bio and website, whether your likes are public and whether your
- * profile shows your top languages. Empty texts clear them.
+ * Your bio and website, whether your likes are public, whether your
+ * profile shows your top languages, and whether people who follow you on
+ * GitHub can find you here (F55). Empty texts clear them.
  */
 export const updateProfile = mutation({
   args: {
@@ -234,6 +239,7 @@ export const updateProfile = mutation({
     /** Left out, a setting stays as it is. */
     likesPublic: v.optional(v.boolean()),
     showLanguages: v.optional(v.boolean()),
+    githubFindable: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -248,6 +254,7 @@ export const updateProfile = mutation({
       website,
       ...(args.likesPublic === undefined ? {} : { likesPublic: args.likesPublic }),
       ...(args.showLanguages === undefined ? {} : { showLanguages: args.showLanguages }),
+      ...(args.githubFindable === undefined ? {} : { githubFindable: args.githubFindable }),
     });
     return null;
   },
