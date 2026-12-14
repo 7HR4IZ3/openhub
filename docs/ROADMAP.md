@@ -125,6 +125,12 @@ Plan: [`plans/github-owners.md`](plans/github-owners.md). Owner's answers: the r
 
 - [x] **F53 GitHub owner pages.** _(Overview with the profile README and pinned or popular repositories, Repositories with a finder and filters, a person's contribution calendar and public activity, an organization's public members, and On OpenHub: their repositories discussed here, tours and the newest posts.)_
 
+### Tagging people
+
+Plan: [`plans/tagging.md`](plans/tagging.md). Proposed; three questions for the owner.
+
+- [ ] **F54 Tagging people.** Typing `@` suggests people, with the people in a reply's conversation first, in every post field, then public collections and tours (which start notifying).
+
 ## Carried over
 
 - **AI explanations.** Explain a selection or a file with cited lines, using
