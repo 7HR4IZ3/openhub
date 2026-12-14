@@ -6,6 +6,7 @@ import {
   CircleBackslashIcon,
   DotsHorizontalIcon,
   ExclamationTriangleIcon,
+  GitHubLogoIcon,
   Pencil1Icon,
   SpeakerOffIcon,
   TrashIcon,
@@ -24,6 +25,7 @@ import { AnsweredIcon, FolderIcon, HeartIcon, PinIcon, QuoteIcon } from "@/compo
 import type { DeferredProps } from "@/components/ui/deferred-menu";
 import { MENU_CONTENT, MENU_ITEM, MENU_TRIGGER } from "@/components/ui/menu";
 import { NameDialog } from "@/components/ui/name-dialog";
+import { newIssueUrl } from "@/lib/github-issue";
 import { MAX_FOLDER_NAME } from "@/lib/source";
 import { cn, formatCount } from "@/lib/utils";
 import { blockQuestion } from "./block-question";
@@ -107,6 +109,22 @@ export default function PostMenu({
             {isAuthenticated && <SaveToLibrary post={post} />}
             <CopyAsImage post={post} />
             <CopyEmbedCode post={post} />
+            {collectable && (source || post.diff) && (
+              <Menu.Item
+                onSelect={() => {
+                  const url = newIssueUrl({
+                    url: `${window.location.origin}/posts/${post._id}`,
+                    body: post.body,
+                    sources: post.sources,
+                    diff: post.diff,
+                  });
+                  if (url) window.open(url, "_blank", "noopener,noreferrer");
+                }}
+                className={MENU_ITEM}
+              >
+                <GitHubLogoIcon /> Open an issue on GitHub
+              </Menu.Item>
+            )}
             {isAuthenticated && collectable && collections.submenu}
             {post.viewerBookmarked && (
               <Menu.Sub>

@@ -533,6 +533,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   to Verdana, fitted with `textLength`. In the repository header,
   "README badge" (the embed glyph) sits at the end of the stats row and
   turns to "Copied" with a check for two seconds.
+- **Open an issue on GitHub** (F55, 8.4): a post-menu item with the GitHub
+  mark, after "Copy embed code", on posts that quote a repository's code or
+  a change. It opens GitHub in a new tab.
 - **Joined notification** (F55): the GitHub mark in ink-2 as the kind icon,
   "Ana Lima joined OpenHub", "You follow them on GitHub" in ink-3 under
   it, and a Follow pill on the right when it is about one person.

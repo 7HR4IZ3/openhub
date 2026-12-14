@@ -609,6 +609,14 @@ after a deploy that touches it.
       into a GitHub README (or a gist's Markdown preview), the badge shows
       and links to the repository's page here.
 
+### Opening a GitHub issue (F55, 8.4)
+
+- [ ] On a post quoting lines, "…" → "Open an issue on GitHub": GitHub's
+      form opens in a new tab on that repository, titled with the post's
+      first line; the preview shows the quoted lines as code and the
+      post's link. A suggested change appears as a code block, a diff
+      post links the comparison. Posts without a repository have no item.
+
 ### Tagging people (F54)
 
 - [ ] No migration: `notifications.collectionId` is optional. Deploy

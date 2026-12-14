@@ -918,6 +918,19 @@ checked with `getRepo`, and GitHub's 404 (or a private repository) gives
 for GitHub's image proxy, and a CSP that allows nothing to load. `badge`
 is in `OPENHUB_ROUTES`.
 
+## Opening a GitHub issue (F55, 8.4)
+
+"Open an issue on GitHub" in a post's menu builds a link to
+`github.com/<owner>/<repo>/issues/new` in the browser (`newIssueUrl`,
+`lib/github-issue.ts`) from what the post view already holds: the title
+from the post's first line, and a body with the post's address, a
+`blob/<commitSha>/<path>#Lx-Ly` permalink for each quoted range in the
+first source's repository (GitHub renders those as code), a suggested
+replacement as a fenced block, or a diff post's compare or commit link.
+A body too long for a URL (7,500 characters) drops the suggestions, then
+everything but the post's address. Nothing is sent to GitHub by OpenHub,
+no scope is needed, and the person files the issue there themselves.
+
 ## Landing page
 
 `/welcome` is static apart from a few client islands: `PointerField`
