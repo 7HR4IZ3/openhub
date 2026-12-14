@@ -119,6 +119,12 @@ Plan: [`plans/phase-5.md`](plans/phase-5.md). It starts with 5.0, fixes for what
 - [ ] **F48 Reading activity.** Opt-in "recently read" on your profile.
 - [x] **F50 Watch alerts and digest.** New discussion on followed repositories, and a weekly in-app digest. No email. _(At most one alert a day per followed repository, counting its posts; on Mondays "Your week" links to `/digest/<week>`. Both can be turned off in Settings → Alerts.)_
 
+### Proposed
+
+Plan: [`plans/github-owners.md`](plans/github-owners.md).
+
+- [ ] **F53 GitHub owner pages.** Any GitHub user or organization at `/repos/<owner>`: profile README, pinned and all public repositories, a user's contribution graph, an organization's public members, and what OpenHub says about their code.
+
 ## Carried over
 
 - **AI explanations.** Explain a selection or a file with cited lines, using
