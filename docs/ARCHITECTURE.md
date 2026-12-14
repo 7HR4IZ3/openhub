@@ -805,7 +805,11 @@ by push or name), dropping private repositories and filtering by type and
 language as it comes, or GitHub's search (`user:`/`org:`, `fork:true`) when
 sorting by stars or finding by name. Pure helpers (`parseOwnerParams`,
 `ownerSearchQuery`, `filterOwnerRepos`, `isGitHubLogin`) are in
-`lib/owners.ts`. Whether the account is on OpenHub comes from
+`lib/owners.ts`. The Overview reads `getProfileReadme` (the profile
+repository, checked public, then its README on the default branch) and
+`getShowcase`: GraphQL `pinnedItems` through `ownerGraph`, which uses only
+`GITHUB_API_TOKEN` and answers null without it, else the six most-starred
+sources from search (`choosePinned`). Both are cached for 6 hours. Whether the account is on OpenHub comes from
 `users.member` (by `users.by_login_lower`), read in the browser so the
 Follow button reflects the viewer. `/repos/[owner]/loading.tsx` picks the
 owner's or a repository's skeleton by the path. The URL swap also sends a
@@ -818,7 +822,8 @@ content (`contents`, `readme` at a SHA) is cached indefinitely, because it
 can't change. Repository metadata is cached for 5 minutes and branch-to-SHA
 resolution for 1 minute. Search is cached for 10 minutes and trending for an
 hour. Owner pages (F53): profiles, repository listings and searches within
-an owner for an hour. The file tree's listing route sends `Cache-Control` to match: immutable
+an owner for an hour; profile READMEs and pinned repositories (a cached
+GraphQL POST) for 6 hours. The file tree's listing route sends `Cache-Control` to match: immutable
 for a SHA, 60 seconds for a branch. In the browser, the tree keeps every
 listing it has loaded for as long as the repository stays open.
 

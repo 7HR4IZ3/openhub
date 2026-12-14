@@ -163,3 +163,20 @@ export function ownerWebsite(blog: string | null): { href: string; label: string
     return null;
   }
 }
+
+/** Where an account keeps its profile README (F53): its own repository, or an organization's `.github`. */
+export function profileReadmeLocation(login: string, kind: OwnerKind): { repo: string; path: string; dir: string } {
+  return kind === "Organization"
+    ? { repo: ".github", path: "profile/README.md", dir: "profile" }
+    : { repo: login, path: "README.md", dir: "" };
+}
+
+/** The Overview's repositories: what they pinned, or else their most-starred ("Popular repositories"). */
+export type Showcase<R = ShowcaseRepoLike> = { title: "Pinned" | "Popular repositories"; repos: R[] };
+type ShowcaseRepoLike = { name: string };
+
+/** Pinned when the account pinned anything public; otherwise the popular ones, at most six. */
+export function choosePinned<R extends ShowcaseRepoLike>(pinned: R[] | null, popular: R[]): Showcase<R> {
+  if (pinned && pinned.length > 0) return { title: "Pinned", repos: pinned.slice(0, 6) };
+  return { title: "Popular repositories", repos: popular.slice(0, 6) };
+}

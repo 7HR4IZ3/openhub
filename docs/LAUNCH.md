@@ -533,6 +533,11 @@ after a deploy that touches it.
       `https://github.com/<owner>` opens it; searching `@<owner>` shows a
       "<owner> on GitHub" row on People. `https://<openhub>/<owner>`
       redirects to it.
+- [ ] Overview: a person with a profile README (`<login>/<login>`) shows
+      it, with its images; an organization's comes from
+      `.github/profile/README.md`. "Pinned" lists what they pinned on
+      GitHub (needs `GITHUB_API_TOKEN`); without pins it reads "Popular
+      repositories". A pinned private repository never shows.
 - [ ] `/repos/<no-such-account>` is the not-found page.
 
 ### Phase 5: maintainer badges

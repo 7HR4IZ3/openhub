@@ -734,7 +734,15 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   the name in 15px semibold, Fork and Archived as hairline pills, two
   lines of description, and stars, language, license (hidden on phones),
   "Updated 3d" and OpenHub posts. "Show more" is an outline pill.
-  OpenHub profiles' GitHub button opens this page.
+  OpenHub profiles' GitHub button opens this page. Overview (the default
+  tab): the profile README in a bordered card headed by its path in mono
+  ink-3 ("ana / README.md"), rendered as a repository README; then
+  "Pinned" (pin icon) or "Popular repositories" (trending icon) as a
+  section title over bordered cards, two columns from 768px: a repository
+  glyph, the name in accent semibold (`owner/name` for another owner's),
+  Fork and Archived pills, two lines of description ("No description" in
+  ink-3), and a language dot in GitHub's colour (neutral when unknown),
+  stars and forks.
 
 ### Share cards
 

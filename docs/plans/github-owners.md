@@ -117,6 +117,13 @@ are left as GitHub links for now.
 **Done when:** tests cover choosing the README location by account type,
 and the pinned-or-popular fallback.
 
+**As built:** the README is read on the profile repository's default
+branch, so its links and images use that branch rather than a SHA; the
+repository is checked to be public first. Popular repositories come from
+search (`fork:false`, by stars, six). GitHub's language colours only come
+with GraphQL, so popular cards (and cards when there is no token) show a
+neutral dot. A pinned repository of another owner shows its full name.
+
 ### 6.3 Contributions (users) — M
 
 - **GitHub:** GraphQL `contributionsCollection(from, to)` →

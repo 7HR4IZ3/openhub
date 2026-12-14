@@ -251,3 +251,133 @@ describe("GitHub calls for owners", () => {
     expect(decodeURIComponent(calls[0]!.url)).toContain("q=org:tokio-rs fork:true&sort=stars&order=desc&per_page=30");
   });
 });
+
+describe("Overview (6.2)", () => {
+  test("the profile README's location depends on the account type", async () => {
+    const { profileReadmeLocation } = await import("@/lib/owners");
+    expect(profileReadmeLocation("ana", "User")).toEqual({ repo: "ana", path: "README.md", dir: "" });
+    expect(profileReadmeLocation("tokio-rs", "Organization")).toEqual({
+      repo: ".github",
+      path: "profile/README.md",
+      dir: "profile",
+    });
+  });
+
+  test("pinned when anything is pinned, else the popular ones, at most six", async () => {
+    const { choosePinned } = await import("@/lib/owners");
+    const r = (name: string) => ({ name });
+    const many = ["a", "b", "c", "d", "e", "f", "g"].map(r);
+    expect(choosePinned([r("p")], many)).toEqual({ title: "Pinned", repos: [r("p")] });
+    expect(choosePinned([], many)).toEqual({ title: "Popular repositories", repos: many.slice(0, 6) });
+    expect(choosePinned(null, [])).toEqual({ title: "Popular repositories", repos: [] });
+  });
+
+  const graphRepo = (name: string, extra: Record<string, unknown> = {}) => ({
+    name,
+    owner: { login: "ana", avatarUrl: "a.png" },
+    description: "d",
+    stargazerCount: 5,
+    forkCount: 1,
+    primaryLanguage: { name: "Rust", color: "#dea584" },
+    isPrivate: false,
+    isArchived: false,
+    isFork: false,
+    pushedAt: "2026-01-01T00:00:00Z",
+    licenseInfo: { spdxId: "MIT", name: "MIT License" },
+    defaultBranchRef: { name: "main" },
+    ...extra,
+  });
+
+  test("pinned repositories come from GraphQL with the server token, never a private one", async () => {
+    vi.stubEnv("GITHUB_API_TOKEN", "server-token");
+    const calls: { url: string; auth: string | null; body: string | null }[] = [];
+    vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      calls.push({ url: String(input), auth: headers.Authorization ?? null, body: (init?.body as string) ?? null });
+      return Response.json({
+        data: {
+          repositoryOwner: { pinnedItems: { nodes: [graphRepo("a"), graphRepo("hidden", { isPrivate: true }), null] } },
+        },
+      });
+    });
+    const { getShowcase } = await import("@/lib/github");
+    const showcase = await getShowcase({ login: "ana", kind: "User" });
+    expect(showcase.title).toBe("Pinned");
+    expect(showcase.repos.map((r) => [r.name, r.languageColor, r.license])).toEqual([["a", "#dea584", "MIT"]]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toMatch(/\/graphql$/);
+    expect(calls[0]!.auth).toBe("Bearer server-token");
+    expect(JSON.parse(calls[0]!.body!).variables).toEqual({ login: "ana" });
+  });
+
+  test("without a server token, the most-starred public repositories", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (input: string | URL) => {
+      urls.push(String(input));
+      return Response.json({
+        items: [
+          { ...rawRepo("big"), stargazers_count: 900 },
+          { ...rawRepo("secret"), private: true },
+        ],
+      });
+    });
+    const { getShowcase } = await import("@/lib/github");
+    const showcase = await getShowcase({ login: "tokio-rs", kind: "Organization" });
+    expect(showcase).toMatchObject({ title: "Popular repositories", repos: [{ name: "big", languageColor: null }] });
+    expect(urls.some((u) => u.includes("graphql"))).toBe(false);
+    expect(decodeURIComponent(urls[0]!)).toContain("q=org:tokio-rs&sort=stars&order=desc&per_page=6");
+  });
+
+  test("a profile README only from a public repository", async () => {
+    const answer = (priv: boolean, content: string | null) =>
+      vi.stubGlobal("fetch", async (input: string | URL) => {
+        const url = String(input);
+        if (url.endsWith("/repos/tokio-rs/.github")) {
+          return Response.json({ ...rawRepo(".github"), private: priv, default_branch: "trunk" });
+        }
+        if (url.includes("/contents/profile/README.md?ref=trunk") && content !== null) {
+          return Response.json({
+            type: "file",
+            path: "profile/README.md",
+            size: content.length,
+            encoding: "base64",
+            content: Buffer.from(content).toString("base64"),
+          });
+        }
+        return new Response("", { status: 404 });
+      });
+    const { getProfileReadme } = await import("@/lib/github");
+    const org = { login: "tokio-rs", kind: "Organization" as const };
+    answer(false, "# Hello");
+    expect(await getProfileReadme(org)).toEqual({
+      repo: ".github",
+      path: "profile/README.md",
+      ref: "trunk",
+      dir: "profile",
+      text: "# Hello",
+    });
+    answer(true, "# Secret");
+    expect(await getProfileReadme(org)).toBeNull();
+    answer(false, null);
+    expect(await getProfileReadme(org)).toBeNull();
+  });
+});
+
+function rawRepo(name: string) {
+  return {
+    name,
+    full_name: `tokio-rs/${name}`,
+    owner: { login: "tokio-rs", avatar_url: "t.png" },
+    description: null,
+    stargazers_count: 1,
+    forks_count: 0,
+    language: "Rust",
+    license: null,
+    default_branch: "main",
+    pushed_at: "2026-01-01T00:00:00Z",
+    homepage: null,
+    private: false,
+    archived: false,
+    fork: false,
+  };
+}

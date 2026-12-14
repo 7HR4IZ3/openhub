@@ -19,14 +19,17 @@ import {
   type RestCommit,
 } from "./history";
 import {
+  choosePinned,
   filterOwnerRepos,
   isGitHubLogin,
   needsSearch,
   OWNER_MAX_PAGES,
   OWNER_REPO_PAGE,
   ownerSearchQuery,
+  profileReadmeLocation,
   type OwnerKind,
   type OwnerParams,
+  type Showcase,
 } from "./owners";
 
 /**
@@ -635,4 +638,152 @@ export async function ownerRepos(
     if (!more) return { repos: shown, more: false };
   }
   return { repos: shown.slice(0, want), more: false };
+}
+
+/**
+ * A GraphQL query with the server token only, cached for `revalidate`
+ * seconds. GraphQL refuses anonymous calls, so without `GITHUB_API_TOKEN`
+ * this answers null and the caller falls back (F53).
+ */
+async function ownerGraph<T>(query: string, variables: Record<string, unknown>, revalidate: number): Promise<T | null> {
+  const token = process.env.GITHUB_API_TOKEN;
+  if (!token) return null;
+  const res = await fetch(`${API}/graphql`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "User-Agent": "openhub", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ query, variables }),
+    cache: "force-cache",
+    next: { revalidate },
+  });
+  if (res.status === 401) return null;
+  if (!res.ok) throw new GitHubError(`GitHub returned ${res.status}.`, res.status, "upstream");
+  const body = (await res.json()) as { data?: T | null };
+  return body.data ?? null;
+}
+
+/** A profile README, rendered like a repository's (F53). */
+export type ProfileReadme = { repo: string; path: string; ref: string; dir: string; text: string };
+
+/**
+ * The account's profile README: `<login>/<login>/README.md` for a person,
+ * `<org>/.github/profile/README.md` for an organization, on the default
+ * branch, only when that repository is public. Null when there is none.
+ */
+export async function getProfileReadme(owner: Pick<GitHubOwner, "login" | "kind">): Promise<ProfileReadme | null> {
+  const where = profileReadmeLocation(owner.login, owner.kind);
+  try {
+    const meta = await gh(`/repos/${owner.login}/${where.repo}`, { revalidate: 21_600, serverOnly: true });
+    const repo = (await meta.json()) as RawRepo;
+    if (repo.private) return null;
+    const res = await gh(
+      `/repos/${owner.login}/${where.repo}/contents/${encodePath(where.path)}?ref=${encodeURIComponent(repo.default_branch)}`,
+      { revalidate: 21_600, serverOnly: true },
+    );
+    const data = (await res.json()) as RawContent;
+    if (data.type !== "file" || !data.content || data.size > MAX_TEXT_BYTES) return null;
+    return {
+      repo: repo.name,
+      path: where.path,
+      ref: repo.default_branch,
+      dir: where.dir,
+      text: Buffer.from(data.content, "base64").toString("utf8"),
+    };
+  } catch (e) {
+    if (e instanceof GitHubError && e.kind === "not_found") return null;
+    throw e;
+  }
+}
+
+type GraphRepo = {
+  name: string;
+  owner: { login: string; avatarUrl: string };
+  description: string | null;
+  stargazerCount: number;
+  forkCount: number;
+  primaryLanguage: { name: string; color: string | null } | null;
+  isPrivate: boolean;
+  isArchived: boolean;
+  isFork: boolean;
+  pushedAt: string | null;
+  licenseInfo: { spdxId: string | null; name: string } | null;
+  defaultBranchRef: { name: string } | null;
+};
+
+/** A pinned or popular repository, with GitHub's colour for its language when known. */
+export type ShowcaseRepo = RepoSummary & { languageColor: string | null };
+
+function fromGraphRepo(r: GraphRepo): ShowcaseRepo {
+  const spdx = r.licenseInfo?.spdxId;
+  return {
+    owner: r.owner.login,
+    name: r.name,
+    fullName: `${r.owner.login}/${r.name}`,
+    description: r.description,
+    stars: r.stargazerCount,
+    forks: r.forkCount,
+    language: r.primaryLanguage?.name ?? null,
+    languageColor: r.primaryLanguage?.color ?? null,
+    topics: [],
+    license: spdx && spdx !== "NOASSERTION" ? spdx : (r.licenseInfo?.name ?? null),
+    defaultBranch: r.defaultBranchRef?.name ?? "main",
+    pushedAt: r.pushedAt ?? "",
+    homepage: null,
+    ownerAvatar: r.owner.avatarUrl,
+    archived: r.isArchived,
+    fork: r.isFork,
+  };
+}
+
+const PINNED_QUERY = `query($login: String!) {
+  repositoryOwner(login: $login) {
+    ... on ProfileOwner {
+      pinnedItems(first: 6, types: REPOSITORY) {
+        nodes {
+          ... on Repository {
+            name
+            owner { login avatarUrl }
+            description
+            stargazerCount
+            forkCount
+            primaryLanguage { name color }
+            isPrivate
+            isArchived
+            isFork
+            pushedAt
+            licenseInfo { spdxId name }
+            defaultBranchRef { name }
+          }
+        }
+      }
+    }
+  }
+}`;
+
+/**
+ * What the account pinned (up to 6 public repositories, from GraphQL), or
+ * else its six most-starred public repositories (search), labelled as
+ * GitHub does. GraphQL needs the server token; without it, or with nothing
+ * pinned, the popular ones show.
+ */
+export async function getShowcase(owner: Pick<GitHubOwner, "login" | "kind">): Promise<Showcase<ShowcaseRepo>> {
+  const data = await ownerGraph<{ repositoryOwner: { pinnedItems?: { nodes: (GraphRepo | null)[] } } | null }>(
+    PINNED_QUERY,
+    { login: owner.login },
+    21_600,
+  ).catch(() => null);
+  const pinned = data?.repositoryOwner?.pinnedItems
+    ? data.repositoryOwner.pinnedItems.nodes
+        .filter((n): n is GraphRepo => n !== null && typeof n.name === "string" && !n.isPrivate)
+        .map(fromGraphRepo)
+    : null;
+  if (pinned && pinned.length > 0) return choosePinned(pinned, []);
+  const q = encodeURIComponent(ownerSearchQuery(owner.login, owner.kind, { q: null, type: "sources", lang: null }));
+  const popular = await gh(`/search/repositories?q=${q}&sort=stars&order=desc&per_page=6`, {
+    revalidate: 21_600,
+    serverOnly: true,
+  })
+    .then((r) => r.json() as Promise<{ items: RawRepo[] }>)
+    .then((d) => d.items.filter((r) => !r.private).map((r) => ({ ...toSummary(r), languageColor: null })))
+    .catch(() => []);
+  return choosePinned(pinned, popular);
 }
