@@ -5,7 +5,14 @@ each working session.
 
 ## Status (December 2026)
 
-- Newest: the tour library. Fifty tours of well-known public repositories
+- Newest: embed links unfurl on X. An embed address shared as a link
+  showed as bare text: robots.txt kept every crawler out of `/embed/` and
+  the page had no card tags. Now link-preview bots may read embeds, the
+  page carries the post's card tags with a fixed image address, and a
+  person opening it on its own goes on to the post (ARCHITECTURE,
+  "Embeds"; LAUNCH, "Search and link previews").
+
+- Before that: the tour library. Fifty tours of well-known public repositories
   (Lua, SQLite, Redis, Linux, git, React, DOOM, nanoGPT, WireGuard and
   more), ten areas of five or so each, written in `convex/tourSeedData.ts`
   and stored by running `tourSeed:run` with the owner's login once after

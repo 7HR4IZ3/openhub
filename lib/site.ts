@@ -99,3 +99,24 @@ export function jsonLd(data: unknown): string {
  * from the root layout when a page sets its own, rather than merging it.
  */
 export const OPEN_GRAPH_BASE = { siteName: SITE_NAME, locale: "en_US" } as const;
+
+/** Plain text for a card: markdown marks dropped, whitespace folded, cut at `max`. */
+export function cardText(text: string, max: number): string {
+  const plain = text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`>#~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return plain.length > max ? `${plain.slice(0, max - 1).trimEnd()}…` : plain;
+}
+
+/**
+ * Link-preview crawlers that obey robots.txt. They may read embeds, which
+ * carry a post's share card, so an embed link pasted on X or LinkedIn
+ * unfurls; search crawlers still may not.
+ */
+export const LINK_PREVIEW_BOTS = ["Twitterbot", "facebookexternalhit", "LinkedInBot", "Slackbot", "Discordbot"];
+
+/** What link-preview crawlers may not read: everything search crawlers may not, except embeds. */
+export const PREVIEW_DISALLOW = CRAWL_DISALLOW.filter((p) => p !== "/embed/");

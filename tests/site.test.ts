@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { CRAWL_DISALLOW, isIndexable, jsonLd, PRIVATE_PATHS, siteJsonLd, siteOrigin } from "@/lib/site";
+import robots from "@/app/robots";
+import {
+  CRAWL_DISALLOW,
+  LINK_PREVIEW_BOTS,
+  PREVIEW_DISALLOW,
+  isIndexable,
+  jsonLd,
+  PRIVATE_PATHS,
+  siteJsonLd,
+  siteOrigin,
+} from "@/lib/site";
 
 describe("siteOrigin", () => {
   it("prefers NEXT_PUBLIC_SITE_URL, reduced to its origin", () => {
@@ -82,5 +92,21 @@ describe("jsonLd", () => {
     const out = jsonLd({ name: "</script><script>alert(1)</script>" });
     expect(out).not.toContain("<");
     expect(JSON.parse(out)).toEqual({ name: "</script><script>alert(1)</script>" });
+  });
+});
+
+describe("link-preview crawlers", () => {
+  it("may read embeds, which search crawlers may not, and nothing else that is closed", () => {
+    expect(LINK_PREVIEW_BOTS).toContain("Twitterbot");
+    expect(PREVIEW_DISALLOW).not.toContain("/embed/");
+    expect(CRAWL_DISALLOW.filter((p) => !PREVIEW_DISALLOW.includes(p))).toEqual(["/embed/"]);
+  });
+
+  it("get their own group in robots.txt on production", () => {
+    const rules = robots().rules;
+    const groups = Array.isArray(rules) ? rules : [rules];
+    const bots = groups.find((g) => Array.isArray(g.userAgent) && g.userAgent.includes("Twitterbot"));
+    expect(bots?.disallow).toEqual(PREVIEW_DISALLOW);
+    expect(groups.find((g) => g.userAgent === "*")?.disallow).toEqual(CRAWL_DISALLOW);
   });
 });

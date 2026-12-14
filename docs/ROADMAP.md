@@ -154,6 +154,7 @@ Plan: [`plans/github-integrations.md`](plans/github-integrations.md). Owner's an
 - [x] **UI pass 1.** AA contrast for `ink-3`, link names, keyboard-scrollable code, landmarks, 24px targets, the @ picker's ARIA, underlined README links.
 - [x] **UI pass 2.** Visible focus in the file tree and all bordered fields; local-time tooltips after hydration; no overflow at 320px.
 - [x] **Search and link previews.** A site share card, `metadataBase`, canonical links, robots.txt, a sitemap, `noindex` on private pages and previews, and `WebSite` structured data.
+- [x] **Embed links on X.** An embed's address pasted on X, LinkedIn or Slack unfurls into the post's large card and opens the post.
 - [x] **Tour library.** Fifty written tours of well-known public repositories across ten areas (languages, databases, systems, networking, web, graphics and games, tools, machine learning, security, algorithms), seeded by the owner's account; `/explore/tours` lists every public tour with area filters, open to signed-out visitors. Advertised as a strip of picks at the top of Explore and in the home feed, a "Take a tour" button for signed-out visitors, and a Tours section on the landing page.
 
 ## Carried over

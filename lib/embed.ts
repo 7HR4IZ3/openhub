@@ -9,6 +9,7 @@ import type { PostView } from "@/convex/model";
 import type { PostSource } from "@/convex/schema";
 import { withGaps } from "@/lib/code-image";
 import { POST_ELEMENTS, remarkLinks, shortLabel } from "@/lib/post-markdown";
+import { cardText, SITE_NAME } from "@/lib/site";
 import {
   ORIGINAL_LABEL,
   diffLines,
@@ -282,7 +283,57 @@ export function embedPostHtml(
   return documentHtml(`<article class="card">${parts.join("")}</article>`, {
     title: `${author.name ?? author.login} on OpenHub`,
     theme,
+    head: shareMeta(post, origin) + openPostScript(`${origin}/posts/${post._id}`),
   });
+}
+
+/**
+ * An embed opened on its own rather than framed (a link tapped on X, say)
+ * goes on to the post's page. Crawlers run no script, so they still read
+ * the share tags above.
+ */
+export function openPostScript(postUrl: string): string {
+  return `<script>if(window.top===window.self)location.replace(${JSON.stringify(postUrl).replace(/</g, "\\u003c")})</script>`;
+}
+
+const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Link-preview tags for an embed's own address, so pasting it on X, LinkedIn
+ * or Slack unfurls into the post's share card (the same image and words as
+ * `/posts/<id>`, served at a fixed address), with the post as the canonical page.
+ */
+export function shareMeta(post: PostView, origin: string): string {
+  const url = `${origin}/posts/${post._id}`;
+  const image = `${origin}/embed/posts/${post._id}/image`;
+  const author = post.author!;
+  const source = post.sources[0];
+  const title = `@${author.login}${source ? ` on ${source.owner}/${source.repo}` : ""}`;
+  const description =
+    cardText(post.body, 200) ||
+    (source
+      ? upperFirst(`${formatRangesLabel(rangesOf(source))} of ${source.path} in ${source.owner}/${source.repo}`)
+      : "") ||
+    `A post by @${author.login} on OpenHub.`;
+  const tags: [string, string, string][] = [
+    ["property", "og:type", "article"],
+    ["property", "og:site_name", SITE_NAME],
+    ["property", "og:title", title],
+    ["property", "og:description", description],
+    ["property", "og:url", url],
+    ["property", "og:image", image],
+    ["property", "og:image:width", "1200"],
+    ["property", "og:image:height", "630"],
+    ["property", "og:image:alt", "A post on OpenHub"],
+    ["name", "twitter:card", "summary_large_image"],
+    ["name", "twitter:title", title],
+    ["name", "twitter:description", description],
+    ["name", "twitter:image", image],
+  ];
+  return (
+    `<link rel="canonical" href="${escapeHtml(url)}">` +
+    tags.map(([attr, key, value]) => `<meta ${attr}="${key}" content="${escapeHtml(value)}">`).join("")
+  );
 }
 
 /** For a post that is missing, removed, held or hidden. */
@@ -293,10 +344,13 @@ export function embedUnavailableHtml(origin: string, theme: "light" | "dark" | n
   );
 }
 
-function documentHtml(body: string, { title, theme }: { title: string; theme: "light" | "dark" | null }): string {
+function documentHtml(
+  body: string,
+  { title, theme, head = "" }: { title: string; theme: "light" | "dark" | null; head?: string },
+): string {
   return `<!doctype html><html lang="en"${theme ? ` class="${theme}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(
     title,
-  )}</title><base target="_blank"><style>${CSS}</style></head><body>${body}<script>${SCRIPT}</script></body></html>`;
+  )}</title>${head}<base target="_blank"><style>${CSS}</style></head><body>${body}<script>${SCRIPT}</script></body></html>`;
 }
 
 const SCRIPT = `(function(){function s(){parent.postMessage({type:${JSON.stringify(

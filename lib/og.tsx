@@ -9,7 +9,9 @@ import {
   codeImageRows,
   type CodeSpan,
 } from "@/lib/code-image";
-import { SITE_TAGLINE } from "@/lib/site";
+import { cardText, SITE_TAGLINE } from "@/lib/site";
+
+export { cardText };
 import { ORIGINAL_LABEL, parsePatch, segmentsOf, shortSha } from "@/lib/source";
 
 /*
@@ -66,17 +68,6 @@ function loadFonts(): Promise<Font[]> {
 
 export async function renderCard(node: React.ReactElement): Promise<ImageResponse> {
   return new ImageResponse(node, { ...OG_SIZE, fonts: await loadFonts() });
-}
-
-/** Plain text for a card: markdown marks dropped, whitespace folded, cut at `max`. */
-export function cardText(text: string, max: number): string {
-  const plain = text
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[*_`>#~]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return plain.length > max ? `${plain.slice(0, max - 1).trimEnd()}…` : plain;
 }
 
 /** The mark from app/icon.svg: a highlighted line with a speech tail, between two quiet ones. */

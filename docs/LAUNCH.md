@@ -790,6 +790,14 @@ after a deploy that touches it.
       `/explore`, `/explore/reads` and `/explore/tours`. On a preview deployment robots.txt
       reads `Disallow: /`.
 - [ ] `curl -sI https://<site>/compose` shows `x-robots-tag: noindex, nofollow`.
+- [ ] Copy a post's embed code, take the `src` address
+      (`https://<site>/embed/posts/<id>`) and paste it into a new X post
+      with a query you haven't used (`?v=1`): X shows the post's large card.
+      `https://<site>/embed/posts/<id>/image` is the same picture as the
+      post's own card. Opening the embed address in a tab goes on to
+      `/posts/<id>`; the iframe from the embed code still shows the framed
+      post. robots.txt has a second group for Twitterbot and the other
+      preview bots without `Disallow: /embed/`.
 - [ ] Optional: add the site to Google Search Console and submit
       `/sitemap.xml`.
 

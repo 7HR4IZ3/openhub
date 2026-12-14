@@ -838,6 +838,18 @@ only skips blocked pairs, to keep feeds dense.
   height to the parent (`openhub:embed-height`); `public/embed.js` resizes
   `iframe[data-openhub-embed]` elements whose origin matches. The CDN may
   keep an embed for 5 minutes.
+  An embed's address also works as a shared link. Its head carries the
+  post's link-preview tags (`shareMeta`: `summary_large_image`, the post's
+  title and description, canonical `/posts/<id>`), with the image at
+  `/embed/posts/<id>/image`, a route that returns the post's
+  `opengraph-image` at an address without Next.js's build hash. robots.txt
+  gives link-preview crawlers (`LINK_PREVIEW_BOTS`: Twitterbot,
+  facebookexternalhit, LinkedInBot, Slackbot, Discordbot) their own group
+  that allows `/embed/`; search crawlers are still kept out. A person who
+  opens an embed on its own (not framed) is sent on to the post by a line
+  of script; crawlers run none, so they still read the tags. X shows the
+  large card, not the live post: an interactive embed in a tweet would need
+  X's player card, which X approves per site.
 - **GitHub URL swap:** `app/[owner]/[repo]/[[...rest]]/route.ts` catches
   any two-or-more-segment path that no OpenHub route claims (static routes
   win) and answers with a 307 from `swapTarget` (`lib/source.ts`): `tree`

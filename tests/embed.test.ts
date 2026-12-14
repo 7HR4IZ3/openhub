@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PostView } from "@/convex/model";
-import { embedBodyHtml, embedCode, embedPostHtml, embedUnavailableHtml } from "@/lib/embed";
+import { embedBodyHtml, embedCode, embedPostHtml, embedUnavailableHtml, shareMeta } from "@/lib/embed";
 
 const O = "https://openhub.dev";
 
@@ -74,6 +74,64 @@ describe("embed body", () => {
     expect(html).toContain(`href="${O}/repos/a/b/blob/main/x.rs#L3-L9"`);
     expect(html).toContain("<code>a/b/x.rs#L3-L9</code>");
     expect(html).not.toContain("javascript:");
+  });
+});
+
+describe("embed link previews", () => {
+  const meta = (html: string, key: string) =>
+    new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)">`).exec(html)?.[1] ?? null;
+
+  it("unfurls into the post's share card, with the post as the canonical page", () => {
+    const html = embedPostHtml(post({ body: 'Look at **this** & "<that"' }), {
+      origin: O,
+      codeHtml: null,
+      theme: null,
+    });
+    expect(html).toContain(`<link rel="canonical" href="${O}/posts/p1">`);
+    expect(meta(html, "twitter:card")).toBe("summary_large_image");
+    expect(meta(html, "og:image")).toBe(`${O}/embed/posts/p1/image`);
+    expect(meta(html, "twitter:image")).toBe(`${O}/embed/posts/p1/image`);
+    expect(meta(html, "og:url")).toBe(`${O}/posts/p1`);
+    expect(meta(html, "og:title")).toBe("@ada");
+    expect(meta(html, "og:description")).toBe("Look at this &amp; &quot;&lt;that&quot;");
+    // The tags sit in the head, before the page's own content.
+    expect(html.indexOf("og:image")).toBeLessThan(html.indexOf("</head>"));
+  });
+
+  it("describes a post with only code by its lines and file", () => {
+    const tags = shareMeta(
+      post({
+        body: "",
+        sources: [
+          {
+            kind: "lines",
+            provider: "github",
+            owner: "t3",
+            repo: "stripe",
+            commitSha: "f".repeat(40),
+            ref: "main",
+            path: "README.md",
+            startLine: 30,
+            endLine: 45,
+            language: "markdown",
+            code: "x",
+            license: null,
+          },
+        ],
+      }),
+      O,
+    );
+    expect(meta(tags, "og:title")).toBe("@ada on t3/stripe");
+    expect(meta(tags, "og:description")).toBe("Lines 30–45 of README.md in t3/stripe");
+  });
+
+  it("sends a visitor who opens it on its own to the post, but not a frame", () => {
+    const html = embedPostHtml(post(), { origin: O, codeHtml: null, theme: null });
+    expect(html).toContain(`<script>if(window.top===window.self)location.replace("${O}/posts/p1")</script>`);
+  });
+
+  it("gives an unavailable post no card", () => {
+    expect(embedUnavailableHtml(O, null)).not.toContain("og:image");
   });
 });
 
