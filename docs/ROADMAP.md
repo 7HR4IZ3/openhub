@@ -131,6 +131,10 @@ Plan: [`plans/tagging.md`](plans/tagging.md). Owner's answers: members only, no 
 
 - [x] **F54 Tagging people.** Typing `@` suggests people, with the people in a reply's conversation first, in every post field, then public collections and tours (which start notifying). _(Topic suggestions, 7.3, wait.)_
 
+### Landing page
+
+- [x] **Landing page, mark and README.** Signed-out visitors meet `/welcome` at `/` until they choose to look around. A new mark (a highlighted line that becomes a speech bubble) for the icon, wordmark and app icons; a README with screenshots.
+
 ## Carried over
 
 - **AI explanations.** Explain a selection or a file with cited lines, using

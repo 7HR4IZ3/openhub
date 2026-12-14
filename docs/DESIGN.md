@@ -7,8 +7,9 @@ for concentrating, so it is quiet and dense.
 ## Principles
 
 - **Words and code first.** No decorative panels, gradients or illustrations.
-  Hierarchy comes from type, spacing and thin rules. The one exception is the
-  profile banner, a blurred wash of the person's own avatar.
+  Hierarchy comes from type, spacing and thin rules. The exceptions are the
+  profile banner, a blurred wash of the person's own avatar, and the
+  landing page (below), which is allowed motion and a few soft washes.
 - **One accent.** Ink blue is used for links and focus only. Each reaction
   has its own colour (below), seen only on the reaction it marks. Selected
   code lines use a soft amber highlight with a left edge.
@@ -83,7 +84,7 @@ The theme follows the system setting (`prefers-color-scheme`).
   so the column changes the moment a link is tapped while the shell stays.
   Installed from the browser OpenHub opens in its own window
   (`app/manifest.ts`, icons in `public/icons/` and `app/apple-icon.png`:
-  the logo's chevrons in paper on an ink square). On iPhone the page runs
+  the mark, full bleed for the maskable and Apple icons). On iPhone the page runs
   under a translucent status bar: the body pads by
   `env(safe-area-inset-top)`, a fixed strip in `bg` covers the status bar,
   and sticky bars stick below it. Taps have no grey flash and no
@@ -166,6 +167,53 @@ compare`; below it the two ends as suggesting fields (base … head, with
   on the right. Members are indented 16px per level (not while filtering).
   The symbol the selection falls under is tinted accent-soft. Choosing one
   closes the panel, selects its line and scrolls it to the middle.
+
+## The mark
+
+A page of code whose highlighted line becomes a speech bubble: select
+lines, then talk about them. `app/icon.svg` is the master: an ink square
+(15/64 corner radius), two paper bars for the lines around it, and an amber
+bubble (`#f2c14e`, edge `#c98a12`) with an ink bar inside and a tail at the
+bottom left. `LogoMark` (`components/ui/wordmark.tsx`) draws it in
+`currentColor`, so it is ink on paper and paper at night; the bubble stays
+amber in both. The wordmark is the mark plus "OpenHub" in Newsreader
+semibold. The PNG icons are rendered from the SVG; the maskable and Apple
+ones put the mark at 78% on a full-bleed ink square.
+
+## Landing page
+
+`/welcome`, which signed-out visitors also see at `/`. It is the one page
+built to persuade rather than to read, so it may move. It still uses only
+the tokens and the three typefaces, plus the mark's amber.
+
+- **Hero.** A wall of real code with a lens on its most famous line: the
+  fast inverse square root from Quake III Arena (GPL-2.0, quoted unchanged
+  and credited under the wall). The lens magnifies and colours line 561,
+  reads along it while idle, and follows the pointer along that line only.
+  Three margin notes from fictional readers are pinned beside it.
+- **How it works.** A sticky stage scrubbed by scroll: lines are
+  highlighted one by one, the rest collapses and a commit pin snaps on,
+  the post forms round the excerpt, reactions count up and replies arrive.
+  Without JavaScript or with reduced motion it is the finished post beside
+  the four steps.
+- **Reader.** The reader screenshot tilts towards the pointer with a faint
+  sheen; a phone screenshot floats in front.
+- **Link swap.** The sample link's host scrambles into this site's host and
+  back; a field shows where any pasted GitHub link would land. On a phone
+  the host sits on its own line.
+- **Mentions.** A live picker (HTML, not a picture) types `@` and opens its
+  groups; rings of avatars turn round an `@`, inside out in the order the
+  picker offers people.
+- **Feed.** Columns of screenshots drift on a tilted plane.
+- **Owner pages.** A contributions calendar with OPENHUB (READ on a phone)
+  in its cells, lit amber as a wave passes and around the pointer.
+- **Finale.** The wordmark in outline, filled where the pointer is.
+
+Screenshots in `public/landing/` use fictional people and projects only
+(Ana Lima, Kenji Sato, Maya Rivera, Theo Okafor; `ana/tempo`), in light and
+dark. `<picture>` sources pick one by colour scheme, so a visitor
+downloads one set. `prefers-reduced-motion` stills every animation and
+leaves each section in its finished state.
 
 ## Code blocks
 

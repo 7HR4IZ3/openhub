@@ -47,6 +47,7 @@ small, pinned code excerpts that posts quote.
 | `components/moderation`          | The report dialog and `/admin/reports` (queue and log)                                                                                                                                                                                                                                                                                                                                                  |
 | `convex/`                        | Schema, auth, posts, reactions, users, `privacy.ts` (blocks and mutes), `reports.ts` and `moderation.ts`. `functions.ts` (the wrapped `mutation`), `triggers.ts`, `visibility.ts`, `guards.ts` (sign-in, suspension, roles), `limits.ts` (rate limits), `quote.ts` (every code fetch), `bookmarks.ts` (folders), `snippets.ts` (the library), `collections.ts`, `pools.ts` (workpools), `migrations.ts` |
 | `app/[owner]/[repo]/[[...rest]]` | The GitHub URL swap: redirects a GitHub path on OpenHub's domain to the reader (`swapTarget` in `lib/source.ts`)                                                                                                                                                                                                                                                                                        |
+| `app/welcome`                    | The landing page; `components/landing` holds its pieces and `lib/landing.ts` its pure helpers                                                                                                                                                                                                                                                                                                           |
 | `proxy.ts`                       | Refreshes the session before each request; keeps signed-out users off `/compose`, `/bookmarks`, `/snippets` and the other private pages                                                                                                                                                                                                                                                                 |
 
 ## Data model (Convex)
@@ -866,6 +867,21 @@ all of its text counts as new. A collection notification has
 `collectionId` instead of a post, groups per collection
 (`mention:c:<id>`), and drops out of the list when the collection is
 deleted, private, held or removed.
+
+## Landing page
+
+`/welcome` is static apart from a few client islands: `PointerField`
+(pointer position as CSS variables), `ScrollStage` (scroll progress as
+`--p`), `Reveal` (plays an entrance once in view) and `UrlSwap` (the link
+demo, which runs `swapTarget` in the browser and fetches nothing). The
+proxy decides what `/` is: for a request without the `oh_browse` cookie it
+asks Convex whether the session is signed in, and rewrites a signed-out
+visit to `/welcome`, keeping the address. `/?browse` sets the cookie for a
+year and redirects to `/`, which is then the feed (`homeRoute` in
+`lib/landing.ts`). The landing's "Look around first" and "Home feed" and
+the sign-in page's "Keep browsing" link there, as full page loads so the
+proxy sees them. `welcome` is in
+`OPENHUB_ROUTES`, so `github.com/welcome` isn't swapped.
 
 ## Caching
 

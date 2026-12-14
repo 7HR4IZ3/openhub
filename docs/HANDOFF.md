@@ -5,6 +5,13 @@ each working session.
 
 ## Status (December 2026)
 
+- Newest: the landing page (`/welcome`, shown at `/` to signed-out
+  visitors until they choose to browse), a new mark and app icons, and a
+  README with screenshots. The hero quotes Quake III's `Q_rsqrt` unchanged,
+  comment included; every other person and project on the page and in
+  `public/landing/` is fictional. DESIGN ("The mark", "Landing page") and
+  ARCHITECTURE ("Landing page") describe them.
+
 - Phases 0–3a, 4a and 4b are built, tested and pushed. See
   `docs/plans/README.md` for the phase table and `docs/ROADMAP.md` for every
   feature's state.

@@ -1,0 +1,7 @@
+/**
+ * The landing page's sample code: `src/parse.ts` from tempo, a fictional
+ * duration parser by the fictional Ana Lima. The same file appears in the
+ * screenshots under public/landing.
+ */
+export const TEMPO_PARSE =
+  'import { UNITS, type Unit } from "./units";\n\n/** A duration such as "1.5h", "90 min" or "-2 days". */\nexport type Duration = { ms: number; unit: Unit };\n\nconst PATTERN = /^(?<sign>[-+])?(?<value>\\d*\\.?\\d+)\\s*(?<unit>[a-z]+)?$/i;\n\n/**\n * Reads a human duration into milliseconds. Strings longer than 64\n * characters are refused before the pattern runs, so a hostile input\n * can\'t make the regex backtrack for seconds.\n */\nexport function parse(input: string): Duration {\n  if (input.length === 0 || input.length > 64) {\n    throw new RangeError(`tempo: expected 1 to 64 characters, got ${input.length}`);\n  }\n  const match = PATTERN.exec(input.trim());\n  if (!match?.groups) throw new SyntaxError(`tempo: can\'t read "${input}"`);\n\n  const { sign, value, unit = "ms" } = match.groups;\n  const found = UNITS.find((u) => u.names.includes(unit.toLowerCase()));\n  if (!found) throw new SyntaxError(`tempo: unknown unit "${unit}"`);\n\n  const ms = Number(value) * found.ms * (sign === "-" ? -1 : 1);\n  return { ms, unit: found };\n}\n\n/** Like parse, but answers null instead of throwing. */\nexport function tryParse(input: string): Duration | null {\n  try {\n    return parse(input);\n  } catch {\n    return null;\n  }\n}';

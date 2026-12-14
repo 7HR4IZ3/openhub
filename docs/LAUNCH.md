@@ -561,6 +561,22 @@ after a deploy that touches it.
       `?tab=openhub` shows "On OpenHub" underlined in view.
 - [ ] `/repos/<no-such-account>` is the not-found page.
 
+### Landing page, mark and README
+
+- [ ] No migration. In a private window, open `/`: the landing page, at
+      the address `/`. "Look around first" leads to the feed, and `/` stays
+      the feed afterwards in that browser. Signed in, `/` is the feed.
+- [ ] The hero's lens sits on `i  = 0x5f3759df - ( i >> 1 );` and reads
+      along it; with a mouse it follows the pointer along that line.
+- [ ] Scroll through "How it works": lines light one by one, the pin snaps
+      on, the post forms, replies arrive. Scroll back: it plays backwards.
+- [ ] Paste `https://github.com/<owner>/<repo>/blob/<branch>/<file>#L3-L9`
+      into "Try one of yours": the link it shows opens the reader there.
+- [ ] Turn on Reduce motion: nothing moves, every section shows its
+      finished state. Check 390px, 768px and 1440px in light and dark.
+- [ ] The new icon in a browser tab, on an iPhone home screen and as an
+      Android maskable icon.
+
 ### Tagging people (F54)
 
 - [ ] No migration: `notifications.collectionId` is optional. Deploy
