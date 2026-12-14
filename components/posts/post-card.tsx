@@ -1,10 +1,10 @@
 "use client";
 
 import { DotsHorizontalIcon } from "@radix-ui/react-icons";
-import { useConvexAuth, useMutation } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { lazy, useState } from "react";
+import { lazy, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { PostView } from "@/convex/model";
@@ -21,6 +21,7 @@ import {
   QuestionIcon,
   PinIcon,
   CodeIcon,
+  EyeIcon,
   HashIcon,
 } from "@/components/ui/action-icons";
 import { parseTag, readerTreeUrl, tagHref } from "@/lib/source";
@@ -29,13 +30,14 @@ import { DeferredMenu } from "@/components/ui/deferred-menu";
 import { MENU_TRIGGER } from "@/components/ui/menu";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
 import { errorMessage } from "./composer";
+import { useViewTracking } from "./view-tracking";
 import { PostBody } from "./post-body";
 import { PollCard } from "./poll";
 import { DiffCard } from "./diff-card";
 import { OriginalCard } from "./original-card";
 import { PostImages } from "./post-images";
 import { EditedMark, EditHistory, PostEditor } from "./edit-post";
-import { ACTION_BUTTON, ACTION_COUNT, ACTION_ICON, ReactionButtons } from "./reactions";
+import { ACTION_BUTTON, ACTION_COUNT, ACTION_ICON, REACTIONS, ReactionButtons, useCountsFit } from "./reactions";
 import { QuotedPost } from "./quoted-post";
 import { AnchorExcerpt, CommentableSources } from "./line-comments";
 import { SourceCard, SourceTabs } from "./source-card";
@@ -78,6 +80,9 @@ export function PostCard({
   const threaded = variant === "ancestor";
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+  // Your own posts don't count their views (F25); the server checks again.
+  useViewTracking(cardRef, post._id, !post.viewerIsAuthor && !post.removed);
 
   if (post.removed) return <Tombstone post={post} threaded={threaded} />;
 
@@ -154,6 +159,7 @@ export function PostCard({
 
   return (
     <article
+      ref={cardRef}
       className={cn(
         "relative px-4",
         threaded ? "pt-4 pb-1" : "border-b border-line py-4",
@@ -202,6 +208,7 @@ export function PostCard({
                 {post.editedAt !== null && (
                   <EditedMark editedAt={post.editedAt} open={history} onToggle={() => setHistory((h) => !h)} />
                 )}
+                {post.viewerIsAuthor && <ViewCount postId={post._id} place="meta" />}
               </div>
             </div>
             {menu}
@@ -236,6 +243,7 @@ export function PostCard({
               </span>
               {timeLink}
               {post.editedAt !== null && <EditedMark editedAt={post.editedAt} />}
+              {post.viewerIsAuthor && <ViewCount postId={post._id} place="meta" />}
               {questionMark}
               {menu}
             </header>
@@ -309,14 +317,30 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
 
   const icon = ACTION_ICON;
   const btn = ACTION_BUTTON;
+  const rowRef = useRef<HTMLDivElement>(null);
+  const startRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  // On a narrow phone with big numbers, reactions drop their counts rather than run under Bookmark.
+  const countsFit = useCountsFit(
+    rowRef,
+    startRef,
+    endRef,
+    `${REACTIONS.map((r) => counts[r.kind]).join()},${post.replyCount},${post.repostCount}`,
+  );
 
   return (
     <div className={detail ? "mt-3 -mb-2 border-t border-line pt-1" : "mt-1.5"}>
       {/* One line: reactions and the conversation actions on the left, saving and sharing on the right.
-          Buttons pad their icons by 8px; the row's -8px margins put the first and last icons on the text's edges. */}
-      <div className="-mx-2 flex items-center justify-between gap-1 text-ink-3">
-        <div className="flex min-w-0 items-center sm:gap-1">
-          <ReactionButtons reaction={reaction} counts={counts} onReact={(k) => void choose(k)} />
+          Buttons pad their icons by 4px on phones and 8px from sm up; the row's matching negative margins put
+          the first and last icons on the text's edges. */}
+      <div ref={rowRef} className="-mx-1 flex items-center justify-between gap-1 text-ink-3 sm:-mx-2">
+        <div ref={startRef} className="flex min-w-0 items-center sm:gap-1">
+          <ReactionButtons
+            reaction={reaction}
+            counts={counts}
+            onReact={(k) => void choose(k)}
+            hideCounts={!countsFit}
+          />
           <Link
             href={`${href}#reply`}
             className={cn(btn, "hover:bg-accent-soft hover:text-accent")}
@@ -328,7 +352,8 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
           </Link>
           <RepostButton post={post} onSignIn={requireSignIn} onError={setError} />
         </div>
-        <div className="flex shrink-0 items-center sm:gap-1">
+        <div ref={endRef} className="flex shrink-0 items-center sm:gap-1">
+          {post.viewerIsAuthor && <ViewCount postId={post._id} place="row" />}
           <button
             type="button"
             aria-pressed={bookmarked}
@@ -367,6 +392,33 @@ function PostActions({ post, href, detail }: { post: PostView; href: string; det
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * How many times your own post was seen (F25). Only its author gets this; it shows nothing until there are views.
+ * From 640px it sits in the action row; on phones that row is full, so it moves to the line with the date.
+ */
+function ViewCount({ postId, place }: { postId: Id<"posts">; place: "row" | "meta" }) {
+  const views = useQuery(api.views.forPost, { postId });
+  if (!views) return null;
+  const label = `${views.toLocaleString("en-US")} ${views === 1 ? "view" : "views"}, only you can see this`;
+  if (place === "meta") {
+    return (
+      <span className="flex shrink-0 items-center gap-1.5 text-ink-3 sm:hidden">
+        <span aria-hidden>·</span>
+        <span className="flex items-center gap-0.5" aria-label={label} title={label}>
+          <EyeIcon className="size-4" />
+          <span className="text-[13px] tabular-nums">{formatCount(views)}</span>
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span className={cn(ACTION_BUTTON, "hidden cursor-default sm:flex")} aria-label={label} title={label}>
+      <EyeIcon className={ACTION_ICON} />
+      <span className={ACTION_COUNT}>{formatCount(views)}</span>
+    </span>
   );
 }
 

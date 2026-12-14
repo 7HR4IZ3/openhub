@@ -124,6 +124,15 @@ profiles and search are unaffected.
 **Done when:** tests cover the batching limits, self-views, who can read
 a count, and that held and removed posts stop counting.
 
+**As built:** batches go to a Next.js route, `/api/views`, for everyone:
+signed in it calls `views.record` with the reader's token; signed out it
+calls `views.recordAnonymous` with the server secret and a hash of the
+address, so the rate limit "per IP" is per hashed address. A card that
+fills half the screen also counts, so a long post can. On phones the eye
+sits after the date in the name line rather than in the action row, which
+has no room; the action row itself was tightened on phones, and reaction
+counts fold to icons only when it still doesn't fit.
+
 ### 5.3 "This code changed" alerts (F29) — L
 
 - **Data:** `snippetChecks { snippetId, ownerId, repoKey, ref, lastHeadSha,

@@ -4,6 +4,7 @@ import auth from "@convex-dev/auth/convex.config.js";
 import authGithub from "@convex-dev/auth/components/github/convex.config.js";
 import migrations from "@convex-dev/migrations/convex.config.js";
 import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
+import shardedCounter from "@convex-dev/sharded-counter/convex.config.js";
 import workpool from "@convex-dev/workpool/convex.config.js";
 
 const app = defineApp({
@@ -43,5 +44,7 @@ app.use(migrations);
 // Feed fan-out and notification delivery run as bounded background jobs.
 app.use(workpool, { name: "fanout" });
 app.use(workpool, { name: "notify" });
+// Post views for their authors (F25): one hot number per post, sharded so busy posts don't conflict.
+app.use(shardedCounter);
 
 export default app;

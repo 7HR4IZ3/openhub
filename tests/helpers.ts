@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import migrations from "@convex-dev/migrations/test";
 import rateLimiter from "@convex-dev/rate-limiter/test";
+import shardedCounter from "@convex-dev/sharded-counter/test";
 import workpool from "@convex-dev/workpool/test";
 import { convexTest } from "convex-test";
 import { vi } from "vitest";
@@ -20,6 +21,7 @@ export function setup() {
   migrations.register(t, "migrations");
   workpool.register(t, "fanout");
   workpool.register(t, "notify");
+  shardedCounter.register(t, "shardedCounter");
   return t;
 }
 

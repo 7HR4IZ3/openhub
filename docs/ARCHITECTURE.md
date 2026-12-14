@@ -681,6 +681,26 @@ only skips blocked pairs, to keep feeds dense.
   hour (10 for accounts under a week old); reactions, bookmarks and reposts
   share 300 an hour.
 
+- **View counts (F25).** `components/posts/view-tracking.ts` watches each
+  post card that isn't the reader's own: once it is at least half visible
+  (or fills half the screen) for a second, its id joins a queue, once per
+  browser tab session (`sessionStorage`, at most 2,000 ids). The queue goes
+  to `POST /api/views` at most every 10 seconds, 50 ids at a time, and
+  when the page is hidden or left (`keepalive`). The route
+  (`app/api/views/route.ts`) only accepts this site's origin and always
+  answers 204. Signed in, it calls `views.record` with the reader's Convex
+  token, rate limited per person (`views`: 20 batches a minute). Signed out,
+  it calls `views.recordAnonymous` with `OPENHUB_SERVER_SECRET` and a
+  `visitor` that is a SHA-256 of the secret and the reader's address, so
+  Convex never stores or sees the address itself; the same limit applies
+  per visitor. Without the secret, signed-out views aren't counted. Each
+  post's count lives in `@convex-dev/sharded-counter` (four shards, keyed by
+  post id); removed and held posts and the author's own views don't count.
+  `views.forPost` returns the count to the author and `null` to everyone
+  else; it is not part of `PostView`, so embeds, share cards, RSS and
+  search never carry it. A view is "seen in a feed or thread", not a unique
+  reader: the same person counts again in a new tab session.
+
 ### Share cards and feeds
 
 - **Share cards:** `opengraph-image.tsx` beside the post, profile and

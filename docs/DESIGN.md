@@ -218,7 +218,18 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   button is 36px tall with 8px either side of its icon (`ACTION_BUTTON` in
   `components/posts/reactions.tsx`), and the row is pulled out by 8px, so
   the first icon starts exactly on the text's left edge and the last ends
-  on its right edge. Share opens the system share sheet on touch devices
+  on its right edge. Below 640px the padding is 4px (and 2px between icon
+  and count), with the row pulled out by 4px, so a 390px feed card fits
+  "1.2K 321 12 456 789". When even that doesn't fit (four-character
+  counts everywhere, or a 360px phone), the row measures itself
+  (`useCountsFit`) and the three reactions drop their counts to icons
+  only, before anything can overlap; each count stays in its label and
+  tooltip, and comes back once there is room. The author of a post also
+  sees how many times it was seen (F25): an outline eye and the count
+  ("12.9K"), at the start of the right-hand group from 640px up, and on
+  phones after the date in the name line ("· 👁 12.9K" in ink-3), where the
+  action row has no room. Its label ends "only you can see this"; nobody
+  else gets it, and it never appears in embeds, share cards or feeds. Share opens the system share sheet on touch devices
   and copies the link elsewhere (the icon turns into a check). On a post's
   own page the row sits under a hairline; who reacted and the quotes open
   from the "…" menu ("See reactions", "See quotes"), which signed-out

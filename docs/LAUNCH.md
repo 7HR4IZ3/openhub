@@ -34,7 +34,9 @@ setting, a manual step or a hand check adds a line here.
       uses GitHub's GraphQL API, which refuses calls without a token; with
       neither this nor a person's own token, blame says it needs one.
 - [ ] `OPENHUB_SERVER_SECRET`: the same value as in Convex (Production and
-      Preview), if you set `GITHUB_TOKEN_KEY`.
+      Preview), if you set `GITHUB_TOKEN_KEY`. View counts (F25) also need
+      it, on both sides, to count signed-out readers; without it only
+      signed-in views count.
 
 ## After each deploy
 
@@ -487,6 +489,25 @@ after a deploy that touches it.
       a made-up week says it isn't one.
 - [ ] Settings → Alerts turns each off; signed out, `/digest/...` asks you
       to sign in.
+
+### Phase 5: view counts
+
+- [ ] The first deploy after F25 installs the `shardedCounter` component
+      (`convex/convex.config.ts`); the Convex deploy log lists it. No
+      migration: posts start at no views.
+- [ ] From a second account (or signed out, with `OPENHUB_SERVER_SECRET`
+      set on Vercel and Convex), scroll a post into view for a second. Within
+      about 10 seconds, or on leaving the page, the author sees an eye and
+      "1" at the end of its action row (after the date on a phone). Its
+      tooltip ends "only you can see this". The second account sees no eye.
+- [ ] Reloading in the same tab doesn't count it again; a new tab does.
+      The author's own scrolling never counts.
+- [ ] DevTools → Network: `POST /api/views` answers 204 with a body of
+      `{"ids":[…]}` only, and nothing about views appears in the post's
+      embed, share card or RSS.
+- [ ] On a 360px and a 390px phone, a post with big counts never has two
+      action buttons touching; on 360 the reactions may show icons only,
+      and their counts come back when the phone turns sideways.
 
 ### Menus that load on first use
 

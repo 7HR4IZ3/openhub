@@ -107,7 +107,7 @@ Planned in [`plans/phase-4.md`](plans/phase-4.md).
 Plan: [`plans/phase-5.md`](plans/phase-5.md). It starts with 5.0, fixes for what the Phase 4 performance work cost.
 
 - [ ] **F7 Feed tuning.** Hide someone's reposts; see less of a repository.
-- [ ] **F25 View counts.** Reach for authors only.
+- [x] **F25 View counts.** Reach for authors only. _(A card counts once per tab session after a second at least half visible; signed-out readers count when `OPENHUB_SERVER_SECRET` is set. Only the author sees the eye and number.)_
 - [x] **F29 "This code changed" alerts.** Saved snippets compare against the branch's latest version. _(Checked daily; a notification links to the saved and current lines side by side, with "Save at" the new commit and "Post this change". Each kind of alert can be turned off in Settings → Alerts.)_
 - [x] **F30 Original snippets.** Gist-style code that isn't from a repository, clearly labelled. _(A post or thread part carries either a repository's code or its author's own, labelled "Not from a repository" everywhere it is shown.)_
 - [ ] **F38 Curated tours.** "How Redis works in 6 files": ordered files with notes.

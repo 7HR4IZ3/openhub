@@ -70,6 +70,12 @@ The roadmap grows to 52 features (F1–F52) in five phases; see
 | --- | --- |
 | **Each person's own GitHub token** | Everyone sharing one server token meant one rate limit for all of them, and GitHub's search allows only 30 requests a minute per token, which Compare's suggestions would use up. After sign-in, the browser passes through GitHub's authorize page once more, with the same app and the same scopes (`read:user`, `user:email`), so GitHub doesn't ask again; the callback (`convex/githubTokens.ts`) keeps the token only if it belongs to the account that signed in and reaches no repository. It is stored AES-GCM encrypted with `GITHUB_TOKEN_KEY`, bound to the user's id, deleted on sign-out or when GitHub rejects it, and never sent to a browser: Convex actions read it directly, and the Next.js server asks for it with `OPENHUB_SERVER_SECRET`. Raw file fetches stay anonymous, so private code still can't be quoted. This partly reverses "Public repositories only", which avoided any token store; repositories stay public-only. Without `GITHUB_TOKEN_KEY` nothing changes. |
 
+## Phase 5: depth and retention (December 2026)
+
+| Decision | Why |
+| --- | --- |
+| **View counts in a sharded counter (F25)** | A popular post's view count is written by every reader at once, so one number per post in a table would make those writes conflict and retry. `@convex-dev/sharded-counter` spreads each post's count over four documents and runs inside Convex, so no counter service, cache or analytics product is added. Views are batched in the browser (50 ids, one call per 10 seconds) and rate limited per person, or per hashed address for signed-out readers; the address itself never reaches Convex. Only the author sees the number. |
+
 ## Open questions
 
 1. GitHub App instead of an OAuth app, once private repositories return?

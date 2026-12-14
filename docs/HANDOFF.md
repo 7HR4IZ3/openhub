@@ -77,7 +77,9 @@ each working session.
 - Phase 5, in progress (owner's picks: F43, F44, F30, F29, F50, F25, F38,
   F47; 5.0, F42, F7 and F48 wait). Done: F43 outline, F44 history and blame,
   F30 original snippets (with file upload), F29 change alerts,
-  F50 watch alerts and digest.
+  F50 watch alerts and digest, F25 view counts (with a phone fix for the
+  action row: tighter buttons, and reaction counts fold to icons when a
+  row still can't fit).
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

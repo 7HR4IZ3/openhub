@@ -51,6 +51,7 @@ import type * as tags from "../tags.js";
 import type * as trending from "../trending.js";
 import type * as triggers from "../triggers.js";
 import type * as users from "../users.js";
+import type * as views from "../views.js";
 import type * as visibility from "../visibility.js";
 
 import type { ApiFromModules, FilterApi, FunctionReference } from "convex/server";
@@ -99,6 +100,7 @@ declare const fullApi: ApiFromModules<{
   trending: typeof trending;
   triggers: typeof triggers;
   users: typeof users;
+  views: typeof views;
   visibility: typeof visibility;
 }>;
 
@@ -129,4 +131,5 @@ export declare const components: {
   migrations: import("@convex-dev/migrations/_generated/component.js").ComponentApi<"migrations">;
   fanout: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"fanout">;
   notify: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"notify">;
+  shardedCounter: import("@convex-dev/sharded-counter/_generated/component.js").ComponentApi<"shardedCounter">;
 };

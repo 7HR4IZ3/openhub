@@ -1,4 +1,4 @@
-import { DAY, HOUR, RateLimiter } from "@convex-dev/rate-limiter";
+import { DAY, HOUR, MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { ConvexError } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -20,6 +20,8 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   snippet: { kind: "fixed window", rate: 300, period: DAY },
   media: { kind: "fixed window", rate: 40, period: DAY },
   mediaNew: { kind: "fixed window", rate: 10, period: DAY },
+  /** View batches (F25): the page sends at most one every 10 seconds, so this leaves room for a few tabs. */
+  views: { kind: "token bucket", rate: 20, period: MINUTE, capacity: 20 },
 });
 
 /** One action may cover several writes: "react" also covers bookmarks and reposts. */

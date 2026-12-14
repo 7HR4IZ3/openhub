@@ -84,7 +84,7 @@ async function openToken(row: { ciphertext: string; iv: string }, userId: Id<"us
   }
 }
 
-function sameSecret(a: string, b: string): boolean {
+export function sameSecret(a: string, b: string): boolean {
   const x = encoder.encode(a);
   const y = encoder.encode(b);
   let diff = x.length ^ y.length;
