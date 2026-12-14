@@ -10,7 +10,7 @@ import { OwnerHeader } from "@/components/owners/owner-header";
 import { OwnerOverview } from "@/components/owners/owner-overview";
 import { OwnerRepos } from "@/components/owners/owner-repos";
 import { Tabs } from "@/components/ui/tabs";
-import { getOwner, GitHubError } from "@/lib/github";
+import { getOwner, GitHubError, hasSponsors } from "@/lib/github";
 import {
   isGitHubLogin,
   OWNER_TAB_LABELS,
@@ -46,6 +46,8 @@ export default async function OwnerPage({ params, searchParams }: Props) {
   const { owner: login } = await params;
   if (!isGitHubLogin(login)) notFound();
   let owner;
+  // Asked alongside the profile; false whenever GitHub can't say.
+  const sponsorable = hasSponsors(login);
   try {
     owner = await loadOwner(login);
   } catch (e) {
@@ -59,7 +61,7 @@ export default async function OwnerPage({ params, searchParams }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-[1012px]">
-      <OwnerHeader owner={owner} />
+      <OwnerHeader owner={owner} sponsorable={await sponsorable} />
       <Tabs
         label={owner.login}
         className="border-b border-line"

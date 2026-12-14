@@ -667,6 +667,27 @@ async function ownerGraph<T>(query: string, variables: Record<string, unknown>, 
   return body.data ?? null;
 }
 
+const SPONSORS_QUERY = `query($login: String!) {
+  repositoryOwner(login: $login) {
+    ... on Sponsorable { hasSponsorsListing }
+  }
+}`;
+
+/**
+ * Whether the account has a public GitHub Sponsors page (F55, 8.7), from
+ * GraphQL with the server token, cached for a day. False without a server
+ * token or when GitHub doesn't answer: the link is a courtesy, never a guess.
+ */
+export async function hasSponsors(login: string): Promise<boolean> {
+  if (!isGitHubLogin(login)) return false;
+  const data = await ownerGraph<{ repositoryOwner: { hasSponsorsListing?: boolean } | null }>(
+    SPONSORS_QUERY,
+    { login },
+    86_400,
+  ).catch(() => null);
+  return data?.repositoryOwner?.hasSponsorsListing === true;
+}
+
 /** A profile README, rendered like a repository's (F53). */
 export type ProfileReadme = { repo: string; path: string; ref: string; dir: string; text: string };
 

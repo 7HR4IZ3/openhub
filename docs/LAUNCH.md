@@ -617,6 +617,13 @@ after a deploy that touches it.
       post's link. A suggested change appears as a code block, a diff
       post links the comparison. Posts without a repository have no item.
 
+### Sponsor link (F55, 8.7)
+
+- [ ] Needs `GITHUB_API_TOKEN` on the Next.js deployment (GraphQL refuses
+      anonymous calls). `/repos/<someone with a Sponsors page>` shows
+      "Sponsor", which opens `github.com/sponsors/<login>`; an account
+      without one shows no link.
+
 ### Tagging people (F54)
 
 - [ ] No migration: `notifications.collectionId` is optional. Deploy

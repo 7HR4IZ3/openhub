@@ -931,6 +931,14 @@ A body too long for a URL (7,500 characters) drops the suggestions, then
 everything but the post's address. Nothing is sent to GitHub by OpenHub,
 no scope is needed, and the person files the issue there themselves.
 
+## Sponsor link (F55, 8.7)
+
+The owner page asks `hasSponsors` (`lib/github.ts`) alongside the
+profile: `repositoryOwner { ... on Sponsorable { hasSponsorsListing } }`
+through `ownerGraph`, with the server token only, cached for a day. It
+answers false without `GITHUB_API_TOKEN` or when GitHub fails, so the link
+only shows when GitHub says the listing exists.
+
 ## Landing page
 
 `/welcome` is static apart from a few client islands: `PointerField`

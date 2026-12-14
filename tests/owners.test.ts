@@ -9,6 +9,7 @@ import {
   ownerTabs,
   ownerWebsite,
   parseOwnerParams,
+  sponsorsUrl,
 } from "@/lib/owners";
 import { swapTarget } from "@/lib/source";
 
@@ -381,6 +382,34 @@ function rawRepo(name: string) {
     fork: false,
   };
 }
+
+describe("Sponsors link (F55, 8.7)", () => {
+  test("asks GraphQL with the server token, and says no without one or on an error", async () => {
+    vi.stubEnv("GITHUB_API_TOKEN", "server-token");
+    const calls: { auth: string | null; body: string }[] = [];
+    let answer: unknown = { data: { repositoryOwner: { hasSponsorsListing: true } } };
+    vi.stubGlobal("fetch", async (_input: string | URL, init?: RequestInit) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      calls.push({ auth: headers.Authorization ?? null, body: init?.body as string });
+      return answer === null ? new Response("", { status: 502 }) : Response.json(answer);
+    });
+    const { hasSponsors } = await import("@/lib/github");
+    expect(await hasSponsors("ana")).toBe(true);
+    expect(calls[0]!.auth).toBe("Bearer server-token");
+    expect(JSON.parse(calls[0]!.body).query).toContain("hasSponsorsListing");
+    answer = { data: { repositoryOwner: {} } };
+    expect(await hasSponsors("lantern-labs")).toBe(false);
+    answer = null;
+    expect(await hasSponsors("ana")).toBe(false);
+    expect(await hasSponsors("../etc")).toBe(false);
+
+    vi.unstubAllEnvs();
+    calls.length = 0;
+    expect(await hasSponsors("ana")).toBe(false);
+    expect(calls).toHaveLength(0);
+    expect(sponsorsUrl("ana")).toBe("https://github.com/sponsors/ana");
+  });
+});
 
 describe("Contributions (6.3)", () => {
   /** Every date from `from` for `n` days, with `count(i)` contributions. */

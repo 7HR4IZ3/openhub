@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { CalendarIcon, ExternalLinkIcon, GitHubLogoIcon } from "@radix-ui/react-icons";
 import type { GitHubOwner } from "@/lib/github";
-import { isGitHubLogin, ownerUrl, ownerWebsite } from "@/lib/owners";
+import { isGitHubLogin, ownerUrl, ownerWebsite, sponsorsUrl } from "@/lib/owners";
 import { formatCount } from "@/lib/utils";
-import { BuildingIcon, LinkIcon, LocationIcon, PeopleIcon, RepoIcon } from "@/components/ui/action-icons";
+import { BuildingIcon, HeartIcon, LinkIcon, LocationIcon, PeopleIcon, RepoIcon } from "@/components/ui/action-icons";
 import { Avatar } from "@/components/ui/avatar";
 import { OwnerMember } from "./owner-member";
 
@@ -12,9 +12,10 @@ const joined = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", t
 /**
  * The top of a GitHub owner's page (F53): avatar (square for an
  * organization), name in Newsreader, the login in mono, the bio, and a meta
- * line. Everything shown is public on GitHub.
+ * line. Everything shown is public on GitHub. `sponsorable` adds a Sponsor
+ * link to their GitHub Sponsors page (F55, 8.7).
  */
-export function OwnerHeader({ owner }: { owner: GitHubOwner }) {
+export function OwnerHeader({ owner, sponsorable = false }: { owner: GitHubOwner; sponsorable?: boolean }) {
   const org = owner.kind === "Organization";
   const site = ownerWebsite(owner.blog);
   const created = Date.parse(owner.createdAt);
@@ -44,6 +45,18 @@ export function OwnerHeader({ owner }: { owner: GitHubOwner }) {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <OwnerMember login={owner.login} />
+              {sponsorable && (
+                <a
+                  href={sponsorsUrl(owner.login)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Sponsor ${owner.login} on GitHub`}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 text-[13px] font-medium transition-colors hover:bg-sunken max-sm:w-9 max-sm:justify-center max-sm:px-0"
+                >
+                  <HeartIcon className="size-4 text-like" />
+                  <span className="max-sm:sr-only">Sponsor</span>
+                </a>
+              )}
               <a
                 href={`https://github.com/${owner.login}`}
                 target="_blank"

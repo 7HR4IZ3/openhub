@@ -536,6 +536,9 @@ are at least 36px, and 44px in the mobile navigation. Route-level
 - **Open an issue on GitHub** (F55, 8.4): a post-menu item with the GitHub
   mark, after "Copy embed code", on posts that quote a repository's code or
   a change. It opens GitHub in a new tab.
+- **Sponsor link** (F55, 8.7): on an owner page with a GitHub Sponsors
+  listing, a pill before the GitHub button: the outline heart in the like
+  colour and "Sponsor"; on phones the heart alone in a 36px circle.
 - **Joined notification** (F55): the GitHub mark in ink-2 as the kind icon,
   "Ana Lima joined OpenHub", "You follow them on GitHub" in ink-3 under
   it, and a Follow pill on the right when it is about one person.

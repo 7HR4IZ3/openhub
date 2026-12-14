@@ -506,3 +506,8 @@ export function activityDayLabel(day: string, now: Date): string {
   const label = `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
   return date.getUTCFullYear() === now.getUTCFullYear() ? label : `${label}, ${date.getUTCFullYear()}`;
 }
+
+/** The account's GitHub Sponsors page (F55, 8.7). */
+export function sponsorsUrl(login: string): string {
+  return `https://github.com/sponsors/${encodeURIComponent(login)}`;
+}

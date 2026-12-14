@@ -10,7 +10,8 @@ each working session.
   the home feed's card and the `joined` notification (ARCHITECTURE, "GitHub
   network"). 8.2 adds stars: a For you boost and starred repositories on
   the same card. 8.3 is the README badge (`/badge/<owner>/<repo>`). 8.4
-  opens a prefilled GitHub issue from a post's menu.
+  opens a prefilled GitHub issue from a post's menu. 8.7 adds a Sponsor
+  link on owner pages.
 
 - Before that: the landing page (`/welcome`, shown at `/` to signed-out
   visitors until they choose to browse), a new mark and app icons, and a

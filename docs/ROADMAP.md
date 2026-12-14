@@ -145,7 +145,7 @@ Plan: [`plans/github-integrations.md`](plans/github-integrations.md). Owner's an
 - [x] **8.4 Open a GitHub issue from a discussion.** Prefilled with the post's link and the quoted lines' permalink. _(In the post menu of any post quoting a repository's code or a change: GitHub's new-issue form with the post's first line as the title, and the post link, each quoted range at its commit, a suggestion as a code block, or the change's compare link as the body.)_
 - [ ] **8.5 Releases in the Following feed.** New releases of repositories you follow, with "Discuss".
 - [ ] **8.6 Import a gist** as an original snippet (your own public gists).
-- [ ] **8.7 Sponsor link** on owner pages with a GitHub Sponsors listing.
+- [x] **8.7 Sponsor link** on owner pages with a GitHub Sponsors listing. _(Asked of GitHub's GraphQL with the server token, cached a day; no server token, no link.)_
 
 ## Carried over
 
