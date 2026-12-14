@@ -24,6 +24,7 @@ import type * as guards from "../guards.js";
 import type * as http from "../http.js";
 import type * as limits from "../limits.js";
 import type * as media from "../media.js";
+import type * as mentions from "../mentions.js";
 import type * as migrations from "../migrations.js";
 import type * as digest from "../digest.js";
 import type * as drafts from "../drafts.js";
@@ -77,6 +78,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   limits: typeof limits;
   media: typeof media;
+  mentions: typeof mentions;
   migrations: typeof migrations;
   digest: typeof digest;
   drafts: typeof drafts;

@@ -7,6 +7,7 @@ import {
   appendPosition,
   cleanText,
   findCollection,
+  notifyCollectionMentions,
   toCollectionView,
   toItemView,
   vCollectionView,
@@ -138,12 +139,15 @@ export const insertStep = internalMutation({
     if (!collection.tourRepo) {
       await ctx.db.patch(collectionId, { tourRepo: { owner: step.owner, repo: step.repo, repoKey: key } });
     }
-    return await ctx.db.insert("collectionItems", {
+    const cleaned = cleanText(note, MAX_TOUR_NOTE, "Notes");
+    const id = await ctx.db.insert("collectionItems", {
       collectionId,
       item: { kind: "file", step },
-      note: cleanText(note, MAX_TOUR_NOTE, "Notes"),
+      note: cleaned,
       position: await appendPosition(ctx, collectionId),
     });
+    await notifyCollectionMentions(ctx, collection, "", cleaned ?? "");
+    return id;
   },
 });
 

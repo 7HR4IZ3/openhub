@@ -51,6 +51,7 @@ import { CodeField } from "./code-field";
 import { CodeChooser, OriginalField } from "./original-field";
 import { OriginalCard } from "./original-card";
 import { CARD_ACTION, SourceCard, SourceTabs, type SourceRef } from "./source-card";
+import { TagLimitNote, useMentionPicker, type MentionContext } from "./mention-picker";
 
 /** A part's change, shown from the page's preview; the server fetches it again. */
 export type PartDiff = { view: DiffView; change: string; file: string; section?: LineRange | null };
@@ -511,6 +512,7 @@ export function WriteForm({
                 index={i}
                 count={bodies.length}
                 body={body}
+                mentionContext={{ replyToId, quoteOfId }}
                 preview={previewing}
                 proposals={(parts[i] ?? []).map((_, j) => proposals[`${i}:${j}`])}
                 onPropose={(j, text) =>
@@ -820,7 +822,10 @@ function Part({
   poll,
   images,
   change,
+  mentionContext,
 }: {
+  /** What the post replies to or quotes, for tagging people (F54). */
+  mentionContext: MentionContext;
   /** The first part of a single post can show a change: compared on GitHub, or edited here. */
   change: {
     open: boolean;
@@ -876,6 +881,7 @@ function Part({
   const id = useId();
   const thread = count > 1;
   const last = index === count - 1;
+  const mention = useMentionPicker({ value: body, onChange, context: mentionContext });
   const withProposals = sources.map((s, j) => (proposals[j] === undefined ? s : { ...s, proposed: proposals[j] }));
   return (
     // On phones the avatar column (and its thread line) is hidden, so a hairline separates the parts.
@@ -986,11 +992,13 @@ function Part({
               }}
               value={body}
               autoFocus={index === 0 || (last && body === "")}
+              {...mention.fieldProps}
               onChange={(e) => {
                 onChange(e.target.value);
                 autoGrow(e.target);
               }}
               onKeyDown={(e) => {
+                if (mention.onKeyDown(e)) return;
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                   e.preventDefault();
                   onSubmitShortcut();
@@ -1010,6 +1018,7 @@ function Part({
               }
               className="block min-w-0 flex-1 resize-none bg-transparent py-2 font-serif text-[19px] leading-relaxed placeholder:text-ink-3 focus:outline-none"
             />
+            {mention.popover}
             {onRemove && (
               <button
                 type="button"
@@ -1022,6 +1031,7 @@ function Part({
               </button>
             )}
           </div>
+          <TagLimitNote text={body} className="mb-2" />
           {images && <ImageFields images={images.list} onRemove={images.remove} />}
           {poll?.draft && (
             <PollFields poll={poll.draft} onChange={poll.change} onRemove={poll.remove} code={poll.code} />

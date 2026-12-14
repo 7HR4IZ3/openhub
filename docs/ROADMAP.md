@@ -127,9 +127,9 @@ Plan: [`plans/github-owners.md`](plans/github-owners.md). Owner's answers: the r
 
 ### Tagging people
 
-Plan: [`plans/tagging.md`](plans/tagging.md). Proposed; three questions for the owner.
+Plan: [`plans/tagging.md`](plans/tagging.md). Owner's answers: members only, no prefilled replies, 7.1 and 7.2 now.
 
-- [ ] **F54 Tagging people.** Typing `@` suggests people, with the people in a reply's conversation first, in every post field, then public collections and tours (which start notifying).
+- [x] **F54 Tagging people.** Typing `@` suggests people, with the people in a reply's conversation first, in every post field, then public collections and tours (which start notifying). _(Topic suggestions, 7.3, wait.)_
 
 ## Carried over
 

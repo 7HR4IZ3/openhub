@@ -11,6 +11,7 @@ import { EDIT_WINDOW_MS } from "@/lib/source";
 import { cn, timeAgo } from "@/lib/utils";
 import { autoGrow, errorMessage, MAX_BODY, Remaining } from "./composer";
 import { PostBody } from "./post-body";
+import { TagLimitNote, useMentionPicker } from "./mention-picker";
 
 /** Whether the viewer may still edit a post, at `now` (read in an event handler, not while rendering). */
 export function canEdit(post: PostView, now: number) {
@@ -25,6 +26,11 @@ export function PostEditor({ post, onDone, className }: { post: PostView; onDone
   const edit = useMutation(api.posts.edit);
   const id = useId();
   const [body, setBody] = useState(post.body);
+  const mention = useMentionPicker({
+    value: body,
+    onChange: setBody,
+    context: { replyToId: post.replyToId, quoteOfId: post.quoted?.available ? post.quoted._id : null },
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const valid = body.trim().length > 0 && body.length <= MAX_BODY;
@@ -62,12 +68,17 @@ export function PostEditor({ post, onDone, className }: { post: PostView; onDone
         }}
         value={body}
         autoFocus
-        onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
+        {...mention.fieldProps}
+        onFocus={(e) => {
+          e.target.setSelectionRange(e.target.value.length, e.target.value.length);
+          mention.fieldProps.onFocus(e);
+        }}
         onChange={(e) => {
           setBody(e.target.value);
           autoGrow(e.target);
         }}
         onKeyDown={(e) => {
+          if (mention.onKeyDown(e)) return;
           if (e.key === "Escape") onDone();
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
@@ -77,6 +88,8 @@ export function PostEditor({ post, onDone, className }: { post: PostView; onDone
         rows={2}
         className="block w-full resize-none bg-transparent py-1.5 font-serif text-[19px] leading-relaxed placeholder:text-ink-3 focus:outline-none"
       />
+      {mention.popover}
+      <TagLimitNote text={body} className="mb-1" />
       <div className="mt-1 flex items-center justify-end gap-2 border-t border-line pt-2">
         {error && (
           <p role="alert" className="mr-auto text-[13px] text-danger">

@@ -876,6 +876,8 @@ export default defineSchema({
     repoKey: v.optional(v.string()),
     /** The week a digest covers, like `2026-W50`. */
     week: v.optional(v.string()),
+    /** The public collection or tour a mention is in (F54), instead of a post. */
+    collectionId: v.optional(v.id("collections")),
   })
     .index("by_user_latest", ["userId", "latestAt"])
     .index("by_user_kind", ["userId", "kind", "latestAt"])

@@ -84,7 +84,12 @@ each working session.
 - F53 GitHub owner pages (`docs/plans/github-owners.md`) are done on the
   owner's request with the plan's recommended answers: `/repos/<owner>`
   with Overview, Repositories, Contributions and Activity (people), People
-  (organizations) and On OpenHub. 5.0, F42, F7 and F48 are still waiting.
+  (organizations) and On OpenHub.
+- F54 tagging people (`docs/plans/tagging.md`) is done with the
+  recommended answers: an `@` picker in every post field and in public
+  collections and tours, with the conversation's people first. Public
+  collections now notify the people they tag. 7.3 (topic suggestions),
+  5.0, F42, F7 and F48 are still waiting.
 - Nothing has run against a real backend yet. Production Convex has not been
   deployed with Phase 4; `docs/LAUNCH.md` lists the deploy steps and hand
   checks ("Phase 4b: reach" for the newest).

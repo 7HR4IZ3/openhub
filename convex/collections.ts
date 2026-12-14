@@ -16,6 +16,7 @@ import { creditOf, vCredit } from "./snippets";
 import { blockedPair, canSee, canSeeCollection, isListed, toVisibleViews } from "./visibility";
 import {
   countLinks,
+  extractMentions,
   MAX_COLLECTION_DESCRIPTION,
   MAX_COLLECTION_ITEMS,
   MAX_COLLECTION_TITLE,
@@ -24,6 +25,8 @@ import {
   slugify,
 } from "../lib/source";
 import { MAX_TOUR_NOTE } from "../lib/tours";
+import { MENTIONS_NOTIFIED } from "../lib/mentions";
+import { notify } from "./notify";
 
 /** The gap between neighbours when items are appended or renumbered. */
 const STEP = 1024;
@@ -139,6 +142,48 @@ async function applyHold(ctx: MutationCtx, owner: Doc<"users">, collection: Doc<
   await ctx.db.patch(collection._id, { heldAt, listed: isListed({ ...collection, heldAt }) });
 }
 
+/** Everything people can read in a collection: its description and its items' notes. */
+async function collectionText(ctx: QueryCtx, collection: Doc<"collections">): Promise<string> {
+  const items = await ctx.db
+    .query("collectionItems")
+    .withIndex("by_collection_position", (q) => q.eq("collectionId", collection._id))
+    .take(MAX_COLLECTION_ITEMS);
+  return [collection.description ?? "", ...items.map((i) => i.note ?? "")].join("\n");
+}
+
+/**
+ * Notifies people a listed collection's text tags for the first time
+ * (F54): those in `after` and not in `before`, at most ten a save, as a
+ * post's edit does. A private, held or removed collection notifies nobody.
+ */
+export async function notifyCollectionMentions(
+  ctx: MutationCtx,
+  collection: Doc<"collections">,
+  before: string,
+  after: string,
+) {
+  if (!collection.listed) return;
+  const already = new Set(extractMentions(before, MAX_COLLECTION_ITEMS));
+  const fresh = extractMentions(after, MAX_COLLECTION_ITEMS)
+    .filter((login) => !already.has(login))
+    .slice(0, MENTIONS_NOTIFIED);
+  for (const login of fresh) {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_login_lower", (q) => q.eq("loginLower", login))
+      .first();
+    if (user) {
+      await notify(ctx, {
+        userId: user._id,
+        actorId: collection.ownerId,
+        kind: "mention",
+        postId: null,
+        collectionId: collection._id,
+      });
+    }
+  }
+}
+
 export async function toCollectionView(ctx: QueryCtx, viewerId: Id<"users"> | null, c: Doc<"collections">) {
   const owner = await ctx.db.get(c.ownerId);
   if (owner === null) return null;
@@ -224,6 +269,7 @@ export const create = mutation({
       ...fields,
     });
     await applyHold(ctx, user, (await ctx.db.get(id))!);
+    await notifyCollectionMentions(ctx, (await ctx.db.get(id))!, "", description ?? "");
     return { _id: id, slug };
   },
 });
@@ -255,6 +301,13 @@ export const edit = mutation({
       ...(isTour ? {} : { staffPickAt: null }),
     });
     await applyHold(ctx, user, (await ctx.db.get(args.collectionId))!);
+    // Tags are new to readers once the collection is listed: all of its text when it just became so.
+    const after = (await ctx.db.get(args.collectionId))!;
+    if (collection.listed) {
+      await notifyCollectionMentions(ctx, after, collection.description ?? "", after.description ?? "");
+    } else {
+      await notifyCollectionMentions(ctx, after, "", await collectionText(ctx, after));
+    }
     return null;
   },
 });
@@ -348,9 +401,11 @@ export const setItemNote = mutation({
   returns: v.null(),
   handler: async (ctx, { itemId, note }) => {
     const user = await requireWriter(ctx, "edit collections");
-    const { collection } = await ownItem(ctx, user._id, itemId);
+    const { item, collection } = await ownItem(ctx, user._id, itemId);
     // A tour's notes are its prose, so they may be longer.
-    await ctx.db.patch(itemId, { note: cleanText(note, collection.isTour ? MAX_TOUR_NOTE : MAX_ITEM_NOTE, "Notes") });
+    const cleaned = cleanText(note, collection.isTour ? MAX_TOUR_NOTE : MAX_ITEM_NOTE, "Notes");
+    await ctx.db.patch(itemId, { note: cleaned });
+    await notifyCollectionMentions(ctx, collection, item.note ?? "", cleaned ?? "");
     return null;
   },
 });

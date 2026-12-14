@@ -837,6 +837,36 @@ Follow button reflects the viewer. `/repos/[owner]/loading.tsx` picks the
 owner's or a repository's skeleton by the path. The URL swap also sends a
 bare `/<owner>` here (`app/[owner]/route.ts`).
 
+## Tagging people (F54)
+
+`mentions.suggest` (`convex/mentions.ts`) answers the `@` picker with at
+most eight OpenHub members for what was typed (`cleanMentionQuery`), in
+three groups. **Thread** is worked out on the server from what is being
+written about, never from a list the browser sends: for a reply, the
+parent's author, the root's, a quoted author, people the parent names,
+then authors of the 100 newest replies on `posts.by_root`. For a quote,
+the quoted author and the people they name. For a collection the viewer
+can see, a tour's repository owners and members (`repoRoles` by
+`repoKey`), then the authors of up to 100 posts it holds. **Following**:
+with text, the `users.search_text` matches the viewer follows
+(`follows.by_pair`); with none, the 8 people followed most recently.
+**Other**: the remaining search matches. Every person passes
+`ViewerRules` (not the viewer, not suspended, no block either way), and
+every post read must be visible, not removed and not held. The pure
+helpers (`mentionAt`, `insertMention`, `matchesMention`) are in
+`lib/mentions.ts`.
+
+Mentions in posts still notify from the posts trigger (F17). A public
+collection's description and item notes notify too:
+`notifyCollectionMentions` (`convex/collections.ts`) compares the text
+before and after a save (`create`, `edit`, `setItemNote`, a tour's
+`insertStep`) and notifies up to ten people newly tagged, through
+`notify`, so blocks and mutes apply. When a collection becomes listed,
+all of its text counts as new. A collection notification has
+`collectionId` instead of a post, groups per collection
+(`mention:c:<id>`), and drops out of the list when the collection is
+deleted, private, held or removed.
+
 ## Caching
 
 The reader's GitHub calls use the Next.js fetch cache. Commit-addressed

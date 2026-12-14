@@ -7,6 +7,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { autoGrow, errorMessage, Remaining } from "@/components/posts/composer";
 import { Button } from "@/components/ui/button";
 import { MAX_COLLECTION_DESCRIPTION, MAX_COLLECTION_TITLE } from "@/lib/source";
+import { useMentionPicker } from "@/components/posts/mention-picker";
 
 export type CollectionFields = {
   _id: Id<"collections">;
@@ -39,6 +40,12 @@ export function CollectionDialog({
   const [description, setDescription] = useState(editing?.description ?? "");
   const [isPublic, setPublic] = useState(editing ? editing.visibility === "public" : true);
   const [isTour, setTour] = useState(editing?.isTour ?? false);
+  const mention = useMentionPicker({
+    value: description,
+    onChange: setDescription,
+    context: { collectionId: editing?._id ?? null },
+    enabled: isPublic,
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,6 +113,10 @@ export function CollectionDialog({
         />
         <textarea
           value={description}
+          {...mention.fieldProps}
+          onKeyDown={(e) => {
+            mention.onKeyDown(e);
+          }}
           onChange={(e) => {
             setDescription(e.target.value);
             autoGrow(e.target);
@@ -115,6 +126,7 @@ export function CollectionDialog({
           aria-label="Description"
           className="mt-2 block max-h-60 w-full resize-none rounded-md border border-line bg-bg px-3 py-2 text-[16px] placeholder:text-ink-3 focus:border-line-strong focus:outline-none sm:text-[14px]"
         />
+        {mention.popover}
         <div className="mt-1 flex justify-end">
           <Remaining length={description.length} max={MAX_COLLECTION_DESCRIPTION} />
         </div>

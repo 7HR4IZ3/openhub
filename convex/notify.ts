@@ -15,11 +15,19 @@ export type NotifyInput = {
   kind: NotificationKind;
   /** The post it is about: the one reacted to, replied to, quoted or mentioned in. */
   postId: Id<"posts"> | null;
+  /** For a mention in a public collection or tour (F54), instead of a post. */
+  collectionId?: Id<"collections"> | null;
 };
 
-/** Groups follows by day and everything else by kind and post. */
-export function groupKeyFor(kind: NotificationKind, postId: Id<"posts"> | null, now: number): string {
-  return kind === "follow" ? `follow:${Math.floor(now / DAY)}` : `${kind}:${postId}`;
+/** Groups follows by day, a collection's mentions by collection, and everything else by kind and post. */
+export function groupKeyFor(
+  kind: NotificationKind,
+  postId: Id<"posts"> | null,
+  now: number,
+  collectionId: Id<"collections"> | null = null,
+): string {
+  if (kind === "follow") return `follow:${Math.floor(now / DAY)}`;
+  return collectionId ? `${kind}:c:${collectionId}` : `${kind}:${postId}`;
 }
 
 /**
@@ -30,13 +38,14 @@ export function groupKeyFor(kind: NotificationKind, postId: Id<"posts"> | null, 
  */
 export async function notify(ctx: MutationCtx, input: NotifyInput): Promise<void> {
   const { userId, actorId, kind, postId } = input;
+  const collectionId = input.collectionId ?? null;
   if (userId === actorId) return;
   const actor = await ctx.db.get(actorId);
   if (actor === null || actor.suspendedAt) return;
   if ((await blockedPair(ctx, userId, actorId)) || (await hasMute(ctx, userId, "user", actorId))) return;
 
   const now = Date.now();
-  const groupKey = groupKeyFor(kind, postId, now);
+  const groupKey = groupKeyFor(kind, postId, now, collectionId);
   const group = await ctx.db
     .query("notifications")
     .withIndex("by_user_group", (q) => q.eq("userId", userId).eq("groupKey", groupKey))
@@ -49,6 +58,7 @@ export async function notify(ctx: MutationCtx, input: NotifyInput): Promise<void
       kind,
       groupKey,
       postId,
+      ...(collectionId ? { collectionId } : {}),
       actorIds: [actorId],
       count: 1,
       latestAt: now,

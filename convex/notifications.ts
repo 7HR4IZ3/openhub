@@ -9,7 +9,7 @@ import { requireUser } from "./guards";
 import { toPublicUser, vPublicUser } from "./model";
 import { changeUnread, SYSTEM_KINDS } from "./notify";
 import { vCheckStatus, vNotificationKind } from "./schema";
-import { ViewerRules } from "./visibility";
+import { canSeeCollection, ViewerRules } from "./visibility";
 
 const vNotificationView = v.object({
   _id: v.id("notifications"),
@@ -37,6 +37,11 @@ const vNotificationView = v.object({
   repo: v.union(v.object({ owner: v.string(), repo: v.string() }), v.null()),
   /** The week a digest covers, like `2026-W50`. */
   week: v.union(v.string(), v.null()),
+  /** The public collection or tour a mention is in (F54). */
+  collection: v.union(
+    v.object({ title: v.string(), ownerLogin: v.string(), slug: v.string(), isTour: v.boolean() }),
+    v.null(),
+  ),
 });
 
 const EXCERPT = 140;
@@ -67,6 +72,15 @@ async function toView(ctx: QueryCtx, rules: ViewerRules, n: Doc<"notifications">
     const text = doc.body.replace(/\s+/g, " ").trim();
     post = { _id: doc._id, excerpt: text.length > EXCERPT ? `${text.slice(0, EXCERPT - 1)}…` : text };
   }
+  let collection = null;
+  if (n.collectionId) {
+    const doc = await ctx.db.get(n.collectionId);
+    // Gone, private again, held or removed: nothing left to show.
+    if (doc === null || !(await canSeeCollection(ctx, n.userId, doc)) || !doc.listed) return null;
+    const owner = await rules.user(doc.ownerId);
+    if (owner === null) return null;
+    collection = { title: doc.title, ownerLogin: owner.login, slug: doc.slug, isTour: !!doc.isTour };
+  }
   return {
     _id: n._id,
     kind: n.kind,
@@ -78,6 +92,7 @@ async function toView(ctx: QueryCtx, rules: ViewerRules, n: Doc<"notifications">
     snippet: null,
     repo: null,
     week: null,
+    collection,
   };
 }
 
@@ -94,6 +109,7 @@ async function systemView(ctx: QueryCtx, n: Doc<"notifications">) {
     snippet: null,
     repo: null,
     week: null,
+    collection: null,
   };
   if (n.kind === "watch" && n.repoKey) {
     const key = n.repoKey;

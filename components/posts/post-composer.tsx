@@ -20,6 +20,7 @@ import { newPollDraft, PollFields, pollDraftValid, type PollDraft } from "./poll
 import { CARD_ACTION, SourceCard, type SourceRef } from "./source-card";
 import { OriginalCard } from "./original-card";
 import { CodeChooser, OriginalField } from "./original-field";
+import { TagLimitNote, useMentionPicker } from "./mention-picker";
 
 const TOOL =
   "grid size-9 place-items-center rounded-full text-ink-3 transition-colors hover:bg-accent/10 hover:text-accent disabled:pointer-events-none disabled:opacity-40";
@@ -72,6 +73,7 @@ export function PostComposer({
   const images = uploads.of(0);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const id = useId();
+  const mention = useMentionPicker({ value: body, onChange: setBody, context: { replyToId } });
 
   const isReply = replyToId !== null;
   // A reply about lines already has its code.
@@ -187,11 +189,13 @@ export function PostComposer({
           ref={textRef}
           value={body}
           autoFocus={autoFocus}
+          {...mention.fieldProps}
           onChange={(e) => {
             setBody(e.target.value);
             autoGrow(e.target);
           }}
           onKeyDown={(e) => {
+            if (mention.onKeyDown(e)) return;
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
               void submit();
@@ -201,6 +205,8 @@ export function PostComposer({
           placeholder={placeholder ?? (isReply ? "Post your reply" : "What are you reading?")}
           className="block w-full resize-none bg-transparent py-1.5 font-serif text-[19px] leading-relaxed placeholder:text-ink-3 focus:outline-none"
         />
+        {mention.popover}
+        <TagLimitNote text={body} className="mb-2" />
 
         {anchor && (
           <p className="mb-2 flex w-fit items-center gap-1 rounded-full border border-line bg-surface py-0.5 pr-0.5 pl-2.5 font-mono text-[12px] text-ink-2">

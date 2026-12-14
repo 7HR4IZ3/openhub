@@ -191,7 +191,11 @@ function NotificationRow({ n }: { n: Row }) {
     );
   }
   // A quote group is about your post; its quotes are what's new.
-  const href = n.post ? `/posts/${n.post._id}${n.kind === "quote" ? "/quotes" : ""}` : `/u/${n.actors[0]!.login}`;
+  const href = n.collection
+    ? `/u/${n.collection.ownerLogin}/c/${n.collection.slug}`
+    : n.post
+      ? `/posts/${n.post._id}${n.kind === "quote" ? "/quotes" : ""}`
+      : `/u/${n.actors[0]!.login}`;
   return (
     <li
       className="relative flex cursor-pointer gap-3 border-b border-line px-4 py-3.5 transition-colors hover:bg-surface/60"
@@ -215,11 +219,13 @@ function NotificationRow({ n }: { n: Row }) {
         <p className="mt-2 text-[15px] leading-snug">
           <Link href={href} className="hover:underline">
             {who(n)} {VERB[n.kind]}
+            {n.collection && (n.collection.isTour ? " in a tour" : " in a collection")}
           </Link>
           <span className="text-ink-3"> · {timeAgo(n.latestAt)}</span>
           {!n.read && <span className="sr-only"> (new)</span>}
         </p>
         {n.post?.excerpt && <p className="mt-1 line-clamp-2 font-serif text-[15px] text-ink-2">{n.post.excerpt}</p>}
+        {n.collection && <p className="mt-1 line-clamp-2 font-serif text-[15px] text-ink-2">{n.collection.title}</p>}
       </div>
     </li>
   );

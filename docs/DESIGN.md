@@ -768,6 +768,20 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   "Newest posts" (clock icon) as post cards. On phones the tab row scrolls
   sideways and opens with the active tab in view.
 
+- **Tagging people** (F54, `components/posts/mention-picker.tsx`): typing
+  `@` in a post field, or in a public collection's description or notes,
+  opens a list under the line (above it near the bottom of the screen):
+  a rounded-xl bordered card on `bg` with a soft shadow, 288px wide at the
+  `@`, or as wide as the field on phones. Groups are headed in 11px ink-3
+  ("In this conversation" or "In this collection", "Following", "People").
+  Rows have a 28px avatar, the name in 14px semibold, the maintainer
+  shield when they maintain the repository being discussed, and `@login`
+  in 13px ink-3. The highlighted row is `sunken`. ↑ and ↓ move, Enter or
+  Tab inserts `@login `, and Escape closes only the list. Past ten tags,
+  a 12px ink-3 line under the field reads "Only the first 10 people tagged
+  are notified." A mention in a collection reads "Ana mentioned you in a
+  tour" in Notifications, with the collection's title in Newsreader below.
+
 ### Share cards
 
 `lib/og.tsx`, 1200×630, always in the light palette (`paper` ground,

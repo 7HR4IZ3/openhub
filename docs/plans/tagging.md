@@ -2,6 +2,8 @@
 
 Proposed December 2026, on the owner's request: "allow tagging in places on
 the website (in reply use people involved in the thread for top context)".
+The owner took the recommended answers: members only, no prefilled
+replies, and 7.1 and 7.2 now. Both are built; 7.3 waits.
 
 F17 already makes `@login` work once it is typed: the posts trigger
 notifies up to ten people a post mentions (`extractMentions`,
@@ -44,7 +46,7 @@ text, which also starts notifying.
    - the author of a quoted post;
    - people the parent post mentions who are on OpenHub;
    - then everyone who replied in the thread, most recent first. This reads
-     the 200 newest replies on `posts.by_root`.
+     the 100 newest replies on `posts.by_root`.
 
    Replies that are held or removed don't count, and neither do blocked
    pairs (either way), suspended accounts or you. Line comments are
@@ -120,6 +122,17 @@ quoteOfId })` returns `{ login, name, avatarUrl, group: "thread" |
     yourself left out; people you follow first; the cap of 8; a reply to a
     post you can't see returns no thread people.
 
+**As built:** `convex/mentions.ts` (`suggest`) and `lib/mentions.ts`
+(`mentionAt`, `insertMention`, `cleanMentionQuery`, `matchesMention`,
+`tagsTooMany`). The picker (`components/posts/mention-picker.tsx`,
+`useMentionPicker`) keeps the last answer while the next loads, narrowed
+to what is typed, so the list doesn't flicker. It renders in a portal: in
+the page, or inside the `<dialog>` it sits in, so a modal doesn't hide it.
+On screens under 640px it is as wide as the field; elsewhere it is 288px
+wide at the `@`. It opens above the line when less than 240px is left
+below. A quoted post's people are its author and the people it names. In
+Edit, the context is the edited post's parent or quote.
+
 ### 7.2 Tagging in collections and tours — S
 
 - **Picker.** Add the picker to the collection dialog's description and to
@@ -138,6 +151,13 @@ quoteOfId })` returns `{ login, name, avatarUrl, group: "thread" |
   - a blocked person isn't notified;
   - the notification disappears when the collection goes private.
 
+**As built:** a collection's text is its description plus every item's
+note. `notifyCollectionMentions` (`convex/collections.ts`) runs on
+`create`, `edit`, `setItemNote` and a tour's `insertStep`, after the hold
+check, so a held collection notifies nobody. A moderator releasing a held
+collection doesn't notify either. The picker turns off while the dialog's
+Public box is unchecked, and the first group reads "In this collection".
+
 ### 7.3 Topic suggestions (optional) — S
 
 `#` suggests topics with the same picker: topics you follow first, then
@@ -149,7 +169,9 @@ at little cost, but it is not part of the request.
 7.1 first; it is most of the value and every other slice reuses it. 7.2
 after it, then 7.3 if wanted. About a week of slices in all.
 
-## Open questions for the owner
+## Open questions for the owner (answered)
+
+Answered December 2026: the recommended answer to each.
 
 1. **People not on OpenHub:**
    - Members only (recommended): only members can be notified, and

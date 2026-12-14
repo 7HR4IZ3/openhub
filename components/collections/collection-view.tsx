@@ -37,6 +37,7 @@ import { MAX_ITEM_NOTE, readerBlobUrl, readerTreeUrl, shortSha } from "@/lib/sou
 import { MAX_TOUR_NOTE, tourStepUrl } from "@/lib/tours";
 import { cn } from "@/lib/utils";
 import { CollectionDialog } from "./collection-dialog";
+import { useMentionPicker } from "@/components/posts/mention-picker";
 
 const PAGE = 50;
 
@@ -159,11 +160,16 @@ function CollectionBody({ collection }: { collection: Collection }) {
           items={results}
           owner={collection.viewerIsOwner}
           tour={collection.isTour ? { login: collection.owner.login, slug: collection.slug } : null}
+          tagIn={collection.visibility === "public" ? collection._id : null}
         />
       )}
       {status === "CanLoadMore" && <ShowMore onClick={() => loadMore(PAGE)} />}
       {collection.isTour && collection.viewerIsOwner && status === "Exhausted" && (
-        <AddStepForm collectionId={collection._id} tourRepo={collection.tourRepo} />
+        <AddStepForm
+          collectionId={collection._id}
+          tourRepo={collection.tourRepo}
+          tagging={collection.visibility === "public"}
+        />
       )}
     </>
   );
@@ -174,11 +180,14 @@ export function ItemList({
   items,
   owner,
   tour = null,
+  tagIn = null,
 }: {
   items: ItemView[];
   owner: boolean;
   /** A tour's owner and slug: each item links to its step. */
   tour?: { login: string; slug: string } | null;
+  /** A public collection, whose notes can tag people (F54). */
+  tagIn?: Id<"collections"> | null;
 }) {
   const move = useMutation(api.collections.moveItem);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -214,6 +223,7 @@ export function ItemList({
             index={i}
             owner={owner}
             stepHref={tour ? tourStepUrl(tour.login, tour.slug, i + 1) : null}
+            tagIn={tagIn}
             onMoveUp={i > 0 ? () => void move({ itemId: item._id, beforeId: items[i - 1]!._id }) : null}
             onMoveDown={
               i < items.length - 1 ? () => void move({ itemId: item._id, beforeId: items[i + 2]?._id ?? null }) : null
@@ -239,11 +249,13 @@ function Item({
   onMoveDown,
   onDragStart,
   onDragEnd,
+  tagIn,
 }: {
   item: ItemView;
   index: number;
   owner: boolean;
   stepHref: string | null;
+  tagIn: Id<"collections"> | null;
   onMoveUp: (() => void) | null;
   onMoveDown: (() => void) | null;
   onDragStart: () => void;
@@ -287,7 +299,12 @@ function Item({
         </div>
       </div>
       {editing ? (
-        <ItemNoteEditor item={item} max={stepHref ? MAX_TOUR_NOTE : MAX_ITEM_NOTE} onDone={() => setEditing(false)} />
+        <ItemNoteEditor
+          item={item}
+          max={stepHref ? MAX_TOUR_NOTE : MAX_ITEM_NOTE}
+          tagIn={tagIn}
+          onDone={() => setEditing(false)}
+        />
       ) : (
         item.note && <PostBody text={item.note} className="px-4 pb-1 text-[17px]" />
       )}
@@ -389,9 +406,25 @@ function ItemMenu({
   );
 }
 
-function ItemNoteEditor({ item, max, onDone }: { item: ItemView; max: number; onDone: () => void }) {
+function ItemNoteEditor({
+  item,
+  max,
+  tagIn,
+  onDone,
+}: {
+  item: ItemView;
+  max: number;
+  tagIn: Id<"collections"> | null;
+  onDone: () => void;
+}) {
   const setNote = useMutation(api.collections.setItemNote);
   const [text, setText] = useState(item.note ?? "");
+  const mention = useMentionPicker({
+    value: text,
+    onChange: setText,
+    context: { collectionId: tagIn },
+    enabled: tagIn !== null,
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -419,12 +452,17 @@ function ItemNoteEditor({ item, max, onDone }: { item: ItemView; max: number; on
         ref={(el) => {
           if (el) autoGrow(el);
         }}
+        {...mention.fieldProps}
+        onKeyDown={(e) => {
+          mention.onKeyDown(e);
+        }}
         onChange={(e) => {
           setText(e.target.value);
           autoGrow(e.target);
         }}
         className="block w-full resize-none rounded-md border border-line bg-bg px-3 py-2 font-serif text-[17px] leading-relaxed placeholder:text-ink-3 focus:border-line-strong focus:outline-none"
       />
+      {mention.popover}
       {error && (
         <p role="alert" className="mt-2 text-[13px] text-danger">
           {error}
@@ -567,13 +605,17 @@ export function FileStepCard({ step, href }: { step: FileStep; href: string | nu
 function AddStepForm({
   collectionId,
   tourRepo,
+  tagging,
 }: {
   collectionId: Id<"collections">;
   tourRepo: { owner: string; repo: string } | null;
+  /** Whether the tour is public, so its notes can tag people (F54). */
+  tagging: boolean;
 }) {
   const addStep = useAction(api.tours.addStep);
   const [link, setLink] = useState("");
   const [note, setNote] = useState("");
+  const mention = useMentionPicker({ value: note, onChange: setNote, context: { collectionId }, enabled: tagging });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -613,12 +655,17 @@ function AddStepForm({
         rows={2}
         aria-label="Note"
         placeholder="What should readers notice here? (optional)"
+        {...mention.fieldProps}
+        onKeyDown={(e) => {
+          mention.onKeyDown(e);
+        }}
         onChange={(e) => {
           setNote(e.target.value);
           autoGrow(e.target);
         }}
         className="mt-2 block w-full resize-none rounded-md border border-line bg-bg px-3 py-2 font-serif text-[17px] leading-relaxed placeholder:text-ink-3 focus:border-line-strong focus:outline-none"
       />
+      {mention.popover}
       {error && (
         <p role="alert" className="mt-2 text-[13px] text-danger">
           {error}

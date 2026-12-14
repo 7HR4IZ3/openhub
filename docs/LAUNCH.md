@@ -561,6 +561,30 @@ after a deploy that touches it.
       `?tab=openhub` shows "On OpenHub" underlined in view.
 - [ ] `/repos/<no-such-account>` is the not-found page.
 
+### Tagging people (F54)
+
+- [ ] No migration: `notifications.collectionId` is optional. Deploy
+      Convex with the code.
+- [ ] Reply to a thread with several people in it and type `@`: the person
+      you're replying to comes first, then whoever started it, then other
+      repliers ("In this conversation"), then people you follow. Type
+      `@an`: the list narrows; ↓ and Enter insert `@login ` and the cursor
+      follows. Escape closes the list but not the reply. A line comment
+      behaves the same.
+- [ ] Block someone in the thread, or have them block you: they never
+      appear. A held or removed reply's author doesn't appear either.
+- [ ] Write, each thread part and editing a post show the picker too.
+      Tag eleven people: a note says only the first ten are notified.
+- [ ] On a 390px phone the list is as wide as the field and opens above
+      the line when the keyboard leaves no room below.
+- [ ] A public collection's description `@<friend>`: they get "…
+      mentioned you in a collection", which opens it. Editing it again
+      notifies nobody new. Make it private: the notification goes. A
+      private collection's dialog offers no suggestions and notifies
+      nobody; making it public then notifies everyone it tags. A tour
+      step's note tags the same way, and the tour's maintainers come first
+      in its list.
+
 ### Phase 5: maintainer badges
 
 - [ ] After `migrations:runAll --prod`, the `repoRoles` table fills over
