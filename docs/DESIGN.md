@@ -651,7 +651,21 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   column, up to three overlapping avatars, "Ana and 4 others reacted to your
   post", the time, and two lines of the post. Unread rows have a 3px accent
   bar on the left. The bell carries an accent badge with the unread count,
-  in the side navigation and the tab bar.
+  in the side navigation and the tab bar. Alerts from OpenHub itself have no
+  avatars: a code alert (F29) is the change icon in TIL amber, "Code you
+  saved changed" (or "…was deleted", "…is no longer available") in
+  semibold with the time, and `owner/repo · path:12–18` in mono ink-2. The
+  header's bell icon opens Settings → Alerts: one switch row per kind.
+- **Changes to saved code** (F29, `components/snippets/snippet-changes.tsx`,
+  `/snippets/<id>/changes`): the path in mono and a line such as "**Changed**
+  on `main` at `9c8b7a6`, checked 1h ago", then "Saved" and "Now" code
+  cards, side by side from md up and stacked on phones, each headed by its
+  short SHA and lines in mono ink-3. Lines that differ are highlighted on
+  the "Now" side. Under a hairline: "Save at 9c8b7a6" (primary), "Post this
+  change" (outline) and "Open in reader" (ghost). A deleted file or lost
+  repository shows a dashed box saying so. In the library, a changed
+  snippet has a small bordered pill in TIL amber ("Changed", "Moved",
+  "File deleted", "No longer available") beside its date, linking there.
 
 ### Share cards
 

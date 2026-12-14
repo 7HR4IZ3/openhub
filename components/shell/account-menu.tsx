@@ -1,7 +1,7 @@
 "use client";
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ExitIcon, GearIcon, LockClosedIcon, Pencil1Icon, PersonIcon } from "@radix-ui/react-icons";
+import { BellIcon, ExitIcon, GearIcon, LockClosedIcon, Pencil1Icon, PersonIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { DeferredProps } from "@/components/ui/deferred-menu";
@@ -60,6 +60,14 @@ export default function AccountMenu({
               className="flex items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-sunken"
             >
               <GearIcon /> Privacy settings
+            </Link>
+          </Menu.Item>
+          <Menu.Item asChild>
+            <Link
+              href="/settings/alerts"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-sunken"
+            >
+              <BellIcon /> Alerts
             </Link>
           </Menu.Item>
           {viewer.role !== "user" && (

@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as bookmarks from "../bookmarks.js";
+import type * as codeChecks from "../codeChecks.js";
 import type * as codeRefs from "../codeRefs.js";
 import type * as collections from "../collections.js";
 import type * as crons from "../crons.js";
@@ -56,6 +57,7 @@ import type { ApiFromModules, FilterApi, FunctionReference } from "convex/server
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   bookmarks: typeof bookmarks;
+  codeChecks: typeof codeChecks;
   codeRefs: typeof codeRefs;
   collections: typeof collections;
   crons: typeof crons;

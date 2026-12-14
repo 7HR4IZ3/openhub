@@ -1,8 +1,8 @@
 "use client";
 
 import { ShowMore } from "@/components/ui/show-more";
-import { PersonIcon } from "@radix-ui/react-icons";
-import { AnsweredIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon } from "@/components/ui/action-icons";
+import { BellIcon, PersonIcon } from "@radix-ui/react-icons";
+import { AnsweredIcon, ChangeIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon } from "@/components/ui/action-icons";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,7 +30,20 @@ export function NotificationsView() {
 
   return (
     <>
-      <PageHeader title="Notifications" subtitle={unread ? `${unread} new` : undefined}>
+      <PageHeader
+        title="Notifications"
+        subtitle={unread ? `${unread} new` : undefined}
+        actions={
+          <Link
+            href="/settings/alerts"
+            aria-label="Alert settings"
+            title="Alerts"
+            className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-sunken hover:text-ink"
+          >
+            <BellIcon className="size-[18px]" />
+          </Link>
+        }
+      >
         <Tabs
           label="Notification types"
           items={[
@@ -83,6 +96,15 @@ const VERB: Record<Row["kind"], string> = {
   follow: "followed you",
   mention: "mentioned you",
   answer: "accepted your answer",
+  code_changed: "",
+};
+
+/** What a code alert says, by what the check found. */
+const CODE_ALERT: Record<NonNullable<Row["snippet"]>["status"], string> = {
+  changed: "Code you saved changed",
+  moved: "Code you saved moved",
+  deleted: "The file of code you saved was deleted",
+  unavailable: "Code you saved is no longer available",
 };
 
 function who(n: Row) {
@@ -122,11 +144,14 @@ function KindIcon({ kind }: { kind: Row["kind"] }) {
       return <span className="font-mono text-[20px] leading-none font-semibold text-accent">@</span>;
     case "answer":
       return <AnsweredIcon active className={`${cls} text-accent`} />;
+    case "code_changed":
+      return <ChangeIcon className={`${cls} text-til`} />;
   }
 }
 
 function NotificationRow({ n }: { n: Row }) {
   const router = useRouter();
+  if (n.snippet) return <CodeAlertRow n={n} snippet={n.snippet} />;
   // A quote group is about your post; its quotes are what's new.
   const href = n.post ? `/posts/${n.post._id}${n.kind === "quote" ? "/quotes" : ""}` : `/u/${n.actors[0]!.login}`;
   return (
@@ -158,6 +183,33 @@ function NotificationRow({ n }: { n: Row }) {
         </p>
         {n.post?.excerpt && <p className="mt-1 line-clamp-2 font-serif text-[15px] text-ink-2">{n.post.excerpt}</p>}
       </div>
+    </li>
+  );
+}
+
+/** An alert from OpenHub about a saved snippet: no people, just the code it is about. */
+function CodeAlertRow({ n, snippet }: { n: Row; snippet: NonNullable<Row["snippet"]> }) {
+  const href = `/snippets/${snippet._id}/changes`;
+  const lines =
+    snippet.startLine === snippet.endLine ? `${snippet.startLine}` : `${snippet.startLine}–${snippet.endLine}`;
+  return (
+    <li className="relative border-b border-line transition-colors hover:bg-surface/60">
+      {!n.read && <span aria-hidden className="absolute top-0 bottom-0 left-0 w-[3px] bg-accent" />}
+      <Link href={href} className="flex gap-3 px-4 py-3.5">
+        <div className="flex w-10 shrink-0 justify-end pt-0.5">
+          <KindIcon kind={n.kind} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] leading-snug">
+            <span className="font-semibold">{CODE_ALERT[snippet.status]}</span>
+            <span className="text-ink-3"> · {timeAgo(n.latestAt)}</span>
+            {!n.read && <span className="sr-only"> (new)</span>}
+          </p>
+          <p className="mt-1 truncate font-mono text-[13px] text-ink-2">
+            {snippet.owner}/{snippet.repo} · {snippet.path}:{lines}
+          </p>
+        </div>
+      </Link>
     </li>
   );
 }

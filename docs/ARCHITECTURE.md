@@ -237,8 +237,30 @@ small, pinned code excerpts that posts quote.
   bookmarks out 200 at a time. Folder functions live in `convex/bookmarks.ts`.
 - `notifications`: one row per group (`groupKey` is `kind:postId`, or
   `follow:<day>`), with the latest three actors, a count, `latestAt` and
-  `readAt`. `inboxes` holds each user's unread count, apart from `users`, so
+  `readAt`. Alerts from OpenHub (`SYSTEM_KINDS`, such as `code_changed`
+  with its `snippetId` and `groupKey` `code:<snippetId>`) have no actors and
+  are dropped from the list when what they are about is gone. `inboxes` holds each user's unread count, apart from `users`, so
   a busy inbox doesn't re-run every query that shows that user.
+- `snippetChecks` (F29): one row per checked snippet (`by_snippet`): the
+  branch, the head it was compared with, the status (`same`, `changed`,
+  `moved`, `deleted`, `unavailable`) and the lines there now. The daily
+  cron `codeChecks.run` pages through every snippet, takes each person's
+  newest 500, groups them by repository and branch (oldest check first) and
+  makes at most 200 GitHub calls, with the server token: the repository
+  (`fetchRepoState`; private or gone is "unavailable", never asked about
+  again), the branch head (`fetchBranchHead`; a deleted branch falls back
+  to the default branch), and each file only when the head has moved since
+  the snippet's commit and its last check. Files come from
+  raw.githubusercontent.com, so only public code is read. `checkLines`
+  (`lib/code-check.ts`) compares: the saved block found unchanged is
+  "same" or "moved"; otherwise the current lines are found by the saved
+  first and last lines, or read from the same place. `shouldAlert` sends one
+  notification per change (a new status, or new current lines), through
+  `notifySystem` (`convex/notify.ts`), which skips kinds in `users.alertsOff`.
+  "Save at" (`codeChecks.resave`) fetches the current lines at the checked
+  commit through `fetchSources`; replacing or deleting a snippet deletes its
+  check. It is one action, not a workpool task per group: 200 calls fit
+  well inside an action's time.
 - `snippets`: each person's private library of excerpts (`by_owner`,
   `by_owner_repo`, and `by_owner_lines` on the commit, path and range, so
   saving the same lines twice returns the first). `snippets.save` and

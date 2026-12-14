@@ -1,6 +1,13 @@
 "use client";
 
-import { ChevronRightIcon, ExternalLinkIcon, GearIcon, GitHubLogoIcon, LockClosedIcon } from "@radix-ui/react-icons";
+import {
+  BellIcon,
+  ChevronRightIcon,
+  ExternalLinkIcon,
+  GearIcon,
+  GitHubLogoIcon,
+  LockClosedIcon,
+} from "@radix-ui/react-icons";
 import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
@@ -231,6 +238,12 @@ function ProfileForm({
               title="Privacy"
               text="Blocked and muted accounts, repositories and words"
             />
+            <LinkRow
+              href="/settings/alerts"
+              icon={<BellIcon />}
+              title="Alerts"
+              text="What OpenHub tells you about on its own"
+            />
             {role !== "user" && (
               <LinkRow
                 href="/admin/reports"
@@ -270,7 +283,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function SwitchRow({
+export function SwitchRow({
   id,
   icon,
   title,

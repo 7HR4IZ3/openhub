@@ -68,6 +68,10 @@ setting, a manual step or a hand check adds a line here.
 - `prune old feed items`, daily at 04:17 UTC.
 - `trending`, every 30 minutes (Phase 3). To fill it straight after the
   deploy instead of waiting: `npx convex run trending:refresh --prod`.
+- `code you saved changed`, daily at 06:07 UTC (F29). It uses
+  `GITHUB_API_TOKEN` on the Convex deployment; without it GitHub allows 60
+  calls an hour, fewer than one run makes. To run it once by hand:
+  `npx convex run codeChecks:run --prod`.
 - `topic and language lists`, hourly (F36). To fill the Top, Repositories
   and People tabs straight after the deploy:
   `npx convex run tags:refreshRanks --prod`.
@@ -453,6 +457,20 @@ after a deploy that touches it.
       your own code attached, "Add code" is hidden.
 - [ ] On Write, a thread part with your own code publishes and schedules
       like any other part.
+
+### Phase 5: change alerts
+
+- [ ] Save a snippet from a branch that has moved on since (or run
+      `codeChecks:run` after a push to it). The next run's notification
+      reads "Code you saved changed" with the path; it opens the saved and
+      current lines side by side with the changed lines highlighted.
+- [ ] "Save at …" updates the library card to the new commit and its
+      Changed pill goes away; "Post this change" opens Write with the
+      commit-to-commit diff of the file.
+- [ ] A second run with no new commits sends nothing new. A snippet from a
+      repository made private reports "no longer available" once.
+- [ ] Settings → Alerts (also from the bell on Notifications and the
+      account menu) turns code alerts off; the next change sends none.
 
 ### Menus that load on first use
 

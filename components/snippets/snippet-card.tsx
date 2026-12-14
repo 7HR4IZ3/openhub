@@ -11,9 +11,10 @@ import { autoGrow, errorMessage, Remaining } from "@/components/posts/composer";
 import { PostBody } from "@/components/posts/post-body";
 import { SourceCard } from "@/components/posts/source-card";
 import { useAddToCollection } from "@/components/collections/add-to-collection";
-import { ForkIcon, ShareIcon } from "@/components/ui/action-icons";
+import { ChangeIcon, ForkIcon, ShareIcon } from "@/components/ui/action-icons";
 import { EditActions } from "@/components/ui/edit-actions";
 import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
+import { CHECK_LABEL } from "@/lib/code-check";
 import { composeSearch, MAX_SNIPPET_NOTE } from "@/lib/source";
 import { cn, timeAgo } from "@/lib/utils";
 
@@ -33,6 +34,14 @@ export function SnippetCard({ snippet }: { snippet: SnippetView }) {
         <time dateTime={new Date(snippet._creationTime).toISOString()} className="shrink-0">
           {timeAgo(snippet._creationTime)}
         </time>
+        {snippet.change && (
+          <Link
+            href={`/snippets/${snippet._id}/changes`}
+            className="ml-1 inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-line px-2 text-[12px] font-medium text-til hover:bg-sunken"
+          >
+            <ChangeIcon className="size-3.5" /> {CHECK_LABEL[snippet.change]}
+          </Link>
+        )}
         <SnippetMenu snippet={snippet} onEdit={setEditing} />
       </div>
       {editing === "lines" ? (

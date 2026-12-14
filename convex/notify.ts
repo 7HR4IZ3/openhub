@@ -1,6 +1,6 @@
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import type { NotificationKind } from "./schema";
+import type { AlertKind, NotificationKind } from "./schema";
 import { blockedPair, hasMute } from "./visibility";
 
 const MAX_ACTORS = 3;
@@ -78,4 +78,53 @@ export async function changeUnread(ctx: MutationCtx, userId: Id<"users">, by: nu
   } else if (inbox.unread !== unread) {
     await ctx.db.patch(inbox._id, { unread });
   }
+}
+
+/** Kinds sent by OpenHub itself rather than a person: they have no actors. */
+export const SYSTEM_KINDS: readonly NotificationKind[] = ["code_changed"];
+
+/** Whether the person turned this kind of alert off in Settings. */
+export async function alertOff(ctx: MutationCtx, userId: Id<"users">, kind: AlertKind): Promise<boolean> {
+  const user = await ctx.db.get(userId);
+  return user === null || (user.alertsOff ?? []).includes(kind);
+}
+
+/**
+ * Records an alert from OpenHub (no actor), replacing the recipient's
+ * earlier one with the same `groupKey` and bringing it back to the top,
+ * unread. Skipped when the person turned the kind off.
+ */
+export async function notifySystem(
+  ctx: MutationCtx,
+  input: {
+    userId: Id<"users">;
+    kind: AlertKind;
+    groupKey: string;
+    postId?: Id<"posts"> | null;
+    snippetId?: Id<"snippets">;
+    count?: number;
+  },
+): Promise<boolean> {
+  const { userId, kind, groupKey } = input;
+  if (await alertOff(ctx, userId, kind)) return false;
+  const now = Date.now();
+  const group = await ctx.db
+    .query("notifications")
+    .withIndex("by_user_group", (q) => q.eq("userId", userId).eq("groupKey", groupKey))
+    .unique();
+  const fields = {
+    postId: input.postId ?? null,
+    count: input.count ?? 1,
+    latestAt: now,
+    readAt: null,
+    ...(input.snippetId ? { snippetId: input.snippetId } : {}),
+  };
+  if (group === null) {
+    await ctx.db.insert("notifications", { userId, kind, groupKey, actorIds: [], ...fields });
+    await changeUnread(ctx, userId, 1);
+  } else {
+    await ctx.db.patch(group._id, fields);
+    if (group.readAt !== null) await changeUnread(ctx, userId, 1);
+  }
+  return true;
 }

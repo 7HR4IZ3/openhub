@@ -11,11 +11,16 @@ const SIGNED_IN_ONLY = [
   "/notifications",
   "/settings/privacy",
   "/settings/profile",
+  "/settings/alerts",
   "/admin/reports",
 ];
+/** Whole sections that are yours alone, such as a saved snippet's changes. */
+const SIGNED_IN_PREFIXES = ["/snippets/"];
 
 export default convexAuthNextjsProxy(async (request, { isAuthenticated }) => {
-  if (SIGNED_IN_ONLY.includes(request.nextUrl.pathname) && !(await isAuthenticated())) {
+  const path = request.nextUrl.pathname;
+  const signedInOnly = SIGNED_IN_ONLY.includes(path) || SIGNED_IN_PREFIXES.some((p) => path.startsWith(p));
+  if (signedInOnly && !(await isAuthenticated())) {
     const next = request.nextUrl.pathname + request.nextUrl.search;
     return nextjsProxyRedirect(request, `/signin?next=${encodeURIComponent(next)}`);
   }

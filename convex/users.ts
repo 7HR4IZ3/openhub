@@ -4,9 +4,9 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalQuery, query, type QueryCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./functions";
-import { parseLogins, requireWriter, roleOf } from "./guards";
+import { parseLogins, requireUser, requireWriter, roleOf } from "./guards";
 import { vPostView, vPublicUser, toPublicUser } from "./model";
-import { vRole } from "./schema";
+import { vAlertKind, vRole } from "./schema";
 import { hasMute, toVisibleViews } from "./visibility";
 import { listedCount } from "./collections";
 import { MAX_BIO, normalizeWebsite, userSearchText } from "../lib/source";
@@ -226,4 +226,28 @@ export const currentUserId = internalQuery({
   args: {},
   returns: v.union(v.id("users"), v.null()),
   handler: async (ctx) => await getAuthUserId(ctx),
+});
+
+/** The alerts the viewer turned off in Settings; null when signed out. */
+export const alerts = query({
+  args: {},
+  returns: v.union(v.object({ off: v.array(vAlertKind) }), v.null()),
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return null;
+    const user = await ctx.db.get(userId);
+    return user ? { off: user.alertsOff ?? [] } : null;
+  },
+});
+
+/** Turns one kind of alert on or off. */
+export const setAlert = mutation({
+  args: { kind: vAlertKind, on: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { kind, on }) => {
+    const user = await requireUser(ctx, "change your alerts");
+    const off = (user.alertsOff ?? []).filter((k) => k !== kind);
+    await ctx.db.patch(user._id, { alertsOff: on ? off : [...off, kind] });
+    return null;
+  },
 });

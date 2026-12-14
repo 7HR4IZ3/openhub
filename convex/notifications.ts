@@ -7,8 +7,8 @@ import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./functions";
 import { requireUser } from "./guards";
 import { toPublicUser, vPublicUser } from "./model";
-import { changeUnread } from "./notify";
-import { vNotificationKind } from "./schema";
+import { changeUnread, SYSTEM_KINDS } from "./notify";
+import { vCheckStatus, vNotificationKind } from "./schema";
 import { ViewerRules } from "./visibility";
 
 const vNotificationView = v.object({
@@ -20,6 +20,19 @@ const vNotificationView = v.object({
   read: v.boolean(),
   /** The post it is about, with the start of its text. Null for follows. */
   post: v.union(v.object({ _id: v.id("posts"), excerpt: v.string() }), v.null()),
+  /** The saved snippet a code alert is about, and what its check found. */
+  snippet: v.union(
+    v.object({
+      _id: v.id("snippets"),
+      owner: v.string(),
+      repo: v.string(),
+      path: v.string(),
+      startLine: v.number(),
+      endLine: v.number(),
+      status: vCheckStatus,
+    }),
+    v.null(),
+  ),
 });
 
 const EXCERPT = 140;
@@ -30,6 +43,7 @@ const EXCERPT = 140;
  * is gone, hidden from the viewer, or muted.
  */
 async function toView(ctx: QueryCtx, rules: ViewerRules, n: Doc<"notifications">) {
+  if (SYSTEM_KINDS.includes(n.kind)) return await systemView(ctx, n);
   const actors = [];
   let dropped = 0;
   for (const id of n.actorIds) {
@@ -57,7 +71,37 @@ async function toView(ctx: QueryCtx, rules: ViewerRules, n: Doc<"notifications">
     latestAt: n.latestAt,
     read: n.readAt !== null,
     post,
+    snippet: null,
   };
+}
+
+/** An alert from OpenHub: dropped when what it is about is gone. */
+async function systemView(ctx: QueryCtx, n: Doc<"notifications">) {
+  const base = { _id: n._id, kind: n.kind, actors: [], count: n.count, latestAt: n.latestAt, read: n.readAt !== null };
+  if (n.kind === "code_changed") {
+    const snippet = n.snippetId ? await ctx.db.get(n.snippetId) : null;
+    if (snippet === null || snippet.ownerId !== n.userId) return null;
+    const check = await ctx.db
+      .query("snippetChecks")
+      .withIndex("by_snippet", (q) => q.eq("snippetId", snippet._id))
+      .unique();
+    if (check === null || check.status === "same") return null;
+    const s = snippet.source;
+    return {
+      ...base,
+      post: null,
+      snippet: {
+        _id: snippet._id,
+        owner: s.owner,
+        repo: s.repo,
+        path: s.path,
+        startLine: s.startLine,
+        endLine: s.endLine,
+        status: check.status,
+      },
+    };
+  }
+  return null;
 }
 
 /** The viewer's notification groups, newest first. `mentions` shows only mentions. */

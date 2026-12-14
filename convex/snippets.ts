@@ -8,7 +8,7 @@ import { requireUser, requireWriter, requireWriterById } from "./guards";
 import { enforceLimit } from "./limits";
 import { vSourceRef } from "./model";
 import { fetchSources } from "./quote";
-import { vPostSource, type ForkOf, type PostSource } from "./schema";
+import { vCheckStatus, vPostSource, type ForkOf, type PostSource } from "./schema";
 import { canSee, canSeeCollection } from "./visibility";
 import { MAX_COLLECTIONS, MAX_SNIPPET_NOTE, repoKey } from "../lib/source";
 
@@ -30,6 +30,8 @@ export const vSnippetView = v.object({
   source: vPostSource,
   note: v.union(v.string(), v.null()),
   credit: v.union(vCredit, v.null()),
+  /** What the daily check found, when the lines are no longer the same on their branch (F29). */
+  change: v.union(vCheckStatus, v.null()),
 });
 export type SnippetView = Infer<typeof vSnippetView>;
 
@@ -61,7 +63,20 @@ async function toView(ctx: QueryCtx, viewerId: Id<"users">, s: Doc<"snippets">):
     source: s.source,
     note: s.note,
     credit: await creditOf(ctx, viewerId, s.forkOf),
+    change: await changeOf(ctx, s._id),
   };
+}
+
+async function checkOf(ctx: QueryCtx, snippetId: Id<"snippets">) {
+  return await ctx.db
+    .query("snippetChecks")
+    .withIndex("by_snippet", (q) => q.eq("snippetId", snippetId))
+    .unique();
+}
+
+async function changeOf(ctx: QueryCtx, snippetId: Id<"snippets">) {
+  const check = await checkOf(ctx, snippetId);
+  return check && check.status !== "same" ? check.status : null;
 }
 
 async function sameLines(
@@ -232,6 +247,9 @@ export const replaceSource = internalMutation({
     const clash = await sameLines(ctx, userId, source);
     if (clash && clash._id !== snippetId) throw new ConvexError("You already saved those lines.");
     await ctx.db.patch(snippetId, { source: withoutProposal(source) });
+    // New lines: the next daily check starts again from them.
+    const check = await checkOf(ctx, snippetId);
+    if (check) await ctx.db.delete(check._id);
     return null;
   },
 });
@@ -260,6 +278,8 @@ export const remove = mutation({
     const user = await requireUser(ctx, "delete snippets");
     await ownSnippet(ctx, user._id, snippetId);
     await ctx.db.delete(snippetId);
+    const check = await checkOf(ctx, snippetId);
+    if (check) await ctx.db.delete(check._id);
     // It leaves every collection it was in: at most one item per collection.
     const items = await ctx.db
       .query("collectionItems")

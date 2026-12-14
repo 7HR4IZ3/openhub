@@ -130,7 +130,8 @@ a count, and that held and removed posts stop counting.
 status: "same" | "changed" | "moved" | "deleted" | "unavailable",
 checkedAt, diff }`, with indexes `by_snippet` and `by_repo_ref`.
 - **Job:** a daily cron enqueues one workpool task per repository and
-  branch with saved snippets. Each task does the following:
+  branch with saved snippets (built as one action that walks the groups in
+  turn: 200 calls fit in one action's time). Each task does the following:
   1. Read the branch head, one call.
   2. If the head hasn't moved, stop.
   3. Otherwise fetch each saved file at the head.

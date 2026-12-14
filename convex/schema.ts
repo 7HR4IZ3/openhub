@@ -161,8 +161,24 @@ export const vNotificationKind = v.union(
   v.literal("mention"),
   /** Your reply was accepted as the answer to a question. */
   v.literal("answer"),
+  /** Code you saved changed on its branch (F29). From OpenHub, not a person. */
+  v.literal("code_changed"),
 );
 export type NotificationKind = Infer<typeof vNotificationKind>;
+
+/** Alerts from OpenHub itself, each of which can be turned off. */
+export const vAlertKind = v.union(v.literal("code_changed"));
+export type AlertKind = Infer<typeof vAlertKind>;
+
+/** What a snippet's daily check found (F29). */
+export const vCheckStatus = v.union(
+  v.literal("same"),
+  v.literal("changed"),
+  v.literal("moved"),
+  v.literal("deleted"),
+  v.literal("unavailable"),
+);
+export const vCurrentLines = v.object({ startLine: v.number(), endLine: v.number(), code: v.string() });
 
 /** What a report or moderation action is about. */
 export const vModTarget = v.union(
@@ -243,6 +259,8 @@ export default defineSchema({
     likesPublic: v.optional(v.boolean()),
     /** Whether their profile shows their top GitHub languages. Shown when unset. */
     showLanguages: v.optional(v.boolean()),
+    /** Alerts turned off in Settings. Every kind is on when unset. */
+    alertsOff: v.optional(v.array(vAlertKind)),
   })
     .index("by_githubId", ["githubId"])
     .index("by_login", ["login"])
@@ -725,6 +743,22 @@ export default defineSchema({
     .index("by_owner_lines", ["ownerId", "source.commitSha", "source.path", "source.startLine", "source.endLine"]),
 
   /**
+   * The last daily check of a saved snippet against its branch (F29):
+   * the branch head it was compared with, what was found, and the lines as
+   * they are there now. Only the snippet's owner sees it.
+   */
+  snippetChecks: defineTable({
+    snippetId: v.id("snippets"),
+    ownerId: v.id("users"),
+    /** The branch compared with: the snippet's ref, or the default branch. */
+    branch: v.string(),
+    headSha: v.string(),
+    status: vCheckStatus,
+    current: v.union(vCurrentLines, v.null()),
+    checkedAt: v.number(),
+  }).index("by_snippet", ["snippetId"]),
+
+  /**
    * An ordered list of snippets and posts. Its title, description and item
    * notes are public text once it is public. `listed` is public, not removed
    * by moderators and not held, kept on every write so public lists read one
@@ -787,6 +821,8 @@ export default defineSchema({
     count: v.number(),
     latestAt: v.number(),
     readAt: v.union(v.number(), v.null()),
+    /** The saved snippet a code alert is about. */
+    snippetId: v.optional(v.id("snippets")),
   })
     .index("by_user_latest", ["userId", "latestAt"])
     .index("by_user_kind", ["userId", "kind", "latestAt"])

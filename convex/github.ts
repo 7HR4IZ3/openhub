@@ -104,3 +104,34 @@ export async function fetchChangedFile(
   }
   return { patch: file.patch, additions: file.additions, deletions: file.deletions };
 }
+
+/**
+ * Whether a repository is still public, and its default branch, for the
+ * daily code check (F29). "gone" covers private, deleted and renamed away;
+ * "error" means GitHub didn't answer, so the check tries again tomorrow.
+ */
+export async function fetchRepoState(
+  owner: string,
+  repo: string,
+): Promise<{ state: "public"; defaultBranch: string } | { state: "gone" } | { state: "error" }> {
+  let res: Response;
+  try {
+    res = await githubApi(`https://api.github.com/repos/${owner}/${repo}`);
+  } catch {
+    return { state: "error" };
+  }
+  if (res.status === 404 || res.status === 451) return { state: "gone" };
+  if (!res.ok) return { state: "error" };
+  const data = (await res.json()) as { private?: boolean; default_branch?: string };
+  if (data.private !== false) return { state: "gone" };
+  return { state: "public", defaultBranch: typeof data.default_branch === "string" ? data.default_branch : "main" };
+}
+
+/** A branch's (or tag's) current commit, or null when it no longer exists; throws when GitHub didn't answer. */
+export async function fetchBranchHead(owner: string, repo: string, branch: string): Promise<string | null> {
+  const res = await githubApi(`https://api.github.com/repos/${owner}/${repo}/commits/${encodeURIComponent(branch)}`);
+  if (res.status === 404 || res.status === 422) return null;
+  if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+  const data = (await res.json()) as { sha?: string };
+  return typeof data.sha === "string" && /^[0-9a-f]{40}$/i.test(data.sha) ? data.sha.toLowerCase() : null;
+}
