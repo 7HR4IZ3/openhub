@@ -31,3 +31,13 @@ export function formatBytes(n: number): string {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
+
+/**
+ * Inline code split at its runs of spaces: `["--for", " ", "6h"]`. Odd
+ * entries are the spaces. A README table keeps each part on one line, so
+ * `--dry-run` never breaks at its hyphens; null when there is nothing to split.
+ */
+export function codeParts(text: string): string[] | null {
+  if (text.includes("\n") || !/\S\s+\S/.test(text)) return null;
+  return text.split(/(\s+)/);
+}

@@ -3,6 +3,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { encodePath, readerBlobUrl, readerTreeUrl } from "@/lib/source";
+import { codeParts } from "@/lib/utils";
 
 /** Resolves `target` relative to the directory `baseDir` ("" for root). */
 function resolveRepoPath(baseDir: string, target: string): string | null {
@@ -66,9 +67,34 @@ export function MarkdownDoc({
             ) : (
               <a href={href}>{children}</a>
             ),
+          // Inline code is split into its space-separated parts, so a table cell can keep
+          // `--dry-run` together and wrap only at spaces (`.code-part` in globals.css).
+          code: ({ className, children }) => {
+            const parts = !className && typeof children === "string" ? codeParts(children) : null;
+            if (!parts) return <code className={className}>{children}</code>;
+            return (
+              <code>
+                {parts.map((part, i) =>
+                  i % 2 === 1 || part === "" ? (
+                    part
+                  ) : (
+                    <span key={i} className="code-part">
+                      {part}
+                    </span>
+                  ),
+                )}
+              </code>
+            );
+          },
           img: ({ src, alt, width, height }) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={typeof src === "string" ? src : undefined} alt={alt ?? ""} width={width} height={height} loading="lazy" />
+            <img
+              src={typeof src === "string" ? src : undefined}
+              alt={alt ?? ""}
+              width={width}
+              height={height}
+              loading="lazy"
+            />
           ),
         }}
       >

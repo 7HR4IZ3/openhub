@@ -139,7 +139,11 @@ compare`; below it the two ends as suggesting fields (base … head, with
   It shows the ref and short commit on the right. On phones it starts with an
   up-one-folder button, or back at the repository root, and long paths scroll
   sideways. On folder pages, Discussion is a column on the right from 1280px
-  and follows the README below that. Above the code, a file bar shows lines,
+  and follows the README below that. README tables keep their columns
+  readable on phones: words wrap only at spaces, inline code keeps
+  `--dry-run` whole and breaks only between its words, headers follow the
+  column's alignment (start by default), and a table still too wide scrolls
+  sideways inside itself. Above the code, a file bar shows lines,
   size and language, then icon buttons: Outline (for languages that have
   one), History, Raw and Wrap.
 - **History** (F44, `components/reader/history-panel.tsx`): the history

@@ -493,6 +493,23 @@ tr[data-selected] td:first-child {
 .prose-doc td {
   border: 1px solid var(--line);
   padding: 6px 10px;
+  vertical-align: top;
+  /* "anywhere" (above) lets a column shrink to one letter; in a table, words
+     break only at spaces, and a table too wide for the screen scrolls. */
+  overflow-wrap: normal;
+}
+.prose-doc th {
+  text-align: start;
+}
+/* Code in a cell breaks only at its spaces, never at the hyphens of `--dry-run`. */
+.prose-doc :is(th, td) code {
+  white-space: nowrap;
+}
+.prose-doc :is(th, td) code:has(.code-part) {
+  white-space: normal;
+}
+.prose-doc :is(th, td) .code-part {
+  white-space: nowrap;
 }
 .prose-doc hr {
   border: 0;
