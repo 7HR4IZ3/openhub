@@ -1,6 +1,8 @@
 # Plan: GitHub owner pages (F53)
 
-Proposed December 2026, on the owner's request. Not scheduled yet.
+Proposed December 2026, on the owner's request. Scheduled the same month:
+the owner took the recommended answers to questions 1 and 2, and 6.5
+waits until they have seen the rest.
 
 Today a repository's header shows its owner's name as plain text, and
 OpenHub has profiles only for people who signed up (`/u/<login>`). This plan
@@ -86,6 +88,18 @@ achievements and sponsors; searching GitHub users from Explore's People tab
 filters), the owner-link targets, and that private repositories are
 dropped. The page is checked at 390, 768 and 1440px in light and dark.
 
+**As built:** the type filter mirrors GitHub's (All, Sources, Forks,
+Archived) rather than separate fork and archived switches. A listing is
+read 100 at a time and filtered as it comes, so language and type need no
+search; only "Most stars" and the finder use search (`needsSearch`). "Show
+more" adds `?page=n` and shows up to 300; past that the finder is the way
+in. A bare `@owner` in Explore doesn't redirect, since it may be an OpenHub
+member: the People and Repositories tabs get an "owner on GitHub" row
+instead; `github.com/<owner>` and `https://<openhub>/<owner>` (the URL
+swap) do open the page. A company such as "@vercel" links to that
+organization's page. Links in READMEs and posts to `github.com/<owner>`
+are left as GitHub links for now.
+
 ### 6.2 Overview: profile README and pinned — M
 
 - **README:** for users, `README.md` of `<login>/<login>`; for
@@ -107,7 +121,7 @@ and the pinned-or-popular fallback.
 
 - **GitHub:** GraphQL `contributionsCollection(from, to)` →
   `contributionCalendar { totalContributions weeks { contributionDays {
-  date contributionCount contributionLevel } } }`, a year at a time. A
+date contributionCount contributionLevel } } }`, a year at a time. A
   year picker lists the years since the account was created. Only the
   calendar's counts are shown: GitHub already includes private
   contributions in those counts only when their owner chose to show them,
@@ -159,7 +173,9 @@ does). Hidden for organizations.
 which are independent, then 6.4. About two weeks of slices in total; 6.5
 only if the owner wants it after seeing the rest.
 
-## Open questions for the owner
+## Open questions for the owner (answered)
+
+Answered December 2026: 1, `/repos/<owner>`; 2, link only; 3, after 6.1–6.4.
 
 1. **Address:** `/repos/<owner>` (recommended, mirrors GitHub) or a
    separate prefix such as `/gh/<owner>`?

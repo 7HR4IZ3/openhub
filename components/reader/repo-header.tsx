@@ -5,6 +5,7 @@ import { isValidTopic, languageTag, readerTreeUrl, tagHref, topicTag } from "@/l
 import { TagChips } from "@/components/discovery/tags";
 import { Avatar } from "@/components/ui/avatar";
 import { RepoFollowButton } from "@/components/repos/repo-follow-button";
+import { ownerUrl } from "@/lib/owners";
 import { formatCount, timeAgo } from "@/lib/utils";
 
 export function RepoHeader({ repo }: { repo: RepoSummary }) {
@@ -14,10 +15,14 @@ export function RepoHeader({ repo }: { repo: RepoSummary }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <Avatar src={repo.ownerAvatar} name={repo.owner} size={28} className="shrink-0 rounded-md" />
+            <Link href={ownerUrl(repo.owner)} className="shrink-0" aria-label={`${repo.owner} on GitHub`} tabIndex={-1}>
+              <Avatar src={repo.ownerAvatar} name={repo.owner} size={28} className="rounded-md" />
+            </Link>
             <h1 className="min-w-0 truncate font-serif text-[22px] leading-tight tracking-[-0.015em] sm:text-[28px]">
               <span className="text-ink-2">
-                {repo.owner}
+                <Link href={ownerUrl(repo.owner)} className="hover:text-ink hover:underline">
+                  {repo.owner}
+                </Link>
                 <span className="text-ink-3"> / </span>
               </span>
               <Link href={readerTreeUrl(repo.owner, repo.name)} className="font-semibold hover:underline">

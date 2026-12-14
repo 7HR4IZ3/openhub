@@ -18,6 +18,16 @@ import {
   type GraphBlame,
   type RestCommit,
 } from "./history";
+import {
+  filterOwnerRepos,
+  isGitHubLogin,
+  needsSearch,
+  OWNER_MAX_PAGES,
+  OWNER_REPO_PAGE,
+  ownerSearchQuery,
+  type OwnerKind,
+  type OwnerParams,
+} from "./owners";
 
 /**
  * Server-only adapter for public GitHub data. Calls use GITHUB_API_TOKEN, a
@@ -40,9 +50,17 @@ export class GitHubError extends Error {
   }
 }
 
-type FetchOpts = { revalidate: number | false; accept?: string; userFirst?: boolean };
+type FetchOpts = {
+  revalidate: number | false;
+  accept?: string;
+  userFirst?: boolean;
+  /** Only the server token: for pages everyone must see alike, such as an owner's (F53). */
+  serverOnly?: boolean;
+};
 
-async function gh(path: string, { revalidate, accept, userFirst }: FetchOpts): Promise<Response> {
+const noUserToken = async () => null;
+
+async function gh(path: string, { revalidate, accept, userFirst, serverOnly }: FetchOpts): Promise<Response> {
   const call = (token: string | null) => {
     const headers: Record<string, string> = {
       Accept: accept ?? "application/vnd.github+json",
@@ -58,9 +76,9 @@ async function gh(path: string, { revalidate, accept, userFirst }: FetchOpts): P
   };
   const res = await callWithFallback(call, {
     server: process.env.GITHUB_API_TOKEN ?? null,
-    user: userGithubToken,
+    user: serverOnly ? noUserToken : userGithubToken,
     dropUser: dropUserGithubToken,
-    userFirst,
+    userFirst: userFirst && !serverOnly,
   });
   if (res.ok) return res;
   if (res.status === 404 || res.status === 451) {
@@ -98,6 +116,7 @@ export type RepoSummary = {
   homepage: string | null;
   ownerAvatar: string;
   archived: boolean;
+  fork: boolean;
 };
 
 type RawRepo = {
@@ -115,6 +134,7 @@ type RawRepo = {
   homepage: string | null;
   private: boolean;
   archived: boolean;
+  fork?: boolean;
 };
 
 function toSummary(r: RawRepo): RepoSummary {
@@ -134,6 +154,7 @@ function toSummary(r: RawRepo): RepoSummary {
     homepage: r.homepage || null,
     ownerAvatar: r.owner.avatar_url,
     archived: r.archived,
+    fork: r.fork ?? false,
   };
 }
 
@@ -484,4 +505,134 @@ export function githubErrorResponse(e: unknown): Response {
     return Response.json({ error: e.message }, { status });
   }
   return Response.json({ error: "Something went wrong." }, { status: 500 });
+}
+
+// ------------------------------------------------------------------ owners (F53)
+
+export type GitHubOwner = {
+  login: string;
+  kind: OwnerKind;
+  name: string | null;
+  avatarUrl: string;
+  bio: string | null;
+  company: string | null;
+  location: string | null;
+  blog: string | null;
+  /** People only. */
+  followers: number | null;
+  following: number | null;
+  publicRepos: number;
+  createdAt: string;
+};
+
+type RawOwner = {
+  login: string;
+  type: string;
+  name: string | null;
+  avatar_url: string;
+  bio?: string | null;
+  description?: string | null;
+  company: string | null;
+  location: string | null;
+  blog: string | null;
+  followers: number;
+  following: number;
+  public_repos: number;
+  created_at: string;
+};
+
+/**
+ * A GitHub user or organization as everyone sees it: always the server
+ * token, never the viewer's, which could see more of its own account.
+ * An organization's description comes from its own endpoint.
+ */
+export async function getOwner(login: string): Promise<GitHubOwner> {
+  if (!isGitHubLogin(login)) throw new GitHubError("Not found on GitHub.", 404, "not_found");
+  const res = await gh(`/users/${login}`, { revalidate: 3600, serverOnly: true });
+  let data = (await res.json()) as RawOwner;
+  const kind: OwnerKind = data.type === "Organization" ? "Organization" : "User";
+  if (kind === "Organization") {
+    const org = await gh(`/orgs/${data.login}`, { revalidate: 3600, serverOnly: true })
+      .then((r) => r.json() as Promise<RawOwner>)
+      .catch(() => null);
+    if (org) data = { ...data, ...org, type: data.type };
+  }
+  return {
+    login: data.login,
+    kind,
+    name: data.name || null,
+    avatarUrl: data.avatar_url,
+    bio: (kind === "Organization" ? data.description : data.bio) || null,
+    company: data.company || null,
+    location: data.location || null,
+    blog: data.blog || null,
+    followers: kind === "User" ? data.followers : null,
+    following: kind === "User" ? data.following : null,
+    publicRepos: data.public_repos,
+    createdAt: data.created_at,
+  };
+}
+
+/** The most repositories GitHub lists in one call. */
+const LIST_PAGE = 100;
+
+/**
+ * One page of 100 of an owner's public repositories, by last push or name,
+ * from the owner listing (cached for an hour). `more` says another page exists.
+ */
+export async function listOwnerRepos(
+  owner: Pick<GitHubOwner, "login" | "kind">,
+  sort: "pushed" | "name",
+  page: number,
+): Promise<{ repos: RepoSummary[]; more: boolean }> {
+  const order = sort === "name" ? "sort=full_name&direction=asc" : "sort=pushed&direction=desc";
+  const path =
+    owner.kind === "Organization"
+      ? `/orgs/${owner.login}/repos?type=public&${order}`
+      : `/users/${owner.login}/repos?type=owner&${order}`;
+  const res = await gh(`${path}&per_page=${LIST_PAGE}&page=${page}`, { revalidate: 3600, serverOnly: true });
+  const data = (await res.json()) as RawRepo[];
+  return { repos: data.filter((r) => !r.private).map(toSummary), more: data.length === LIST_PAGE };
+}
+
+/**
+ * Up to `pages` pages of an owner's repositories with the page's filters:
+ * a listing filtered as it comes, or GitHub's search when the sort or the
+ * finder needs it (`needsSearch`).
+ */
+export async function ownerRepos(
+  owner: Pick<GitHubOwner, "login" | "kind">,
+  p: Pick<OwnerParams, "sort" | "type" | "lang" | "q" | "page">,
+): Promise<{ repos: RepoSummary[]; more: boolean }> {
+  const want = OWNER_REPO_PAGE * p.page;
+  if (needsSearch(p)) {
+    const q = encodeURIComponent(ownerSearchQuery(owner.login, owner.kind, p));
+    const order = p.sort === "stars" ? "&sort=stars&order=desc" : "";
+    const res = await gh(`/search/repositories?q=${q}${order}&per_page=${Math.min(want, LIST_PAGE)}`, {
+      revalidate: 3600,
+      serverOnly: true,
+    });
+    let data = (await res.json()) as { total_count: number; items: RawRepo[] };
+    if (want > LIST_PAGE) {
+      const rest = await Promise.all(
+        Array.from({ length: Math.ceil(want / LIST_PAGE) - 1 }, (_, i) =>
+          gh(`/search/repositories?q=${q}${order}&per_page=${LIST_PAGE}&page=${i + 2}`, {
+            revalidate: 3600,
+            serverOnly: true,
+          }).then((r) => r.json() as Promise<{ items: RawRepo[] }>),
+        ),
+      );
+      data = { ...data, items: [...data.items, ...rest.flatMap((r) => r.items)] };
+    }
+    const repos = data.items.filter((r) => !r.private).map(toSummary);
+    return { repos: repos.slice(0, want), more: Math.min(data.total_count, 1000) > want };
+  }
+  const shown: RepoSummary[] = [];
+  for (let page = 1; page <= Math.ceil((OWNER_REPO_PAGE * OWNER_MAX_PAGES) / LIST_PAGE) + 1; page++) {
+    const { repos, more } = await listOwnerRepos(owner, p.sort === "name" ? "name" : "pushed", page);
+    shown.push(...filterOwnerRepos(repos, p));
+    if (shown.length > want) return { repos: shown.slice(0, want), more: true };
+    if (!more) return { repos: shown, more: false };
+  }
+  return { repos: shown.slice(0, want), more: false };
 }

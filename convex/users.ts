@@ -153,6 +153,51 @@ export const profile = query({
   },
 });
 
+/**
+ * Whether a GitHub account is on OpenHub, for its owner page (F53): who they
+ * are here and whether the viewer follows them. Null for an account that
+ * hasn't joined or is suspended. `followable` is false for the viewer
+ * themself and when either has blocked the other.
+ */
+export const member = query({
+  args: { login: v.string() },
+  returns: v.union(
+    v.object({
+      userId: v.id("users"),
+      login: v.string(),
+      viewerFollows: v.boolean(),
+      followable: v.boolean(),
+    }),
+    v.null(),
+  ),
+  handler: async (ctx, { login }) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_login_lower", (q) => q.eq("loginLower", login.toLowerCase()))
+      .first();
+    if (user === null || user.suspendedAt) return null;
+    const viewerId = await getAuthUserId(ctx);
+    if (viewerId === null || viewerId === user._id) {
+      return { userId: user._id, login: user.login, viewerFollows: false, followable: viewerId === null };
+    }
+    const blocked = async (blockerId: Id<"users">, blockedId: Id<"users">) =>
+      (await ctx.db
+        .query("blocks")
+        .withIndex("by_pair", (q) => q.eq("blockerId", blockerId).eq("blockedId", blockedId))
+        .unique()) !== null;
+    const follows = await ctx.db
+      .query("follows")
+      .withIndex("by_pair", (q) => q.eq("followerId", viewerId).eq("followeeId", user._id))
+      .unique();
+    return {
+      userId: user._id,
+      login: user.login,
+      viewerFollows: follows !== null,
+      followable: !(await blocked(viewerId, user._id)) && !(await blocked(user._id, viewerId)),
+    };
+  },
+});
+
 async function pinnedView(ctx: QueryCtx, viewerId: Id<"users"> | null, user: Doc<"users">) {
   if (!user.pinnedPostId) return null;
   const post = await ctx.db.get(user.pinnedPostId);

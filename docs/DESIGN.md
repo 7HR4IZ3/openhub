@@ -719,6 +719,23 @@ are at least 36px, and 44px in the mobile navigation. Route-level
   snippet has a small bordered pill in TIL amber ("Changed", "Moved",
   "File deleted", "No longer available") beside its date, linking there.
 
+- **GitHub owner pages** (F53, `components/owners/`, `/repos/<owner>`): a
+  1012px column in the reader's wide frame. The header has a 72px avatar
+  (56px on phones; rounded-xl for an organization, round for a person),
+  the name in Newsreader 28px (24px on phones), the login in mono ink-3
+  with an "Organization" pill, and on the right "On OpenHub" (accent on
+  accent-soft, to their profile) with Follow when the account has joined,
+  and a round outline GitHub button. Under it the bio in 15px, then a
+  13px ink-3 meta line with outline icons: company (an "@org" in it links
+  to that organization's page), location, website (accent), followers and
+  following, public repositories, and "On GitHub since August 2016". Tabs
+  follow. Repositories: a round "Find a repository…" field, a chip row
+  with Type, Language and Order menus (accent when set), then rows with
+  the name in 15px semibold, Fork and Archived as hairline pills, two
+  lines of description, and stars, language, license (hidden on phones),
+  "Updated 3d" and OpenHub posts. "Show more" is an outline pill.
+  OpenHub profiles' GitHub button opens this page.
+
 ### Share cards
 
 `lib/og.tsx`, 1200×630, always in the light palette (`paper` ground,

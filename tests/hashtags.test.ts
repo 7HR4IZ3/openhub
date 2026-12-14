@@ -114,6 +114,7 @@ describe("hashtag tags", () => {
 describe("swapTarget (GitHub URL swap)", () => {
   it("opens repositories, folders and files in the reader", () => {
     expect(swapTarget("/tokio-rs/tokio")).toBe("/repos/tokio-rs/tokio");
+    expect(swapTarget("/tokio-rs")).toBe("/repos/tokio-rs");
     expect(swapTarget("/tokio-rs/tokio.git")).toBe("/repos/tokio-rs/tokio");
     expect(swapTarget("/tokio-rs/tokio/tree/master")).toBe("/repos/tokio-rs/tokio/tree/master");
     expect(swapTarget("/tokio-rs/tokio/tree/master/tokio/src")).toBe("/repos/tokio-rs/tokio/tree/master/tokio/src");
@@ -148,7 +149,9 @@ describe("swapTarget (GitHub URL swap)", () => {
   it("refuses GitHub's and OpenHub's own pages and unsafe paths", () => {
     for (const path of [
       "/",
-      "/tokio-rs",
+      "/robots.txt",
+      "/-dash",
+      "/settings",
       "/settings/profile",
       "/orgs/rust-lang/repositories",
       "/u/ada/replies",

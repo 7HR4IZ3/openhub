@@ -21,6 +21,11 @@ export function isValidRepoPart(value: string): boolean {
   return NAME_RE.test(value) && value !== "." && value !== "..";
 }
 
+/** A GitHub login: letters, digits and single hyphens, at most 39 characters. */
+export function isGitHubLogin(value: string): boolean {
+  return /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(value);
+}
+
 /** A path inside a repository: no leading slash, no `..` segments. */
 export function isSafeRepoPath(path: string): boolean {
   if (path.length === 0 || path.length > 1000) return false;
@@ -889,7 +894,7 @@ export function readerUrlForGitHub(href: string): string | null {
 
 /** Top-level paths OpenHub serves itself: a GitHub owner with one of these names can't be swapped. */
 export const OPENHUB_ROUTES = new Set(
-  "admin api auth bookmarks compose embed explore lang notifications posts repos rss settings signin snippets t u".split(
+  "admin api auth bookmarks compose digest embed explore lang notifications posts repos rss settings signin snippets t u".split(
     " ",
   ),
 );
@@ -899,7 +904,8 @@ export const OPENHUB_ROUTES = new Set(
  * when `<path>` is a GitHub path, or null for a 404. Files and folders open
  * in the reader (the browser keeps the `#L10-L20` fragment across the
  * redirect), commits and comparisons open in Write, and any other page of a
- * repository opens the repository. `pathname` is the raw, encoded path.
+ * repository opens the repository. A bare `/<owner>` opens the owner's page
+ * (F53). `pathname` is the raw, encoded path.
  */
 export function swapTarget(pathname: string): string | null {
   let parts: string[];
@@ -910,9 +916,10 @@ export function swapTarget(pathname: string): string | null {
   }
   const [owner, rawRepo, kind, ref, ...rest] = parts;
   const repo = rawRepo?.replace(/\.git$/, "");
-  if (!owner || !repo) return null;
+  if (!owner) return null;
   const lower = owner.toLowerCase();
   if (GITHUB_RESERVED.has(lower) || OPENHUB_ROUTES.has(lower)) return null;
+  if (!repo) return isGitHubLogin(owner) ? `/repos/${owner}` : null;
   if (!isValidRepoPart(owner) || !isValidRepoPart(repo)) return null;
   const path = rest.join("/");
   if (path && !isSafeRepoPath(path)) return null;

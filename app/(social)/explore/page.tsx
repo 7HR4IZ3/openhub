@@ -28,7 +28,10 @@ import {
   repoKey,
   repoSearchQuery,
   type RepoFilters as RepoFiltersValue,
+  swapTarget,
 } from "@/lib/source";
+import { isGitHubLogin, ownerUrl } from "@/lib/owners";
+import { GitHubLogoIcon } from "@radix-ui/react-icons";
 
 export const metadata: Metadata = { title: "Explore" };
 
@@ -43,6 +46,7 @@ function directTarget(q: string): string | null {
       if (owner && repo && isValidRepoPart(owner) && isValidRepoPart(repo)) {
         return `/repos/${owner}/${repo.replace(/\.git$/, "")}`;
       }
+      if (owner && !repo) return swapTarget(`/${owner}`);
     }
   } catch {
     // not a URL
@@ -85,6 +89,9 @@ export default async function ExplorePage({
         : "posts";
 
   const slash = /^([\w.-]+)\/([\w.-]+)$/.exec(q);
+  // "@tokio-rs" or a bare login: the GitHub account's page is a tap away (F53).
+  const account = /^@?([A-Za-z0-9-]+)$/.exec(q)?.[1] ?? null;
+  const accountLogin = account && isGitHubLogin(account) ? account : null;
   const filters = parseRepoFilters(params);
   let repos: RepoSummary[] = [];
   let error: unknown = null;
@@ -132,6 +139,19 @@ export default async function ExplorePage({
           <span className="inline-flex items-center gap-2">
             <RepoIcon className="size-4 text-accent" />
             <span className="font-semibold">{q}</span>
+          </span>
+        </Link>
+      )}
+
+      {accountLogin && tab !== "posts" && (
+        <Link
+          href={ownerUrl(accountLogin)}
+          className="block border-b border-line px-4 py-3 text-sm hover:bg-surface/60"
+        >
+          <span className="inline-flex items-center gap-2">
+            <GitHubLogoIcon className="size-4 text-accent" />
+            <span className="font-semibold">{accountLogin}</span>
+            <span className="text-ink-3">on GitHub</span>
           </span>
         </Link>
       )}

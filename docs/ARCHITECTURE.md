@@ -791,13 +791,34 @@ only skips blocked pairs, to keep feeds dense.
   handler fetches nothing; the reader decides whether the repository is
   public.
 
+## GitHub owner pages (F53)
+
+`/repos/<owner>` (`app/(reader)/repos/[owner]/page.tsx`) is a server
+render of any GitHub user or organization. Its calls live in
+`lib/github.ts` and pass `serverOnly`, so they use `GITHUB_API_TOKEN`
+(or no token) and never the viewer's own: a person's token could see more
+of their own account, and the page must show everyone the same public
+view. `getOwner` reads `/users/<login>` (plus `/orgs/<org>` for an
+organization's description); `ownerRepos` reads the owner listing 100 at a
+time (`/users/<login>/repos?type=owner` or `/orgs/<org>/repos?type=public`,
+by push or name), dropping private repositories and filtering by type and
+language as it comes, or GitHub's search (`user:`/`org:`, `fork:true`) when
+sorting by stars or finding by name. Pure helpers (`parseOwnerParams`,
+`ownerSearchQuery`, `filterOwnerRepos`, `isGitHubLogin`) are in
+`lib/owners.ts`. Whether the account is on OpenHub comes from
+`users.member` (by `users.by_login_lower`), read in the browser so the
+Follow button reflects the viewer. `/repos/[owner]/loading.tsx` picks the
+owner's or a repository's skeleton by the path. The URL swap also sends a
+bare `/<owner>` here (`app/[owner]/route.ts`).
+
 ## Caching
 
 The reader's GitHub calls use the Next.js fetch cache. Commit-addressed
 content (`contents`, `readme` at a SHA) is cached indefinitely, because it
 can't change. Repository metadata is cached for 5 minutes and branch-to-SHA
 resolution for 1 minute. Search is cached for 10 minutes and trending for an
-hour. The file tree's listing route sends `Cache-Control` to match: immutable
+hour. Owner pages (F53): profiles, repository listings and searches within
+an owner for an hour. The file tree's listing route sends `Cache-Control` to match: immutable
 for a SHA, 60 seconds for a branch. In the browser, the tree keeps every
 listing it has loaded for as long as the repository stays open.
 

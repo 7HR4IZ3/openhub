@@ -513,6 +513,28 @@ after a deploy that touches it.
       on Explore under Tours. The repository's page lists the tour above
       Discussion.
 
+### GitHub owner pages (F53)
+
+- [ ] No migration. `GITHUB_API_TOKEN` should be set on Vercel: owner
+      pages never use the viewer's token, so without it they share
+      GitHub's 60 anonymous calls an hour.
+- [ ] Open `/repos/<an organization>`: square avatar, "Organization", its
+      description, website and repository count. Repositories lists 30
+      public ones by last push; "Show more" adds 30 without jumping.
+- [ ] Type → Forks shows only forks; Language narrows; Order → Most stars
+      reorders. "Find a repository" waits for three letters, then lists
+      matches; clearing it brings the list back.
+- [ ] Open `/repos/<a person>`: round avatar, followers and following. If
+      they're on OpenHub, "On OpenHub" links to their profile and Follow
+      works. Their private repositories never appear, even when you are
+      that person and signed in.
+- [ ] A repository's header: the owner's name and avatar open their page.
+      An OpenHub profile's GitHub button opens it too. Explore: pasting
+      `https://github.com/<owner>` opens it; searching `@<owner>` shows a
+      "<owner> on GitHub" row on People. `https://<openhub>/<owner>`
+      redirects to it.
+- [ ] `/repos/<no-such-account>` is the not-found page.
+
 ### Phase 5: maintainer badges
 
 - [ ] After `migrations:runAll --prod`, the `repoRoles` table fills over

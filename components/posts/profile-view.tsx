@@ -16,6 +16,7 @@ import { PostCard } from "./post-card";
 import { useMutation } from "convex/react";
 import { useSeededQuery } from "@/components/data/seed";
 import Link from "next/link";
+import { isGitHubLogin, ownerUrl } from "@/lib/owners";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { PostView } from "@/convex/model";
@@ -69,14 +70,14 @@ export function ProfileView({
       ) : user === null ? (
         <div className="px-6 py-16 text-center">
           <p className="font-serif text-xl">@{login} isn&apos;t on OpenHub yet.</p>
-          <a
-            href={`https://github.com/${encodeURIComponent(login)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline"
-          >
-            <GitHubLogoIcon /> View their GitHub profile
-          </a>
+          {isGitHubLogin(login) && (
+            <Link
+              href={ownerUrl(login)}
+              className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline"
+            >
+              <GitHubLogoIcon /> See their GitHub profile
+            </Link>
+          )}
         </div>
       ) : (
         <>
@@ -101,14 +102,11 @@ export function ProfileView({
                   className="relative -mt-11 shrink-0 ring-4 ring-bg sm:-mt-12"
                 />
                 <div className="flex gap-2 pt-3">
+                  {/* Their GitHub repositories and activity, read on OpenHub (F53). */}
                   <Button asChild variant="outline" size="sm" className="rounded-full">
-                    <a
-                      href={`https://github.com/${encodeURIComponent(user.login)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
+                    <Link href={ownerUrl(user.login)} title="GitHub profile">
                       <GitHubLogoIcon /> <span className="max-sm:sr-only">GitHub</span>
-                    </a>
+                    </Link>
                   </Button>
                   {isSelf && profile && (
                     <>

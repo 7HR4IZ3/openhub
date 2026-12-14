@@ -1,11 +1,10 @@
 "use client";
 
-import * as Menu from "@radix-ui/react-dropdown-menu";
-import { CheckIcon, Cross2Icon, StarIcon } from "@radix-ui/react-icons";
+import { Cross2Icon, StarIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
-import { BookIcon, ChevronDownIcon, ClockIcon, CodeIcon, ReplyIcon } from "@/components/ui/action-icons";
-import { CHIP, Chip, ChipRow } from "@/components/ui/chips";
-import { MENU_CONTENT, MENU_ITEM } from "@/components/ui/menu";
+import { BookIcon, ClockIcon, CodeIcon, ReplyIcon } from "@/components/ui/action-icons";
+import { CHIP, CHIP_OFF, Chip, ChipRow } from "@/components/ui/chips";
+import { ChipPicker } from "@/components/ui/chip-picker";
 import {
   FILTER_LANGUAGES,
   PICK_LANGUAGES,
@@ -22,9 +21,6 @@ const SORTS: { key: RepoSort; label: string }[] = [
   { key: "stars", label: "Most stars" },
   { key: "updated", label: "Recently updated" },
 ];
-
-const ON = "border-accent bg-accent-soft font-medium text-accent";
-const OFF = "border-line text-ink-2 hover:bg-sunken hover:text-ink data-[state=open]:bg-sunken";
 
 /**
  * Explore's repository filters (F37), under the result tabs: language,
@@ -54,7 +50,7 @@ export function RepoFilters({ q, filters }: { q: string; filters: Filters }) {
         ) : null
       }
     >
-      <Picker
+      <ChipPicker
         label="Language"
         active={!!filters.lang}
         trigger={
@@ -71,7 +67,7 @@ export function RepoFilters({ q, filters }: { q: string; filters: Filters }) {
             : []),
         ]}
       />
-      <Picker
+      <ChipPicker
         label="Stars"
         active={!!filters.stars}
         trigger={
@@ -98,7 +94,7 @@ export function RepoFilters({ q, filters }: { q: string; filters: Filters }) {
         <ReplyIcon className="size-3.5" />
         Discussed
       </Chip>
-      <Picker
+      <ChipPicker
         label="Order"
         active={filters.sort !== "best"}
         trigger={sortLabel}
@@ -112,52 +108,11 @@ export function RepoFilters({ q, filters }: { q: string; filters: Filters }) {
       {/* Not a search filter: the day's readable picks, in the chosen language when there are some. */}
       <Link
         href={`/explore/reads${filters.lang && PICK_LANGUAGES.includes(filters.lang) ? `?lang=${encodeURIComponent(filters.lang)}` : ""}`}
-        className={cn(CHIP, OFF)}
+        className={cn(CHIP, CHIP_OFF)}
       >
         <BookIcon className="size-3.5" />
         Good first read
       </Link>
     </ChipRow>
-  );
-}
-
-function Picker({
-  label,
-  active,
-  trigger,
-  options,
-}: {
-  label: string;
-  active: boolean;
-  trigger: React.ReactNode;
-  options: { key: string; label: string; href: string; on: boolean }[];
-}) {
-  return (
-    <Menu.Root modal={false}>
-      <Menu.Trigger aria-label={label} className={cn(CHIP, active ? ON : OFF)}>
-        {trigger}
-        <ChevronDownIcon className="size-3.5 opacity-70" />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Content
-          align="start"
-          sideOffset={4}
-          collisionPadding={8}
-          className={cn(
-            MENU_CONTENT,
-            "max-h-[min(360px,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto",
-          )}
-        >
-          {options.map((o) => (
-            <Menu.Item key={o.key} asChild className={cn(MENU_ITEM, o.on && "text-accent")}>
-              <Link href={o.href} replace scroll={false}>
-                <span className="flex-1">{o.label}</span>
-                {o.on && <CheckIcon />}
-              </Link>
-            </Menu.Item>
-          ))}
-        </Menu.Content>
-      </Menu.Portal>
-    </Menu.Root>
   );
 }

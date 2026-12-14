@@ -376,6 +376,37 @@ export function LinkIcon(p: IconProps) {
   );
 }
 
+/** A building: someone's company, or an organization (F53). */
+export function BuildingIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M4.5 20.5v-14l7-3v17M11.5 8.5h8v12M3 20.5h18" />
+      <path d="M7.5 9h1M7.5 12.5h1M7.5 16h1M15 12h1.5M15 15.5h1.5" />
+    </Svg>
+  );
+}
+
+/** A map pin: where someone is (F53). */
+export function LocationIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+      <circle cx="12" cy="10" r="2.3" />
+    </Svg>
+  );
+}
+
+/** Two people: followers on GitHub, an organization's people (F53). */
+export function PeopleIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="9" cy="8.5" r="3.2" />
+      <path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" />
+      <path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.8c1.6.7 2.7 2.4 3 4.7" />
+    </Svg>
+  );
+}
+
 /** A clock with a back arrow: a post's earlier versions. */
 export function HistoryIcon(p: IconProps) {
   return (
