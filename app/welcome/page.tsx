@@ -20,12 +20,15 @@ import {
   ZapIcon,
 } from "@/components/ui/action-icons";
 import { LogoMark, Wordmark } from "@/components/ui/wordmark";
+import { jsonLd, SITE_DESCRIPTION, SITE_TITLE, siteJsonLd, siteOrigin } from "@/lib/site";
 import "./welcome.css";
 
 export const metadata: Metadata = {
-  title: { absolute: "OpenHub: read code together" },
-  description:
-    "A social network for reading code. Read any public repository, select the lines that matter, and talk about them with the people who wrote them.",
+  title: { absolute: SITE_TITLE },
+  description: SITE_DESCRIPTION,
+  // Signed-out visitors see this page at `/`; that's the address to share and index.
+  // No openGraph object of its own: one would replace the root's, share image and all.
+  alternates: { canonical: "/" },
 };
 
 /** Lines 14–18 of tempo's parse.ts: the length check everyone talks about. */
@@ -43,6 +46,7 @@ const isMagic = (n: number) => (n >= 560 && n <= 562 ? "is-sel" : undefined);
 export default function WelcomePage() {
   return (
     <div className="wl">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(siteJsonLd(siteOrigin())) }} />
       <TopBar />
       <main>
         <Hero />

@@ -5,7 +5,15 @@ each working session.
 
 ## Status (December 2026)
 
-- Newest: a pre-launch security and UI pass, twice. Security pass 1 fixed
+- Newest: search and link previews. Links to the site showed a blank card
+  on X: there was no share image for the landing page and no
+  `metadataBase`. Now `app/opengraph-image.tsx` draws a site card,
+  `lib/site.ts` decides the public origin, and the site has robots.txt, a
+  sitemap, canonical links, `noindex` for private pages and previews, and
+  `WebSite` structured data (ARCHITECTURE, "Search and link previews";
+  LAUNCH, "Search and link previews"). Share cards now use the current mark.
+
+- Before that: a pre-launch security and UI pass, twice. Security pass 1 fixed
   an open redirect after sign-in (`safeNextPath`), tour steps from
   repositories that later went private, reactor lists on posts the viewer
   can't see, and added HSTS, nosniff, Referrer-Policy and Permissions-Policy

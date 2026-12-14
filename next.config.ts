@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PRIVATE_PATHS } from "./lib/site";
 
 const nextConfig: NextConfig = {
   images: {
@@ -23,6 +24,11 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
         ],
       },
+      // Pages that are yours alone never belong in search results, whatever robots.txt says.
+      ...PRIVATE_PATHS.map((path) => ({
+        source: `${path}/:path*`,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
     ];
   },
 };

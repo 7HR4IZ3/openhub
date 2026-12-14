@@ -21,6 +21,7 @@ npm run dev             # in a second terminal, http://localhost:3000
 | --- | --- | --- |
 | `NEXT_PUBLIC_CONVEX_URL` | yes | Convex deployment URL |
 | `GITHUB_API_TOKEN` | recommended | Server token for public GitHub reads. Without it the reader gets 60 GitHub API requests an hour per server IP. Use a fine-grained token with no repository permissions. |
+| `NEXT_PUBLIC_SITE_URL` | no | The public origin, for share images, canonical links and the sitemap. Defaults to Vercel's production domain, then `http://localhost:3000`. Set it with a custom domain. |
 | `GITHUB_API_URL` | no | Override the API base, for GitHub Enterprise or a local fixture server |
 | `OPENHUB_SERVER_SECRET` | with `GITHUB_TOKEN_KEY` | The same value as in Convex. Lets this server ask Convex for the signed-in person's own GitHub token. Never prefix it with `NEXT_PUBLIC_`. |
 

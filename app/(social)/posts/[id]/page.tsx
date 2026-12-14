@@ -4,7 +4,9 @@ import { api } from "@/convex/_generated/api";
 import { Seeded } from "@/components/data/seeded";
 import { PostDetail } from "@/components/posts/post-detail";
 import type { PostView } from "@/convex/model";
+import { cardText } from "@/lib/og";
 import { seedPage, seedQuery } from "@/lib/seed";
+import { OPEN_GRAPH_BASE } from "@/lib/site";
 import { REPLIES_PAGE, seedKey, type Seeds } from "@/lib/seed-key";
 
 /** The post, its replies, and its thread or the posts above it, loaded as the reader. */
@@ -24,13 +26,22 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   try {
     const post = await fetchQuery(api.posts.get, { postId: id });
-    if (!post || post.removed) return { title: "Post not found" };
+    if (!post || post.removed) return { title: "Post not found", robots: { index: false } };
     const who = post.author ? `@${post.author.login}` : "OpenHub";
     const source = post.sources[0];
     const about = source ? ` on ${source.owner}/${source.repo}` : "";
+    const url = `/posts/${id}`;
     return {
       title: `${who}${about}`,
-      description: post.body.slice(0, 200),
+      description: cardText(post.body, 200),
+      alternates: { canonical: url },
+      openGraph: {
+        ...OPEN_GRAPH_BASE,
+        type: "article",
+        url,
+        publishedTime: new Date(post.createdAt).toISOString(),
+        ...(post.author ? { authors: [`/u/${post.author.login}`] } : {}),
+      },
     };
   } catch {
     return { title: "Post" };

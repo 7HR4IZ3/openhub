@@ -20,6 +20,7 @@ export async function generateMetadata({
     description: collection.description
       ? cardText(collection.description, 200)
       : `A collection by @${collection.owner.login} on OpenHub.`,
+    alternates: { canonical: `/u/${collection.owner.login}/c/${collection.slug}` },
   };
 }
 

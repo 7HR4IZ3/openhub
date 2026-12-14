@@ -825,6 +825,44 @@ only skips blocked pairs, to keep feeds dense.
   handler fetches nothing; the reader decides whether the repository is
   public.
 
+### Search and link previews
+
+- **Site address.** `siteOrigin()` in `lib/site.ts` is the origin every
+  absolute URL in metadata is built on: `NEXT_PUBLIC_SITE_URL` if set, else
+  Vercel's production domain in production (`VERCEL_PROJECT_PRODUCTION_URL`)
+  and the deployment's own address in previews (`VERCEL_URL`), else
+  `http://localhost:3000`. The root layout sets it as `metadataBase`.
+- **Site card.** `app/opengraph-image.tsx` is the share image for every
+  page without one of its own, the landing page included: built at build
+  time with `SiteCardImage` (`lib/og.tsx`) from tempo's `parse.ts`, coloured
+  by Shiki. Next.js fills `twitter:image` from it.
+- **Metadata merging.** Next.js replaces a page's `openGraph` object
+  wholesale, so a page that sets one loses the root's share image unless an
+  `opengraph-image` sits beside it. The root sets only `type`, `siteName`
+  and `locale`; pages' titles and descriptions flow into `og:` and
+  `twitter:` on their own. Posts (`article`, with `publishedTime` and the
+  author) and profiles (`profile`) set their own `openGraph`, spreading
+  `OPEN_GRAPH_BASE`, and keep their own share images. The landing page sets
+  none.
+- **Canonical addresses.** The landing page is canonical at `/` (the proxy
+  serves it there to signed-out visitors), posts at `/posts/<id>`, profiles
+  at `/u/<login>`, collections at `/u/<login>/c/<slug>`. A removed or
+  missing post is `noindex`.
+- **Crawling.** `app/robots.ts` allows everything but `CRAWL_DISALLOW`:
+  the signed-in pages (`PRIVATE_PATHS`), `/api/`, `/auth/`, `/embed/`,
+  `/posts/*/code/` and anything inside a repository (`/repos/*/*/`), since
+  each of those reads GitHub on our token and the code lives on GitHub
+  anyway. Repository front pages, posts, people, collections, topics and
+  Explore stay open. `PRIVATE_PATHS` also answer `X-Robots-Tag: noindex,
+  nofollow` (`next.config.ts`). Off production (`VERCEL_ENV` other than
+  `production`), robots.txt disallows everything and every page is
+  `noindex` (`isIndexable`).
+- **Sitemap.** `app/sitemap.ts` lists `/`, `/explore` and `/explore/reads`;
+  posts and people are reached by links, so it needs no database read.
+- **Structured data.** The landing page carries a schema.org `WebSite`
+  (`siteJsonLd`), serialised by `jsonLd`, which escapes `<` so no value can
+  close the script tag.
+
 ## GitHub owner pages (F53)
 
 `/repos/<owner>` (`app/(reader)/repos/[owner]/page.tsx`) is a server

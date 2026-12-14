@@ -3,6 +3,7 @@ import { fetchQuery } from "convex/nextjs";
 import { api } from "@/convex/_generated/api";
 import { ProfilePage as Profile } from "@/components/people/profile-page";
 import { cardText } from "@/lib/og";
+import { OPEN_GRAPH_BASE } from "@/lib/site";
 
 export async function generateMetadata({ params }: { params: Promise<{ login: string }> }): Promise<Metadata> {
   const login = decodeURIComponent((await params).login);
@@ -13,8 +14,10 @@ export async function generateMetadata({ params }: { params: Promise<{ login: st
     title: who,
     description: profile.bio ? cardText(profile.bio, 200) : `Posts by @${profile.user.login} on OpenHub.`,
     alternates: {
+      canonical: `/u/${profile.user.login}`,
       types: { "application/rss+xml": [{ url: `/rss/u/${profile.user.login}`, title: `${who} on OpenHub` }] },
     },
+    openGraph: { ...OPEN_GRAPH_BASE, type: "profile", url: `/u/${profile.user.login}`, username: profile.user.login },
   };
 }
 

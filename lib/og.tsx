@@ -34,6 +34,9 @@ const C = {
   removed: "#fbe9e7",
   addedInk: "#2f855a",
   removedInk: "#b42318",
+  amber: "#f2c14e",
+  amberDeep: "#c98a12",
+  highlight: "#fbe7b0",
 };
 
 type Font = { name: string; data: Buffer; weight: 400 | 500 | 600; style: "normal" };
@@ -75,6 +78,20 @@ export function cardText(text: string, max: number): string {
   return plain.length > max ? `${plain.slice(0, max - 1).trimEnd()}…` : plain;
 }
 
+/** The mark from app/icon.svg: a highlighted line with a speech tail, between two quiet ones. */
+function Mark({ size }: { size: number }) {
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size}>
+      <rect width="64" height="64" rx="15" fill={C.ink} />
+      <rect x="12" y="13" width="26" height="6" rx="3" fill={C.bg} fillOpacity=".5" />
+      <path d="M10 24.5h37a7.5 7.5 0 0 1 0 15H31l-8.5 8.5v-8.5H10z" fill={C.amber} />
+      <path d="M10 24.5h4.5v15H10z" fill={C.amberDeep} />
+      <rect x="19" y="29" width="25" height="6" rx="3" fill={C.ink} />
+      <rect x="12" y="51" width="16" height="6" rx="3" fill={C.bg} fillOpacity=".5" />
+    </svg>
+  );
+}
+
 function Frame({ children, footer }: { children: React.ReactNode; footer?: string }) {
   return (
     <div
@@ -92,22 +109,7 @@ function Frame({ children, footer }: { children: React.ReactNode; footer?: strin
       <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>{children}</div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 28 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 36,
-              height: 36,
-              borderRadius: 9,
-              background: C.ink,
-              color: C.bg,
-              fontFamily: "Geist Mono",
-              fontSize: 17,
-            }}
-          >
-            {"<>"}
-          </div>
+          <Mark size={36} />
           <div style={{ fontFamily: "Newsreader", fontSize: 30 }}>OpenHub</div>
         </div>
         {footer && <div style={{ fontSize: 22, color: C.ink3 }}>{footer}</div>}
@@ -347,6 +349,184 @@ export function PlainCardImage() {
 }
 
 /**
+ * The site's own card, for the landing page and every page without one of
+ * its own: the headline, and tempo's parse.ts with lines 14–18 selected and
+ * a reply under it. tempo, Ana Lima and Kenji Sato are fictional.
+ */
+export function SiteCardImage({
+  lines,
+  first,
+  selected,
+}: {
+  /** Highlighted lines, the first numbered `first`. */
+  lines: CodeSpan[][];
+  first: number;
+  selected: [number, number];
+}) {
+  const shadow = "0 18px 40px rgba(31, 30, 28, 0.10), 0 2px 6px rgba(31, 30, 28, 0.06)";
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        position: "relative",
+        overflow: "hidden",
+        background: C.bg,
+        fontFamily: "Geist",
+        color: C.ink,
+      }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          left: 72,
+          top: 64,
+          width: 500,
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        {/* At the top: X lays the page title over the card's bottom left corner. */}
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <Mark size={48} />
+          <div style={{ fontFamily: "Newsreader", fontSize: 38 }}>OpenHub</div>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            marginTop: 56,
+            fontFamily: "Newsreader",
+            fontSize: 96,
+            lineHeight: 1,
+            letterSpacing: -3,
+          }}
+        >
+          <span>Read code</span>
+          <span>together.</span>
+        </div>
+        <div style={{ display: "flex", marginTop: 32, fontSize: 29, lineHeight: 1.4, color: C.ink2 }}>
+          Select the lines that matter and talk about them with the people who wrote them.
+        </div>
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: 640,
+          top: 64,
+          width: 700,
+          display: "flex",
+          flexDirection: "column",
+          border: `1px solid ${C.line}`,
+          borderRadius: 20,
+          background: C.surface,
+          boxShadow: shadow,
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            padding: "14px 24px",
+            borderBottom: `1px solid ${C.line}`,
+            fontSize: 19,
+            color: C.ink3,
+          }}
+        >
+          <span>ana/tempo</span>
+          <span>/</span>
+          <span style={{ fontFamily: "Geist Mono", fontSize: 18, color: C.ink }}>src/parse.ts</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", padding: "12px 0", fontFamily: "Geist Mono" }}>
+          {lines.map((spans, i) => {
+            const n = first + i;
+            const on = n >= selected[0] && n <= selected[1];
+            return (
+              <div
+                key={n}
+                style={{
+                  display: "flex",
+                  height: 32,
+                  alignItems: "center",
+                  fontSize: 18,
+                  background: on ? C.highlight : "transparent",
+                  borderLeft: `4px solid ${on ? C.amberDeep : "transparent"}`,
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    width: 52,
+                    paddingRight: 18,
+                    flexShrink: 0,
+                    color: on ? C.amberDeep : C.ink3,
+                  }}
+                >
+                  {String(n)}
+                </div>
+                <span style={{ display: "flex", whiteSpace: "pre" }}>
+                  {spans.length === 0
+                    ? " "
+                    : spans.map((s, j) => (
+                        <span key={j} style={{ color: s.color ?? C.ink }}>
+                          {s.text}
+                        </span>
+                      ))}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: 700,
+          bottom: 52,
+          width: 430,
+          display: "flex",
+          flexDirection: "column",
+          gap: 10,
+          padding: "18px 24px 20px",
+          border: `1px solid ${C.line}`,
+          borderRadius: 18,
+          background: C.surface,
+          boxShadow: shadow,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 20 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 36,
+              height: 36,
+              borderRadius: 36,
+              background: "#dde7fb",
+              color: C.accent,
+              fontSize: 17,
+              fontWeight: 600,
+            }}
+          >
+            K
+          </div>
+          <span style={{ fontWeight: 600 }}>Kenji Sato</span>
+          <span style={{ color: C.ink3 }}>@kenji · on L14–18</span>
+        </div>
+        <div style={{ display: "flex", fontFamily: "Newsreader", fontSize: 28, lineHeight: 1.3 }}>
+          Why 64 and not 100?
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * "Copy as image" (F31): a snippet on the paper ground, its file and lines
  * above, highlighted code with line numbers, and the commit and the mark
  * below. The height follows the lines.
@@ -446,22 +626,7 @@ export async function renderCodeImage(snippet: {
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 30,
-              height: 30,
-              borderRadius: 8,
-              background: C.ink,
-              color: C.bg,
-              fontFamily: "Geist Mono",
-              fontSize: 14,
-            }}
-          >
-            {"<>"}
-          </div>
+          <Mark size={30} />
           <div style={{ fontFamily: "Newsreader", fontSize: 26 }}>OpenHub</div>
         </div>
         <div style={{ display: "flex", fontFamily: "Geist Mono", fontSize: 18, color: C.ink3 }}>

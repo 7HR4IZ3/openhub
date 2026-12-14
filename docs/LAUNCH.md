@@ -33,6 +33,9 @@ setting, a manual step or a hand check adds a line here.
 - [ ] `GITHUB_API_TOKEN`: same kind of token, for the reader. Blame (F44)
       uses GitHub's GraphQL API, which refuses calls without a token; with
       neither this nor a person's own token, blame says it needs one.
+- [ ] `NEXT_PUBLIC_SITE_URL` (Production), only with a custom domain: for
+      example `https://openhub.dev`. Share images, canonical links and the
+      sitemap use it; without it they use the Vercel production domain.
 - [ ] `OPENHUB_SERVER_SECRET`: the same value as in Convex (Production and
       Preview), if you set `GITHUB_TOKEN_KEY`. View counts (F25) also need
       it, on both sides, to count signed-out readers; without it only
@@ -744,6 +747,27 @@ after a deploy that touches it.
       others render on every request.
 - [ ] Import a gist in Write: it still works, and counts against the hourly
       fetch limit (120, or 40 for an account under a week old).
+
+### Search and link previews
+
+- [ ] `https://<site>/opengraph-image` shows the site card: "Read code
+      together." on the left, tempo's parse.ts with lines 14–18 in amber on
+      the right.
+- [ ] View the source of `https://<site>/` signed out: `og:image` and
+      `twitter:image` point at `https://<site>/opengraph-image?…`, and
+      `<link rel="canonical">` is `https://<site>`. A post's page points at
+      its own `/posts/<id>/opengraph-image-…`.
+- [ ] Paste the site, a post and a profile into a new X post (or a preview
+      tool such as opengraph.xyz): each shows its large
+      card. X keeps a card for about a week; to see a new one sooner, share
+      `https://<site>/?v=2`.
+- [ ] `https://<site>/robots.txt` lists the disallowed paths and a
+      `Sitemap:` on the production domain; `/sitemap.xml` lists `/`,
+      `/explore` and `/explore/reads`. On a preview deployment robots.txt
+      reads `Disallow: /`.
+- [ ] `curl -sI https://<site>/compose` shows `x-robots-tag: noindex, nofollow`.
+- [ ] Optional: add the site to Google Search Console and submit
+      `/sitemap.xml`.
 
 ### UI pass
 

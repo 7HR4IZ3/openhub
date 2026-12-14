@@ -912,6 +912,16 @@ cards put the bio in the serif and the counts at the bottom; collection
 cards lead with "A collection by @login", the title at 64px and the
 description in Geist Sans. Anything not public shows the tagline alone.
 
+The site card (`SiteCardImage`, for the landing page and every page without
+its own card) puts the mark and wordmark at the top left, then "Read code
+together." in Newsreader at 96px and the line under it in Geist Sans 29px
+ink-2. On the right a code box runs off the edge: `ana/tempo / src/parse.ts`,
+lines 13–23 in Geist Mono 18px, lines 14–18 on a pale amber ground with a
+4px amber-deep edge, as on the landing page. Kenji Sato's "Why 64 and not
+100?" sits over its foot in a second box. The bottom left stays empty: X
+lays the page title over that corner. Every card's mark is the one from
+`app/icon.svg`.
+
 Snippet images (`renderCodeImage`) share the palette: 48px margins,
 `owner/repo` in ink-3 and the path in Geist Mono over a bordered 18px-corner
 panel of code at 22px on a 34px line, numbers right-aligned in ink-3, and the

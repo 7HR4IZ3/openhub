@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { ConvexAuthNextjsServerProvider } from "@/lib/convexAuth";
 import { ServerSession } from "@/components/data/server-session";
+import { isIndexable, SITE_NAME, siteOrigin } from "@/lib/site";
 import "./globals.css";
 
 // Latin subsets: about a third of the full variable files the geist package
@@ -29,14 +30,21 @@ const newsreaderItalic = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: { default: "OpenHub", template: "%s · OpenHub" },
+  // Share images, canonical addresses and the sitemap are absolute on this origin.
+  metadataBase: new URL(siteOrigin()),
+  title: { default: SITE_NAME, template: "%s · OpenHub" },
   description: "Read open-source code and talk about it with the people who build it.",
-  // Posts, profiles and collections have share images (opengraph-image.tsx); show them large.
+  applicationName: SITE_NAME,
+  keywords: ["code reading", "open source", "source code", "code review", "GitHub", "developers", "social network"],
+  // No title or description here: a page's own carry over to its link preview.
+  // Pages without a share image of their own get app/opengraph-image.tsx.
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US" },
   twitter: { card: "summary_large_image" },
-  applicationName: "OpenHub",
+  // Preview deployments stay out of search results.
+  robots: isIndexable() ? undefined : { index: false, follow: false },
   // Added to the home screen, OpenHub opens in its own window; the page
   // runs under the status bar and pads itself with the safe-area inset.
-  appleWebApp: { capable: true, title: "OpenHub", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
 };
 
